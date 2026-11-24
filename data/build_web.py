@@ -148,6 +148,10 @@ def main():
 
     latest = available[-1]
     raw, meta = load_snapshot(latest)
+    if not raw:
+        raise SystemExit(
+            f"в {latest.relative_to(ROOT)}/raw нет страниц — сначала python data/collect.py"
+        )
 
     rows = []
     for item in raw:
