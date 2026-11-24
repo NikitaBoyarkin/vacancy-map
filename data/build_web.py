@@ -1,0 +1,356 @@
+"""Собирает последний снимок в публичный каталог и второй срез.
+
+Вход:  data/snapshots/<дата>/raw/*.json + meta.json
+Выход: docs/assets/vacancies.json  — точки для карты
+       docs/assets/stats.json      — сводка рынка
+       docs/assets/dynamics.json   — возраст вакансий, история снимков, медианы по срезам
+
+Каталог компактный: вакансии лежат массивами, а не объектами. Города вынесены
+отдельно, потому что на дальнем зуме карта рисует не точки, а города.
+
+Запуск: python data/build_web.py
+"""
+
+import json
+import statistics
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SNAPSHOTS = ROOT / "data" / "snapshots"
+AREAS = ROOT / "data" / "geo" / "areas.json"
+ASSETS = ROOT / "docs" / "assets"
+
+FORMATS = {
+    "ON_SITE": "офис",
+    "REMOTE": "удалённо",
+    "HYBRID": "гибрид",
+    "FIELD_WORK": "разъездная",
+}
+GRADES = ["стажёр", "junior", "middle", "senior", "lead"]
+ROLES = ["продуктовый", "данные", "BI и веб", "системный", "другое"]
+EXPERIENCE = ["без опыта", "1–3 года", "3–6 лет", "6+ лет"]
+EXPERIENCE_MAP = {
+    "noExperience": 0,
+    "between1And3": 1,
+    "between3And6": 2,
+    "moreThan6": 3,
+}
+JUNIOR = ("стажёр", "стажер", "intern", "trainee", "junior", "джун")
+SENIOR = (
+    "senior",
+    "сеньор",
+    "старший",
+    "ведущий",
+    "lead",
+    "лид",
+    "principal",
+    "главный",
+)
+MIDDLE = ("middle", "мидл", "мид")
+
+
+def clean_city(name):
+    if not name:
+        return ""
+    return name.split("  (")[0].strip()
+
+
+def role_of(name):
+    low = (name or "").lower()
+    if "продукт" in low or "product" in low:
+        return "продуктовый"
+    if (
+        " bi" in low
+        or "bi-" in low
+        or low.startswith("bi")
+        or "веб" in low
+        or "web" in low
+        or "маркетинг" in low
+    ):
+        return "BI и веб"
+    if "систем" in low or "бизнес" in low:
+        return "системный"
+    if "данн" in low or "data" in low:
+        return "данные"
+    return "другое"
+
+
+def grade_of(name):
+    low = (name or "").lower()
+    if any(word in low for word in JUNIOR):
+        return "junior"
+    if any(word in low for word in SENIOR):
+        return "senior"
+    if any(word in low for word in MIDDLE):
+        return "middle"
+    return "не указан"
+
+
+def load_areas():
+    data = json.loads(AREAS.read_text(encoding="utf-8"))
+    index = {}
+
+    def walk(node, region=None):
+        is_region = node.get("parent_id") == str(data.get("id"))
+        index[str(node.get("id"))] = {
+            "name": node.get("name"),
+            "lat": node.get("lat"),
+            "lng": node.get("lng"),
+            "region": node.get("name") if is_region else region,
+        }
+        for child in node.get("areas") or []:
+            walk(child, node.get("name") if is_region else region)
+
+    walk(data)
+    return index
+
+
+def snapshots():
+    return sorted(
+        path
+        for path in SNAPSHOTS.iterdir()
+        if path.is_dir() and (path / "meta.json").exists()
+    )
+
+
+def load_snapshot(path):
+    seen = {}
+    for file in sorted((path / "raw").glob("*.json")):
+        for item in json.loads(file.read_text(encoding="utf-8")):
+            vid = item.get("id")
+            if not vid or vid in seen:
+                continue
+            name = (item.get("name") or "").lower()
+            if "аналит" not in name and "analyst" not in name:
+                continue
+            seen[vid] = item
+    meta = json.loads((path / "meta.json").read_text(encoding="utf-8"))
+    return list(seen.values()), meta
+
+
+def midpoint(item):
+    low, high = item.get("salary_from"), item.get("salary_to")
+    if low and high:
+        return (low + high) / 2
+    return low or high
+
+
+def median(values):
+    return round(statistics.median(values)) if values else None
+
+
+def main():
+    areas = load_areas()
+    available = snapshots()
+    if not available:
+        raise SystemExit("нет снимков: сначала python data/collect.py")
+
+    latest = available[-1]
+    raw, meta = load_snapshot(latest)
+
+    rows = []
+    for item in raw:
+        area = areas.get(item.get("area_id") or "") or {}
+        city = clean_city(item.get("area_name")) or area.get("name") or "Не указан"
+        lat, lng = area.get("lat"), area.get("lng")
+        # Адрес точнее города, но иногда он из другого региона: удалённая вакансия
+        # с зарубежным офисом. Тогда верим справочнику городов.
+        if item.get("lat") and item.get("lng") and lat and lng:
+            if abs(item["lat"] - lat) < 1.5 and abs(item["lng"] - lng) < 1.5:
+                lat, lng = item["lat"], item["lng"]
+        elif item.get("lat") and item.get("lng"):
+            lat, lng = item["lat"], item["lng"]
+        if lat is None or lng is None:
+            continue
+
+        formats = [FORMATS.get(f, f.lower()) for f in item.get("formats") or []]
+        if "удалённо" in formats and len(formats) == 1:
+            workplace = "удалённо"
+        elif formats:
+            workplace = " / ".join(formats)
+        else:
+            workplace = "не указан"
+
+        rows.append(
+            {
+                "id": item["id"],
+                "name": item.get("name"),
+                "city": city,
+                "region": area.get("region") or "",
+                "lat": round(lat, 5),
+                "lng": round(lng, 5),
+                "company": item.get("company") or "",
+                "salary_from": item.get("salary_from"),
+                "salary_to": item.get("salary_to"),
+                "currency": item.get("currency")
+                if (item.get("salary_from") or item.get("salary_to"))
+                else None,
+                "mid": midpoint(item),
+                "grade": grade_of(item.get("name")),
+                "role": role_of(item.get("name")),
+                "exp": EXPERIENCE_MAP.get(item.get("experience") or "", 1),
+                "workplace": workplace,
+                "remote": "удалённо" in formats,
+                "published": (item.get("published") or "")[:10],
+                "url": item.get("url"),
+            }
+        )
+
+    city_stats = defaultdict(lambda: {"count": 0, "salaries": []})
+    for row in rows:
+        entry = city_stats[row["city"]]
+        entry["count"] += 1
+        entry["lat"] = entry.get("lat") or row["lat"]
+        entry["lng"] = entry.get("lng") or row["lng"]
+        if row["mid"] and row["currency"] == "RUR":
+            entry["salaries"].append(row["mid"])
+
+    city_list = []
+    city_index = {}
+    for name, entry in sorted(city_stats.items(), key=lambda pair: -pair[1]["count"]):
+        city_index[name] = len(city_list)
+        # Медиана по одной-двум вакансиям — шум, а не сигнал: такой город
+        # остаётся на карте серым, а не красится в «высокооплачиваемый».
+        reliable = median(entry["salaries"]) if len(entry["salaries"]) >= 3 else None
+        city_list.append(
+            [
+                name,
+                round(entry["lat"], 4),
+                round(entry["lng"], 4),
+                entry["count"],
+                reliable,
+                len(entry["salaries"]),
+            ]
+        )
+
+    vacancies = [
+        [
+            row["id"],
+            row["name"],
+            city_index[row["city"]],
+            row["lat"],
+            row["lng"],
+            row["company"],
+            row["salary_from"],
+            row["salary_to"],
+            row["mid"],
+            GRADES.index(row["grade"]) if row["grade"] in GRADES else -1,
+            row["workplace"],
+            row["url"],
+            row["published"],
+            ROLES.index(row["role"]),
+            row["exp"],
+        ]
+        for row in rows
+    ]
+    vacancies.sort(key=lambda v: v[12], reverse=True)
+
+    payload = {
+        "generated": meta.get("date"),
+        "formats": [
+            FORMATS["ON_SITE"],
+            FORMATS["REMOTE"],
+            FORMATS["HYBRID"],
+            FORMATS["FIELD_WORK"],
+        ],
+        "grades": GRADES,
+        "roles": ROLES,
+        "experience": EXPERIENCE,
+        "cities": city_list,
+        "vacancies": vacancies,
+    }
+    ASSETS.mkdir(parents=True, exist_ok=True)
+    (ASSETS / "vacancies.json").write_text(
+        json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+
+    salaries = [r["mid"] for r in rows if r["mid"] and r["currency"] == "RUR"]
+    stats = {
+        "generated": payload["generated"],
+        "total": len(rows),
+        "cities": len(city_list),
+        "with_salary": len(salaries),
+        "median_salary": median(salaries),
+        "remote_share": round(100 * sum(1 for r in rows if r["remote"]) / len(rows))
+        if rows
+        else 0,
+        "moscow_share": round(
+            100 * sum(1 for r in rows if r["city"] == "Москва") / len(rows)
+        )
+        if rows
+        else 0,
+        "grades": Counter(r["grade"] for r in rows).most_common(),
+        "roles": Counter(r["role"] for r in rows).most_common(),
+        "top_companies": Counter(
+            r["company"] for r in rows if r["company"]
+        ).most_common(12),
+        "top_cities": [[c[0], c[3], c[4], c[5]] for c in city_list[:15]],
+    }
+
+    # Второй срез: возраст открытых вакансий (из totals hh, без выборки страниц)
+    # и медианы по ролям и опыту — они считаются по собранным строкам.
+    role_medians = []
+    for role in ROLES:
+        subset = [
+            r["mid"]
+            for r in rows
+            if r["role"] == role and r["mid"] and r["currency"] == "RUR"
+        ]
+        role_medians.append(
+            [role, sum(1 for r in rows if r["role"] == role), median(subset)]
+        )
+
+    exp_medians = []
+    for index, label in enumerate(EXPERIENCE):
+        subset = [
+            r["mid"]
+            for r in rows
+            if r["exp"] == index and r["mid"] and r["currency"] == "RUR"
+        ]
+        exp_medians.append(
+            [label, sum(1 for r in rows if r["exp"] == index), median(subset)]
+        )
+
+    history = []
+    for path in available:
+        _, snapshot_meta = load_snapshot(path)
+        totals = snapshot_meta.get("periodTotals") or {}
+        history.append([snapshot_meta.get("date"), totals.get(30) or totals.get("30")])
+
+    dynamics = {
+        "generated": meta.get("date"),
+        "flow": meta.get("flow") or [],
+        "flowBase": meta.get("periodTotals", {}).get(30)
+        or meta.get("periodTotals", {}).get("30"),
+        "roleMedians": role_medians,
+        "expMedians": exp_medians,
+        "history": history,
+    }
+    (ASSETS / "stats.json").write_text(
+        json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    (ASSETS / "dynamics.json").write_text(
+        json.dumps(dynamics, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+    print(f"снимок: {payload['generated']}")
+    print(
+        f"вакансий: {len(rows)} | городов: {len(city_list)} | с вилкой: {len(salaries)}"
+    )
+    print(
+        f"медиана: {stats['median_salary']} ₽ | удалёнка: {stats['remote_share']}% | Москва: {stats['moscow_share']}%"
+    )
+    if dynamics["flow"]:
+        print(
+            "возраст вакансий: "
+            + ", ".join(f"{r['label']} {r['share']}%" for r in dynamics["flow"])
+        )
+    print(
+        f"файлы: vacancies {int((ASSETS / 'vacancies.json').stat().st_size / 1024)} КБ, "
+        f"dynamics {int((ASSETS / 'dynamics.json').stat().st_size / 1024)} КБ"
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,1033 @@
+"use strict";
+
+/* Карта рынка аналитиков: подложка-растр из SVG, города-пузыри на дальнем
+ * зуме, точки вакансий с кластеризацией на близком. Состояние фильтров,
+ * выбранная вакансия и шортлист живут в URL и localStorage. */
+
+const $ = (id) => document.getElementById(id);
+const fmt = new Intl.NumberFormat("ru-RU");
+const money = (value) => (value ? fmt.format(Math.round(value)) + " ₽" : "вилка не указана");
+const mobile = matchMedia("(max-width: 820px)");
+
+const SAVED_KEY = "vacancy-map.saved.v1";
+const CITY_ZOOM = 3.4;      // ниже — города, выше — вакансии
+const POINT_ZOOM = 26;      // выше — без кластеризации
+const MAX_ZOOM = 140;
+
+const state = {
+  meta: null,
+  cities: [],
+  points: [],
+  filtered: [],
+  stats: null,
+  camera: { x: 0, y: 0, scale: 1 },
+  base: null,
+  selected: null,
+  saved: new Set(),
+  listLimit: 20,
+  exp: new Set(),
+  roles: new Set(),
+  formats: new Set(),
+  salaryOnly: false,
+  shortlistOnly: false,
+  query: "",
+  city: "",
+  markers: [],
+  animation: 0,
+};
+
+const canvas = $("map");
+const ctx = canvas.getContext("2d");
+let width = 0;
+let height = 0;
+let dpr = 1;
+
+/* ---------- проекция (совпадает с scripts/build_basemap.py) ---------- */
+
+const mercator = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+
+function toWorld(lat, lng) {
+  const m = state.meta;
+  const lon = lng < 0 ? lng + 360 : lng;
+  const x = ((lon - m.lonMin) / (m.lonMax - m.lonMin)) * m.width;
+  const y = ((m.mercTop - mercator(lat)) / (m.mercTop - m.mercBottom)) * m.height;
+  return { x, y };
+}
+
+const sx = (wx) => (wx - state.camera.x) * state.camera.scale + width / 2;
+const sy = (wy) => (wy - state.camera.y) * state.camera.scale + height / 2;
+const worldAt = (px, py) => ({
+  x: state.camera.x + (px - width / 2) / state.camera.scale,
+  y: state.camera.y + (py - height / 2) / state.camera.scale,
+});
+
+/* ---------- цвет по медианной вилке ---------- */
+
+function salaryColor(value) {
+  if (!value) return "#5c6b8c";
+  const t = Math.max(0, Math.min(1, (value - 80000) / (320000 - 80000)));
+  const stops = [
+    [0, [79, 142, 247]],
+    [0.55, [95, 211, 196]],
+    [1, [255, 184, 77]],
+  ];
+  let a = stops[0];
+  let b = stops[stops.length - 1];
+  for (let i = 0; i < stops.length - 1; i++) {
+    if (t >= stops[i][0] && t <= stops[i + 1][0]) {
+      a = stops[i];
+      b = stops[i + 1];
+      break;
+    }
+  }
+  const k = b[0] === a[0] ? 0 : (t - a[0]) / (b[0] - a[0]);
+  const rgb = a[1].map((channel, index) => Math.round(channel + (b[1][index] - channel) * k));
+  return `rgb(${rgb.join(",")})`;
+}
+
+/* ---------- камера ---------- */
+
+function fitWorld(animate) {
+  const m = state.meta;
+  const scale = Math.min(width / m.width, height / m.height) * 0.92;
+  moveTo({ x: m.width / 2, y: m.height / 2, scale }, animate);
+}
+
+function moveTo(target, animate) {
+  if (!animate) {
+    state.camera = { ...target };
+    requestDraw();
+    return;
+  }
+  const from = { ...state.camera };
+  const start = performance.now();
+  const duration = 460;
+  cancelAnimationFrame(state.animation);
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    state.camera = {
+      x: from.x + (target.x - from.x) * eased,
+      y: from.y + (target.y - from.y) * eased,
+      scale: from.scale * Math.pow(target.scale / from.scale, eased),
+    };
+    requestDraw();
+    if (t < 1) state.animation = requestAnimationFrame(step);
+  };
+  state.animation = requestAnimationFrame(step);
+}
+
+function clampCamera() {
+  const m = state.meta;
+  state.camera.scale = Math.max(0.6, Math.min(MAX_ZOOM, state.camera.scale));
+  state.camera.x = Math.max(0, Math.min(m.width, state.camera.x));
+  state.camera.y = Math.max(0, Math.min(m.height, state.camera.y));
+}
+
+function zoomAt(factor, px = width / 2, py = height / 2) {
+  const before = worldAt(px, py);
+  state.camera.scale *= factor;
+  clampCamera();
+  const after = worldAt(px, py);
+  state.camera.x += before.x - after.x;
+  state.camera.y += before.y - after.y;
+  clampCamera();
+  requestDraw();
+}
+
+function zoomToCity(name, animate = true) {
+  const city = state.cities.find((item) => item[0] === name);
+  if (!city) return;
+  const index = state.cities.indexOf(city);
+  const points = state.filtered.filter((point) => point.city === index);
+  let box = null;
+  for (const point of points) {
+    const { x, y } = point.world;
+    box = box
+      ? { x0: Math.min(box.x0, x), y0: Math.min(box.y0, y), x1: Math.max(box.x1, x), y1: Math.max(box.y1, y) }
+      : { x0: x, y0: y, x1: x, y1: y };
+  }
+
+  if (!box) {
+    const point = toWorld(city[1], city[2]);
+    moveTo({ x: point.x, y: point.y, scale: Math.max(state.camera.scale, 40) }, animate);
+    return;
+  }
+
+  const spanX = Math.max(box.x1 - box.x0, 0.6);
+  const spanY = Math.max(box.y1 - box.y0, 0.6);
+  const scale = Math.max(9, Math.min(MAX_ZOOM, Math.min(width / (spanX * 1.6), height / (spanY * 1.6))));
+  moveTo({ x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, scale }, animate);
+}
+
+/* ---------- загрузка ---------- */
+
+async function boot() {
+  try {
+    const [meta, data, stats, dynamics] = await Promise.all([
+      fetch("./assets/map-meta.json").then((r) => r.json()),
+      fetch("./assets/vacancies.json").then((r) => r.json()),
+      fetch("./assets/stats.json").then((r) => r.json()),
+      fetch("./assets/dynamics.json").then((r) => r.json()),
+    ]);
+    state.meta = meta;
+    state.stats = stats;
+    state.dynamics = dynamics;
+    state.cities = data.cities;
+    state.points = data.vacancies.map((row) => ({
+      id: row[0],
+      name: row[1],
+      city: row[2],
+      lat: row[3],
+      lng: row[4],
+      company: row[5],
+      from: row[6],
+      to: row[7],
+      mid: row[8],
+      grade: row[9],
+      role: row[13],
+      exp: row[14],
+      workplace: row[10],
+      url: row[11],
+      published: row[12],
+      world: toWorld(row[3], row[4]),
+      search: `${row[1]} ${row[5]} ${data.cities[row[2]][0]}`.toLowerCase(),
+    }));
+    state.experienceMeta = data.experience;
+    restore();
+    buildCitySelect();
+    bindUi();
+    fillStats();
+    renderSlices();
+    await loadBasemap();
+    resize();
+    applyFilters();
+    fitWorld(false);
+    $("status").hidden = true;
+    openFromUrlCity();
+    openFromHash();
+  } catch (error) {
+    console.error(error);
+    $("status").textContent = "Не удалось загрузить данные карты";
+  }
+}
+
+async function loadBasemap() {
+  const markup = await fetch("./assets/basemap.svg").then((response) => response.text());
+  const layer = $("basemap");
+  layer.innerHTML = markup;
+  const svg = layer.querySelector("svg");
+  if (svg) {
+    svg.setAttribute("width", String(state.meta.width));
+    svg.setAttribute("height", String(state.meta.height));
+  }
+}
+
+/* Подложка остаётся вектором: браузер растеризует её под текущий зум,
+ * поэтому на любом приближении нет мыла. Canvas над ней — только точки. */
+function positionBasemap() {
+  const svg = $("basemap").firstElementChild;
+  if (!svg) return;
+  const scale = state.camera.scale;
+  const tx = width / 2 - state.camera.x * scale;
+  const ty = height / 2 - state.camera.y * scale;
+  svg.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+  // на городском зуме границы регионов только мешают: приглушаем их
+  svg.style.opacity = String(Math.max(0.2, Math.min(1, 1 - (scale - 6) / 34)));
+}
+
+/* ---------- состояние ---------- */
+
+function restore() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SAVED_KEY) || "[]");
+    if (Array.isArray(raw)) state.saved = new Set(raw.filter((id) => typeof id === "number"));
+  } catch {
+    state.saved = new Set();
+  }
+}
+
+function persist() {
+  try {
+    localStorage.setItem(SAVED_KEY, JSON.stringify([...state.saved]));
+  } catch {
+    /* приватный режим: шортлист живёт до перезагрузки */
+  }
+  $("shortlist-count").textContent = state.saved.size;
+}
+
+function buildCitySelect() {
+  const select = $("city");
+  state.cities
+    .slice()
+    .sort((a, b) => a[0].localeCompare(b[0], "ru"))
+    .forEach((city) => {
+      const option = document.createElement("option");
+      option.value = city[0];
+      option.textContent = `${city[0]} · ${city[3]}`;
+      select.append(option);
+    });
+}
+
+function fillStats() {
+  const s = state.stats;
+  $("s-total").textContent = fmt.format(s.total);
+  $("s-median").textContent = money(s.median_salary);
+  $("s-remote").textContent = s.remote_share + "%";
+  $("s-moscow").textContent = s.moscow_share + "%";
+  $("s-note").textContent =
+    `Данные за ${s.generated}. Вилку указывают ${s.with_salary} из ${s.total} вакансий — медиана считается только по ним.`;
+  const withSalary = state.cities.filter((city) => city[4]).map((city) => city[4]);
+  if (withSalary.length) $("legend-max").textContent = Math.max(...withSalary) / 1000 + "к";
+  persist();
+}
+
+function barRow(label, value, ratio, tone) {
+  const row = document.createElement("div");
+  row.className = "bar-row";
+  if (tone) row.dataset.tone = tone;
+
+  const name = document.createElement("span");
+  name.className = "bar-label";
+  name.textContent = label;
+
+  const track = document.createElement("div");
+  track.className = "bar-track";
+  const fill = document.createElement("i");
+  fill.style.width = `${Math.max(2, Math.round(ratio * 100))}%`;
+  track.append(fill);
+
+  const amount = document.createElement("span");
+  amount.className = "bar-value";
+  amount.innerHTML = value;
+
+  row.append(name, track, amount);
+  return row;
+}
+
+function renderSlices() {
+  const dynamics = state.dynamics;
+  if (!dynamics) return;
+
+  $("slices-sub").textContent =
+    `Снимок ${dynamics.generated}. Возраст считается по всем открытым вакансиям hh по тем же запросам, ` +
+    `что и карта; медианы — по ${state.stats.with_salary} вакансиям, где указана вилка.`;
+
+  const flow = dynamics.flow || [];
+  const flowChart = $("flow-chart");
+  flowChart.textContent = "";
+  const maxShare = Math.max(...flow.map((row) => row.share), 1);
+  for (const row of flow) {
+    flowChart.append(barRow(row.label, `${fmt.format(row.count)} <small>· ${row.share}%</small>`, row.share / maxShare));
+  }
+  if (flow.length) {
+    const week = flow.slice(0, 3).reduce((sum, row) => sum + row.share, 0);
+    $("flow-note").textContent =
+      `Всего открыто ${fmt.format(dynamics.flowBase)} вакансий. За последнюю неделю опубликовано ${week}%, ` +
+      `остальные висят дольше — рынок обновляется медленно.`;
+  }
+
+  const maxSalary = Math.max(...(dynamics.roleMedians || []).map((row) => row[2] || 0), 1);
+  const roleChart = $("role-chart");
+  roleChart.textContent = "";
+  for (const [label, count, median] of dynamics.roleMedians || []) {
+    if (count < 10) continue;
+    roleChart.append(barRow(label, median ? money(median) : "нет вилок", median ? median / maxSalary : 0, "amber"));
+  }
+
+  const expChart = $("exp-chart");
+  expChart.textContent = "";
+  for (const [label, count, median] of dynamics.expMedians || []) {
+    if (!count) continue;
+    expChart.append(barRow(label, median ? money(median) : "нет вилок", median ? median / maxSalary : 0, "blue"));
+  }
+
+  const history = dynamics.history || [];
+  if (history.length > 1) {
+    $("history-block").hidden = false;
+    const chart = $("history-chart");
+    chart.textContent = "";
+    const max = Math.max(...history.map((row) => row[1] || 0), 1);
+    for (const [day, count] of history) {
+      chart.append(barRow(day, fmt.format(count || 0), (count || 0) / max));
+    }
+  }
+}
+
+function openSlices() {
+  const modal = $("slices");
+  modal.hidden = false;
+  $("slices-close").focus();
+}
+
+function closeSlices() {
+  $("slices").hidden = true;
+  $("slices-open").focus();
+}
+
+function applyFilters() {
+  const query = state.query.trim().toLowerCase();
+  state.filtered = state.points.filter((point) => {
+    if (state.exp.size && !state.exp.has(point.exp)) return false;
+    if (state.roles.size && !state.roles.has(point.role)) return false;
+    if (state.formats.size && ![...state.formats].some((word) => point.workplace.includes(word))) return false;
+    if (state.salaryOnly && !point.mid) return false;
+    if (state.shortlistOnly && !state.saved.has(point.id)) return false;
+    if (state.city && state.cities[point.city][0] !== state.city) return false;
+    if (query && !point.search.includes(query)) return false;
+    return true;
+  });
+
+  const hasFilters =
+    state.exp.size || state.roles.size || state.formats.size || state.salaryOnly || state.shortlistOnly || state.city || query;
+  $("reset").hidden = !hasFilters;
+  $("clear-city").hidden = !state.city;
+  $("counter").textContent = `${fmt.format(state.filtered.length)} из ${fmt.format(state.points.length)} вакансий`;
+  state.listLimit = 20;
+  renderList();
+  requestDraw();
+}
+
+function renderList() {
+  const list = $("list");
+  list.textContent = "";
+  const slice = state.filtered.slice(0, state.listLimit);
+  const fragment = document.createDocumentFragment();
+
+  for (const point of slice) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "card";
+    card.setAttribute("aria-current", String(state.selected === point));
+    card.addEventListener("click", () => select(point, true));
+
+    const title = document.createElement("span");
+    title.className = "card-title";
+    title.textContent = point.name;
+
+    const sub = document.createElement("span");
+    sub.className = "card-sub";
+    sub.textContent = `${point.company || "—"} · ${state.cities[point.city][0]}${state.saved.has(point.id) ? " · отложено" : ""}`;
+
+    const pay = document.createElement("span");
+    pay.className = "card-pay" + (point.mid ? "" : " muted");
+    pay.textContent = point.mid ? money(point.mid) : "—";
+
+    card.append(title, sub, pay);
+    fragment.append(card);
+  }
+  list.append(fragment);
+
+  $("result-count").textContent = fmt.format(state.filtered.length);
+  if (!slice.length) $("result-count").textContent = "0";
+  $("more").hidden = state.filtered.length <= state.listLimit;
+}
+
+/* ---------- отрисовка ---------- */
+
+let frame = 0;
+function requestDraw() {
+  if (frame) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    draw();
+  });
+}
+
+function resize() {
+  const rect = $("map-area").getBoundingClientRect();
+  width = rect.width;
+  height = rect.height;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  canvas.style.width = width + "px";
+  canvas.style.height = height + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  requestDraw();
+}
+
+function aggregateCities() {
+  const buckets = new Map();
+  for (const point of state.filtered) {
+    let bucket = buckets.get(point.city);
+    if (!bucket) {
+      bucket = { index: point.city, count: 0, salaries: [] };
+      buckets.set(point.city, bucket);
+    }
+    bucket.count += 1;
+    if (point.mid) bucket.salaries.push(point.mid);
+  }
+  return [...buckets.values()]
+    .map((bucket) => {
+      const city = state.cities[bucket.index];
+      const median = bucket.salaries.length
+        ? bucket.salaries.sort((a, b) => a - b)[Math.floor(bucket.salaries.length / 2)]
+        : city[4];
+      return {
+        name: city[0],
+        count: bucket.count,
+        median,
+        medianAll: city[4],
+        world: toWorld(city[1], city[2]),
+      };
+    })
+    .sort((a, b) => a.count - b.count);
+}
+
+function drawCities() {
+  const cities = aggregateCities().slice().sort((a, b) => b.count - a.count);
+  state.markers = [];
+
+  // сначала кружки, потом подписи — иначе подпись перекроет соседний город
+  for (const city of cities) {
+    const x = sx(city.world.x);
+    const y = sy(city.world.y);
+    city.screen = { x, y, r: Math.min(38, 3 + Math.sqrt(city.count) * 1.55) };
+    if (x < -80 || y < -80 || x > width + 80 || y > height + 80) continue;
+    ctx.globalAlpha = 0.88;
+    ctx.beginPath();
+    ctx.arc(x, y, city.screen.r, 0, Math.PI * 2);
+    ctx.fillStyle = salaryColor(city.median);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = "rgba(10,17,33,.75)";
+    ctx.stroke();
+    state.markers.push({ x, y, r: Math.max(city.screen.r, 7), type: "city", city });
+  }
+
+  // подписи: сначала крупные города, каждый — в первое свободное место
+  const boxes = cities
+    .filter((city) => city.screen && city.screen.x > -60 && city.screen.x < width + 60)
+    .map((city) => ({
+      x1: city.screen.x - city.screen.r,
+      y1: city.screen.y - city.screen.r,
+      x2: city.screen.x + city.screen.r,
+      y2: city.screen.y + city.screen.r,
+    }));
+
+  const overlaps = (box) =>
+    boxes.some((other) => other.x1 < box.x2 && other.x2 > box.x1 && other.y1 < box.y2 && other.y2 > box.y1);
+
+  for (const city of cities) {
+    if (!city.screen) continue;
+    const { x, y, r } = city.screen;
+    const major = city === cities[0] || city.count >= 12 || r >= 13;
+    if (!major && r < 9) continue;
+
+    const label = city.count >= 12 ? `${city.name} · ${city.count}` : city.name;
+    ctx.font = city === cities[0] ? "650 12px Inter, system-ui, sans-serif" : "560 11px Inter, system-ui, sans-serif";
+    const half = ctx.measureText(label).width / 2;
+    const spots = [
+      { dx: 0, dy: -r - 10, align: "center", box: [x - half, y - r - 20, x + half, y - r - 2] },
+      { dx: 0, dy: r + 14, align: "center", box: [x - half, y + r + 4, x + half, y + r + 22] },
+      { dx: r + 8, dy: 0, align: "left", box: [x + r + 6, y - 9, x + r + 12 + half * 2, y + 9] },
+      { dx: -r - 8, dy: 0, align: "right", box: [x - r - 12 - half * 2, y - 9, x - r - 6, y + 9] },
+    ];
+
+    let placed = null;
+    for (const spot of spots) {
+      const box = { x1: spot.box[0], y1: spot.box[1], x2: spot.box[2], y2: spot.box[3] };
+      if (box.x1 < 4 || box.x2 > width - 4 || box.y1 < 4 || box.y2 > height - 4) continue;
+      if (overlaps(box)) continue;
+      placed = { spot, box };
+      break;
+    }
+    if (!placed && city === cities[0]) placed = { spot: spots[0], box: null };
+
+    if (!placed) continue;
+    const { spot } = placed;
+    if (placed.box) boxes.push(placed.box);
+    ctx.textAlign = spot.align;
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(8,14,28,.88)";
+    ctx.strokeText(label, x + spot.dx, y + spot.dy);
+    ctx.fillStyle = "#e9f0ff";
+    ctx.fillText(label, x + spot.dx, y + spot.dy);
+  }
+}
+
+function drawPoints() {
+  const cell = state.camera.scale > POINT_ZOOM ? 0 : 34;
+  state.markers = [];
+
+  if (!cell) {
+    for (const point of state.filtered) {
+      const x = sx(point.world.x);
+      const y = sy(point.world.y);
+      if (x < -10 || y < -10 || x > width + 10 || y > height + 10) continue;
+      const active = state.selected === point;
+      ctx.beginPath();
+      ctx.arc(x, y, active ? 7 : 4.4, 0, Math.PI * 2);
+      ctx.fillStyle = active ? "#ffffff" : point.mid ? "#ffb84d" : "#6f9cf5";
+      ctx.fill();
+      ctx.lineWidth = active ? 2.5 : 1.4;
+      ctx.strokeStyle = active ? "#ffb84d" : "rgba(10,17,33,.8)";
+      ctx.stroke();
+      state.markers.push({ x, y, r: active ? 10 : 6, type: "point", point });
+    }
+    return;
+  }
+
+  const bins = new Map();
+  for (const point of state.filtered) {
+    if (point === state.selected) continue;
+    const x = sx(point.world.x);
+    const y = sy(point.world.y);
+    if (x < -cell || y < -cell || x > width + cell || y > height + cell) continue;
+    const key = `${Math.floor(x / cell)}:${Math.floor(y / cell)}`;
+    let bin = bins.get(key);
+    if (!bin) {
+      bin = { x: 0, y: 0, points: [] };
+      bins.set(key, bin);
+    }
+    bin.x += x;
+    bin.y += y;
+    bin.points.push(point);
+  }
+
+  for (const bin of bins.values()) {
+    bin.x /= bin.points.length;
+    bin.y /= bin.points.length;
+    if (bin.points.length === 1) {
+      const [point] = bin.points;
+      ctx.beginPath();
+      ctx.arc(bin.x, bin.y, 4.4, 0, Math.PI * 2);
+      ctx.fillStyle = point.mid ? "#ffb84d" : "#6f9cf5";
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = "rgba(10,17,33,.8)";
+      ctx.stroke();
+      state.markers.push({ x: bin.x, y: bin.y, r: 7, type: "point", point });
+      continue;
+    }
+    const radius = 9 + Math.sqrt(bin.points.length) * 1.9;
+    ctx.beginPath();
+    ctx.arc(bin.x, bin.y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(95,211,196,.9)";
+    ctx.fill();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "rgba(10,17,33,.8)";
+    ctx.stroke();
+    ctx.font = "650 11px Inter, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#08121f";
+    ctx.fillText(String(bin.points.length), bin.x, bin.y + 0.5);
+    state.markers.push({ x: bin.x, y: bin.y, r: radius + 2, type: "cluster", points: bin.points });
+  }
+
+  if (state.selected) {
+    const point = state.selected;
+    const x = sx(point.world.x);
+    const y = sy(point.world.y);
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#ffb84d";
+    ctx.stroke();
+    state.markers.push({ x, y, r: 10, type: "point", point });
+  }
+}
+
+function unitsPerKm(lat) {
+  const m = state.meta;
+  const unitsPerDegree = m.width / (m.lonMax - m.lonMin);
+  return unitsPerDegree / (111.32 * Math.cos((lat * Math.PI) / 180));
+}
+
+function drawRings() {
+  // Средний центр видимых точек города — от него отсчитываем километры.
+  let lat = 0;
+  let lng = 0;
+  let count = 0;
+  for (const point of state.filtered) {
+    if (!state.city || state.cities[point.city][0] !== state.city) continue;
+    lat += point.lat;
+    lng += point.lng;
+    count += 1;
+  }
+  if (!count) return;
+  lat /= count;
+  lng /= count;
+  const center = toWorld(lat, lng);
+  const unit = unitsPerKm(lat);
+
+  ctx.save();
+  ctx.setLineDash([4, 6]);
+  ctx.lineWidth = 1;
+  ctx.font = "500 10px Inter, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  for (const km of [5, 15]) {
+    const radius = km * unit * state.camera.scale;
+    if (radius < 24 || radius > Math.max(width, height)) continue;
+    ctx.beginPath();
+    ctx.arc(sx(center.x), sy(center.y), radius, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(143,161,192,.28)";
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(143,161,192,.55)";
+    ctx.fillText(`${km} км`, sx(center.x), sy(center.y) - radius - 3);
+    ctx.setLineDash([4, 6]);
+  }
+  ctx.restore();
+}
+
+function draw() {
+  if (!state.meta) return;
+  ctx.clearRect(0, 0, width, height);
+  positionBasemap();
+  const showCities = state.camera.scale < CITY_ZOOM;
+  $("legend-hint").textContent = showCities
+    ? "Кружок — город, размер — число вакансий, цвет — медианная вилка"
+    : "Точка — вакансия. Цвет: янтарный — есть вилка, синий — не указана";
+  if (showCities) {
+    drawCities();
+  } else {
+    drawRings();
+    drawPoints();
+  }
+}
+
+/* ---------- выбор вакансии ---------- */
+
+function select(point, recenter) {
+  state.selected = point;
+  const detail = $("detail");
+  detail.hidden = false;
+  $("d-company").textContent = point.company || "Компания не указана";
+  $("d-name").textContent = point.name;
+  $("d-grade").textContent = state.experienceMeta[point.exp] || "";
+  $("d-city").textContent = state.cities[point.city][0];
+  $("d-workplace").textContent = point.workplace;
+  $("d-date").textContent = point.published || "";
+  $("d-salary").textContent = point.from || point.to
+    ? `${point.from ? "от " + fmt.format(point.from) : ""}${point.from && point.to ? " " : ""}${point.to ? "до " + fmt.format(point.to) : ""} ₽`
+    : "";
+  $("d-link").href = point.url || "#";
+  const saveButton = $("d-save");
+  saveButton.setAttribute("aria-pressed", String(state.saved.has(point.id)));
+  saveButton.querySelector("span").textContent = state.saved.has(point.id) ? "Отложено" : "Отложить";
+
+  if (recenter) {
+    const target = { x: point.world.x, y: point.world.y, scale: Math.max(state.camera.scale, 40) };
+    moveTo(target, true);
+  }
+  history.replaceState(null, "", `#v=${point.id}`);
+  renderList();
+  requestDraw();
+  if (mobile.matches) setPanel(false);
+}
+
+function clearSelection() {
+  state.selected = null;
+  $("detail").hidden = true;
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  renderList();
+  requestDraw();
+}
+
+function openFromHash() {
+  const match = location.hash.match(/^#v=(\d+)/);
+  if (!match) return;
+  const point = state.points.find((item) => String(item.id) === match[1]);
+  if (point) select(point, true);
+}
+
+function openFromUrlCity() {
+  const params = new URLSearchParams(location.search);
+  const city = params.get("city");
+  if (!city) return;
+  const found = state.cities.find((item) => item[0] === city);
+  if (!found) return;
+  state.city = city;
+  $("city").value = city;
+  applyFilters();
+  zoomToCity(city, false);
+}
+
+/* ---------- события ---------- */
+
+function setPanel(open) {
+  $("catalog").classList.toggle("open", open);
+  $("panel-toggle").setAttribute("aria-expanded", String(open));
+  $("scrim").hidden = !open;
+}
+
+function bindUi() {
+  $("search").addEventListener("input", (event) => {
+    state.query = event.target.value;
+    applyFilters();
+  });
+
+  document.querySelectorAll(".chip[data-exp]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const value = Number(chip.dataset.exp);
+      const pressed = chip.getAttribute("aria-pressed") === "true";
+      chip.setAttribute("aria-pressed", String(!pressed));
+      if (pressed) state.exp.delete(value);
+      else state.exp.add(value);
+      applyFilters();
+    });
+  });
+
+  document.querySelectorAll(".chip[data-role]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const value = Number(chip.dataset.role);
+      const pressed = chip.getAttribute("aria-pressed") === "true";
+      chip.setAttribute("aria-pressed", String(!pressed));
+      if (pressed) state.roles.delete(value);
+      else state.roles.add(value);
+      applyFilters();
+    });
+  });
+
+  document.querySelectorAll(".chip[data-format]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const value = chip.dataset.format;
+      const pressed = chip.getAttribute("aria-pressed") === "true";
+      chip.setAttribute("aria-pressed", String(!pressed));
+      if (pressed) state.formats.delete(value);
+      else state.formats.add(value);
+      applyFilters();
+    });
+  });
+
+  $("salary-only").addEventListener("change", (event) => {
+    state.salaryOnly = event.target.checked;
+    applyFilters();
+  });
+  $("shortlist-only").addEventListener("change", (event) => {
+    state.shortlistOnly = event.target.checked;
+    applyFilters();
+  });
+  $("city").addEventListener("change", (event) => {
+    state.city = event.target.value;
+    applyFilters();
+    if (state.city) zoomToCity(state.city);
+    else fitWorld(true);
+  });
+
+  $("reset").addEventListener("click", () => {
+    state.exp.clear();
+    state.roles.clear();
+    state.formats.clear();
+    state.salaryOnly = false;
+    state.shortlistOnly = false;
+    state.query = "";
+    state.city = "";
+    $("salary-only").checked = false;
+    $("shortlist-only").checked = false;
+    $("search").value = "";
+    $("city").value = "";
+    document.querySelectorAll(".chip").forEach((chip) => chip.setAttribute("aria-pressed", "false"));
+    applyFilters();
+    fitWorld(true);
+  });
+
+  $("clear-city").addEventListener("click", () => {
+    state.city = "";
+    $("city").value = "";
+    applyFilters();
+  });
+
+  $("more").addEventListener("click", () => {
+    state.listLimit += 30;
+    renderList();
+  });
+
+  $("detail-close").addEventListener("click", () => {
+    clearSelection();
+    canvas.focus();
+  });
+
+  $("d-save").addEventListener("click", () => {
+    if (!state.selected) return;
+    const id = state.selected.id;
+    if (state.saved.has(id)) state.saved.delete(id);
+    else state.saved.add(id);
+    persist();
+    select(state.selected, false);
+  });
+
+  $("d-share").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      $("d-share").title = "Ссылка скопирована";
+    } catch {
+      $("d-share").title = "Не удалось скопировать";
+    }
+  });
+
+  $("zoom-in").addEventListener("click", () => zoomAt(1.6));
+  $("zoom-out").addEventListener("click", () => zoomAt(1 / 1.6));
+  $("fit").addEventListener("click", () => fitWorld(true));
+
+  $("slices-open").addEventListener("click", openSlices);
+  $("slices-close").addEventListener("click", closeSlices);
+  $("slices").addEventListener("click", (event) => {
+    if (event.target === $("slices")) closeSlices();
+  });
+
+  $("panel-toggle").addEventListener("click", () => {
+    setPanel(!$("catalog").classList.contains("open"));
+  });
+  $("scrim").addEventListener("click", () => setPanel(false));
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      if (!$("slices").hidden) {
+        closeSlices();
+        return;
+      }
+      if ($("catalog").classList.contains("open") && mobile.matches) {
+        setPanel(false);
+        $("panel-toggle").focus();
+      } else if (state.selected) {
+        clearSelection();
+        canvas.focus();
+      }
+      return;
+    }
+    if (document.activeElement !== canvas) return;
+    const step = 60 / state.camera.scale;
+    const moves = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    if (moves[event.key]) {
+      state.camera.x += moves[event.key][0];
+      state.camera.y += moves[event.key][1];
+      clampCamera();
+      requestDraw();
+      event.preventDefault();
+    } else if (event.key === "+" || event.key === "=") {
+      zoomAt(1.3);
+      event.preventDefault();
+    } else if (event.key === "-") {
+      zoomAt(1 / 1.3);
+      event.preventDefault();
+    }
+  });
+
+  mobile.addEventListener("change", () => setPanel(false));
+  new ResizeObserver(resize).observe($("map-area"));
+
+  /* колесо: зум к курсору */
+  canvas.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      zoomAt(Math.exp(-event.deltaY * 0.0016), event.clientX - rect.left, event.clientY - rect.top);
+    },
+    { passive: false }
+  );
+
+  /* перетаскивание с инерцией */
+  let drag = null;
+  let inertia = 0;
+  canvas.addEventListener("pointerdown", (event) => {
+    canvas.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, vx: 0, vy: 0, moved: false, time: performance.now() };
+    cancelAnimationFrame(inertia);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!drag || drag.id !== event.pointerId) {
+      hoverAt(event);
+      return;
+    }
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+    state.camera.x -= dx / state.camera.scale;
+    state.camera.y -= dy / state.camera.scale;
+    clampCamera();
+    const now = performance.now();
+    const dt = Math.max(1, now - drag.time);
+    drag.vx = (dx / dt) * 1000;
+    drag.vy = (dy / dt) * 1000;
+    drag.time = now;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    requestDraw();
+  });
+
+  const endDrag = (event) => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const { moved, vx, vy } = drag;
+    drag = null;
+    if (!moved) {
+      hitAt(event);
+      return;
+    }
+    let last = performance.now();
+    const glide = (now) => {
+      const dt = Math.min(40, now - last);
+      last = now;
+      state.camera.x -= (vx * dt) / 1000 / state.camera.scale;
+      state.camera.y -= (vy * dt) / 1000 / state.camera.scale;
+      const damping = Math.pow(0.94, dt / 16);
+      if (Math.abs(vx) < 4 && Math.abs(vy) < 4) {
+        clampCamera();
+        requestDraw();
+        return;
+      }
+      requestDraw();
+      inertia = requestAnimationFrame(glide);
+    };
+    if (Math.abs(vx) > 40 || Math.abs(vy) > 40) inertia = requestAnimationFrame(glide);
+  };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
+  canvas.addEventListener("pointerleave", () => {
+    canvas.style.cursor = "";
+  });
+}
+
+function hitTest(px, py) {
+  let best = null;
+  let bestDistance = Infinity;
+  for (const marker of state.markers) {
+    const dx = px - marker.x;
+    const dy = py - marker.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance <= marker.r + 4 && distance < bestDistance) {
+      best = marker;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+function hoverAt(event) {
+  const rect = canvas.getBoundingClientRect();
+  const marker = hitTest(event.clientX - rect.left, event.clientY - rect.top);
+  canvas.style.cursor = marker ? "pointer" : "";
+}
+
+function hitAt(event) {
+  const rect = canvas.getBoundingClientRect();
+  const marker = hitTest(event.clientX - rect.left, event.clientY - rect.top);
+  if (!marker) {
+    if (state.selected) clearSelection();
+    return;
+  }
+  if (marker.type === "point") {
+    select(marker.point, false);
+  } else if (marker.type === "cluster") {
+    zoomAt(2.2, marker.x, marker.y);
+  } else if (marker.type === "city") {
+    zoomToCity(marker.city.name);
+  }
+}
+
+boot();

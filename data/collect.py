@@ -1,0 +1,256 @@
+"""Собирает снимок рынка аналитиков с hh.ru в data/snapshots/<дата>/.
+
+Один канонический запрос (объединение через OR) вместо восьми отдельных:
+так выдача дедуплицируется на стороне hh, и карта, срезы и график
+считаются по одному и тому же множеству вакансий.
+
+hh.ru отдаёт страницу поиска как HTML с полным JSON выдачи внутри
+`<template id="HH-Lux-InitialState">`: area, адрес с координатами, вилка,
+компания, формат работы. Ни OAuth, ни API-ключ не нужны.
+
+Вместе со страницами сохраняется поток: сколько открытых вакансий
+опубликовано за последние 1, 3, 7 и 30 дней (search_period). Это второй
+срез — возраст рынка, он не зависит от порядка выдачи.
+
+Запуск: python data/collect.py [--pages 36] [--date 2026-11-24] [--fresh]
+Повторный запуск пропускает уже сохранённые страницы.
+"""
+
+import argparse
+import html as htmllib
+import json
+import random
+import time
+import urllib.parse
+import urllib.request
+from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SNAPSHOTS = ROOT / "data" / "snapshots"
+
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+
+# Канонический запрос: продуктовая и дата-аналитика. Системных и бизнес-
+# аналитиков сюда не берём: они составляют две трети рынка «аналитиков»
+# и утопили бы продуктовый срез. 585 вакансий влезают в пагинацию целиком.
+QUERY = (
+    '("продуктовый аналитик" OR "аналитик данных" OR "product analyst" '
+    'OR "data analyst" OR "аналитик продукта" OR "BI аналитик" '
+    'OR "веб-аналитик" OR "продуктовый аналитик данных")'
+)
+PERIODS = [1, 3, 7, 30]
+AREA_RUSSIA = 113
+PER_PAGE = 50
+
+
+def fetch_json_state(url):
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8",
+            "Accept": "text/html,application/xhtml+xml",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=40) as response:
+        page_html = response.read().decode("utf-8", "replace")
+    marker = 'id="HH-Lux-InitialState"'
+    start = page_html.find(marker)
+    if start < 0:
+        return None
+    body = page_html.find(">", start) + 1
+    end = page_html.find("</template>", body)
+    if end < 0:
+        return None
+    return (
+        json.loads(htmllib.unescape(page_html[body:end])).get("vacancySearchResult")
+        or {}
+    )
+
+
+def search_url(page=None, period=None):
+    params = {
+        "text": QUERY,
+        "search_field": "name",
+        "area": AREA_RUSSIA,
+        "items_on_page": PER_PAGE,
+    }
+    if page is not None:
+        params["page"] = page
+        params["order_by"] = "publication_time"
+    if period is not None:
+        params["search_period"] = period
+    return "https://hh.ru/search/vacancy?" + urllib.parse.urlencode(params)
+
+
+def flatten(node):
+    """{"$": "..."} -> "..."; {"@id": 1, "name": "x"} -> оба поля."""
+    if isinstance(node, dict):
+        if "$" in node:
+            return node["$"]
+        out = {}
+        for key, value in node.items():
+            if key.startswith("@"):
+                out[key[1:]] = value
+            else:
+                out[key] = flatten(value)
+        return out
+    if isinstance(node, list):
+        return [flatten(item) for item in node]
+    return node
+
+
+def plain(value):
+    if isinstance(value, list):
+        return plain(value[0]) if value else None
+    if isinstance(value, dict):
+        return value.get("$") or value.get("name") or value.get("id")
+    return value
+
+
+def parse_vacancy(item):
+    area = flatten(item.get("area") or {})
+    address = flatten(item.get("address") or {})
+    company = flatten(item.get("company") or {})
+    links = flatten(item.get("links") or {})
+    comp = item.get("compensation") or {}
+    marker = address.get("marker") or {}
+
+    formats = []
+    for entry in item.get("workFormats") or []:
+        formats.extend(entry.get("workFormatsElement") or [])
+
+    published = item.get("publicationTime") or {}
+    if isinstance(published, dict):
+        published = published.get("$")
+
+    return {
+        "id": item.get("vacancyId"),
+        "name": item.get("name"),
+        "area_id": str(area.get("id")) if area.get("id") else None,
+        "area_name": area.get("name"),
+        "city": address.get("city"),
+        "address": address.get("displayName"),
+        "lat": marker.get("lat"),
+        "lng": marker.get("lng"),
+        "company": plain(company.get("name")) or company.get("name"),
+        "salary_from": comp.get("from"),
+        "salary_to": comp.get("to"),
+        "currency": comp.get("currencyCode"),
+        "gross": comp.get("gross"),
+        "formats": formats,
+        "experience": plain(item.get("workExperience")),
+        "employee": plain((item.get("employment") or {}).get("type")),
+        "published": published,
+        "url": links.get("desktop") or f"https://hh.ru/vacancy/{item.get('vacancyId')}",
+    }
+
+
+def pause():
+    time.sleep(0.9 + random.random() * 0.8)
+
+
+def collect_pages(target, pages, fresh):
+    raw = target / "raw"
+    raw.mkdir(parents=True, exist_ok=True)
+    saved = 0
+    for page in range(pages):
+        path = raw / f"p{page:02d}.json"
+        if path.exists() and not fresh:
+            continue
+        try:
+            result = fetch_json_state(search_url(page=page))
+        except Exception as error:
+            print(f"  ! страница {page}: {error}")
+            break
+        if not result:
+            print(f"  ! страница {page}: нет состояния (возможно, captcha)")
+            break
+        items = result.get("vacancies") or []
+        if not items:
+            break
+        path.write_text(
+            json.dumps([parse_vacancy(item) for item in items], ensure_ascii=False),
+            encoding="utf-8",
+        )
+        saved += 1
+        print(f"  страница {page}: {len(items)} вакансий")
+        pause()
+    return saved
+
+
+def collect_flow():
+    """Возраст открытых вакансий: сколько опубликовано за 1/3/7/30 дней."""
+    totals = {}
+    for period in PERIODS:
+        try:
+            result = fetch_json_state(search_url(period=period))
+            totals[period] = result.get("totalResults")
+        except Exception as error:
+            print(f"  ! период {period}: {error}")
+            totals[period] = None
+        pause()
+    return totals
+
+
+def build_flow(totals):
+    if not all(totals.get(period) for period in PERIODS):
+        return []
+    total = totals[30]
+    buckets = [
+        ("до суток", totals[1]),
+        ("1–3 дня", totals[3] - totals[1]),
+        ("3–7 дней", totals[7] - totals[3]),
+        ("неделя–месяц", totals[30] - totals[7]),
+    ]
+    rows = [
+        {"label": label, "count": max(0, count), "share": round(100 * count / total)}
+        for label, count in buckets
+    ]
+    return rows
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--pages", type=int, default=36)
+    parser.add_argument("--date", default=date.today().isoformat())
+    parser.add_argument("--fresh", action="store_true")
+    args = parser.parse_args()
+
+    target = SNAPSHOTS / args.date
+    target.mkdir(parents=True, exist_ok=True)
+
+    print(f"Снимок {args.date} → {target.relative_to(ROOT)}")
+    saved = collect_pages(target, args.pages, args.fresh)
+    print(f"страниц сохранено: {saved}")
+
+    print("Поток по возрасту:")
+    totals = collect_flow()
+    flow = build_flow(totals)
+    for row in flow:
+        print(f"  {row['label']}: {row['count']} ({row['share']}%)")
+
+    meta_path = target / "meta.json"
+    meta = (
+        json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+    )
+    meta.update(
+        {
+            "date": args.date,
+            "query": QUERY,
+            "periodTotals": totals,
+            "flow": flow,
+        }
+    )
+    meta_path.write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print(f"готово: {meta_path.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

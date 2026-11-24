@@ -1,0 +1,7 @@
+# сырой сбор и тяжёлая геометрия воспроизводятся скриптами
+data/snapshots/*/raw/
+data/geo/russia.geojson
+data/geo/areas.json
+
+.DS_Store
+__pycache__/
