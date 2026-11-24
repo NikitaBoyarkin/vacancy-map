@@ -141,7 +141,6 @@ def median(values):
 
 
 def main():
-    areas = load_areas()
     available = snapshots()
     if not available:
         raise SystemExit("нет снимков: сначала python data/collect.py")
@@ -152,6 +151,10 @@ def main():
         raise SystemExit(
             f"в {latest.relative_to(ROOT)}/raw нет страниц — сначала python data/collect.py"
         )
+    if not AREAS.exists():
+        raise SystemExit("нет data/geo/areas.json — сначала python data/collect.py")
+
+    areas = load_areas()
 
     rows = []
     for item in raw:

@@ -28,6 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOTS = ROOT / "data" / "snapshots"
+AREAS = ROOT / "data" / "geo" / "areas.json"
 
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -150,6 +151,24 @@ def parse_vacancy(item):
     }
 
 
+def ensure_areas():
+    """Справочник hh: 16.5k городов с координатами. Один запрос, кэшируется навсегда.
+
+    Без него build_web.py не сможет поставить точки на карту.
+    """
+    if AREAS.exists():
+        return
+    AREAS.parent.mkdir(parents=True, exist_ok=True)
+    request = urllib.request.Request(
+        f"https://api.hh.ru/areas/{AREA_RUSSIA}",
+        headers={"User-Agent": "vacancy-map/1.0 (github.com/NikitaBoyarkin)"},
+    )
+    with urllib.request.urlopen(request, timeout=40) as response:
+        data = json.loads(response.read())
+    AREAS.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    print("  справочник городов сохранён")
+
+
 def pause():
     time.sleep(0.9 + random.random() * 0.8)
 
@@ -224,6 +243,8 @@ def main():
     target = SNAPSHOTS / args.date
     target.mkdir(parents=True, exist_ok=True)
 
+    print("Справочник городов:")
+    ensure_areas()
     print(f"Снимок {args.date} → {target.relative_to(ROOT)}")
     saved = collect_pages(target, args.pages, args.fresh)
     print(f"страниц сохранено: {saved}")
