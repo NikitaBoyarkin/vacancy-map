@@ -51,9 +51,17 @@ case "$verb" in
     if [ -f "$STATUS" ]; then
       "$PYTHON" - "$STATUS" <<'PY'
 import json, sys
+from datetime import datetime, timedelta
+
 data = json.load(open(sys.argv[1]))
 state = "успех" if data.get("ok") else "ошибка"
 print(f"{data.get('finished')} — {state}, {data.get('duration')} с")
+try:
+    age = datetime.now() - datetime.strptime(data["finished"], "%Y-%m-%d %H:%M:%S")
+    if age > timedelta(hours=27):
+        print(f"  ВНИМАНИЕ: запусков не было {age.days} дн. — cron молчит, смотри schedule.sh doctor")
+except Exception:
+    pass
 for step in data.get("steps", []):
     detail = ", ".join(f"{k}={v}" for k, v in step.items() if k != "step")
     print(f"  {step['step']}: {detail or 'ok'}")
