@@ -89,13 +89,15 @@ def main():
         run([sys.executable, "data/build_web.py"])
         status["steps"].append({"step": "build"})
 
-        changed = run([GIT, "status", "--porcelain"]).stdout.strip()
-        if not changed:
-            log("изменений нет — коммит не нужен")
+        # Коммитим только данные: рабочая копия может содержать недоделанный
+        # код, и планировщик не должен тащить его в репозиторий.
+        run([GIT, "add", "-A", "--", "docs", "data"])
+        staged = run([GIT, "diff", "--cached", "--name-only"]).stdout.strip()
+        if not staged:
+            log("данные не изменились — коммит не нужен")
             status["steps"].append({"step": "commit", "skipped": True})
         else:
             message = f"data: снимок {datetime.now().strftime('%Y-%m-%d')}"
-            run([GIT, "add", "-A"])
             run([GIT, "commit", "-m", message])
             run([GIT, "push", "origin", "HEAD:main"])
             log(f"закоммичено и отправлено: {message}")
