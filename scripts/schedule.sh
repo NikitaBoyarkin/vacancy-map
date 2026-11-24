@@ -40,7 +40,7 @@ case "$verb" in
     ;;
 
   run)
-    "$PYTHON" "$REPO/scripts/daily.py"
+    "$PYTHON" "$REPO/scripts/daily.py" 2>&1 | tee -a "$LOG"
     ;;
 
   status)
