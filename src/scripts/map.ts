@@ -11,6 +11,8 @@
  * module boundary worth typing, this file gets an interface per data row.
  */
 
+import { highlightRanges, prepare, rank } from "../lib/search";
+
 const $ = (id) => document.getElementById(id);
 const fmt = new Intl.NumberFormat("ru-RU");
 const money = (value) => (value ? fmt.format(Math.round(value)) + " ₽" : "вилка не указана");
@@ -18,6 +20,7 @@ const mobile = matchMedia("(max-width: 860px)");
 // BASE_URL has no trailing slash on a project page ("/vacancy-map").
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const asset = (name) => `${base}assets/${name}`;
+
 
 const SAVED_KEY = "vacancy-map.saved.v1";
 const CITY_ZOOM = 3.4;
@@ -42,6 +45,8 @@ const state = {
   salaryOnly: false,
   shortlistOnly: false,
   query: "",
+  /** Токены последнего запроса — по ним подсвечивается совпадение в списке. */
+  tokens: [],
   city: "",
   markers: [],
   animation: 0,
@@ -230,25 +235,42 @@ async function boot() {
     state.stats = stats;
     state.dynamics = dynamics;
     state.cities = data.cities;
-    state.points = data.vacancies.map((row) => ({
-      id: row[0],
-      name: row[1],
-      city: row[2],
-      lat: row[3],
-      lng: row[4],
-      company: row[5],
-      from: row[6],
-      to: row[7],
-      mid: row[8],
-      grade: row[9],
-      role: row[13],
-      exp: row[14],
-      workplace: row[10],
-      url: row[11],
-      published: row[12],
-      world: toWorld(row[3], row[4]),
-      search: `${row[1]} ${row[5]} ${data.cities[row[2]][0]}`.toLowerCase(),
-    }));
+    // `prepared` — поисковый индекс вакансии, собранный один раз: скоринг идёт
+    // на каждый keystroke и не должен стеммить поля заново.
+    state.points = data.vacancies.map((row) => {
+      const point = {
+        id: row[0],
+        name: row[1],
+        city: row[2],
+        lat: row[3],
+        lng: row[4],
+        company: row[5],
+        from: row[6],
+        to: row[7],
+        mid: row[8],
+        grade: row[9],
+        role: row[13],
+        exp: row[14],
+        workplace: row[10],
+        url: row[11],
+        published: row[12],
+        world: toWorld(row[3], row[4]),
+      };
+      point.prepared = prepare(point, {
+        title: point.name,
+        company: point.company,
+        city: data.cities[point.city][0],
+        // Подписи интерфейса, а не сырые индексы: «senior», «данные», «удалённо»
+        // ищутся по тем словам, которые пользователь видит на чипах и в карточке.
+        tags: [
+          data.roles[point.role],
+          data.experience[point.exp],
+          point.workplace,
+          point.grade >= 0 ? data.grades[point.grade] : "",
+        ].filter(Boolean),
+      });
+      return point;
+    });
     state.experienceMeta = data.experience;
     restore();
     buildCitySelect();
@@ -260,7 +282,7 @@ async function boot() {
     applyFilters();
     fitWorld(false);
     $("status").hidden = true;
-    openFromUrlCity();
+    restoreFromUrl();
     openFromHash();
   } catch (error) {
     console.error(error);
@@ -431,8 +453,8 @@ function closeSlices() {
 }
 
 function applyFilters() {
-  const query = state.query.trim().toLowerCase();
-  state.filtered = state.points.filter((point) => {
+  const query = state.query.trim();
+  const pool = state.points.filter((point) => {
     if (state.exp.size && !state.exp.has(point.exp)) return false;
     if (state.roles.size && !state.roles.has(point.role)) return false;
     if (state.formats.size && ![...state.formats].some((word) => point.workplace.includes(word)))
@@ -440,9 +462,22 @@ function applyFilters() {
     if (state.salaryOnly && !point.mid) return false;
     if (state.shortlistOnly && !state.saved.has(point.id)) return false;
     if (state.city && state.cities[point.city][0] !== state.city) return false;
-    if (query && !point.search.includes(query)) return false;
     return true;
   });
+
+  // Поиск — часть фильтра: в список и на карту попадают только совпадения, и
+  // они отсортированы по силе совпадения, а не по порядку строк в JSON.
+  state.tokens = [];
+  if (query) {
+    const ranked = rank(
+      pool.map((point) => point.prepared),
+      query,
+    );
+    state.tokens = ranked.tokens;
+    state.filtered = ranked.items;
+  } else {
+    state.filtered = pool;
+  }
 
   const hasFilters =
     state.exp.size ||
@@ -458,6 +493,24 @@ function applyFilters() {
   state.listLimit = 20;
   renderList();
   requestDraw();
+}
+
+/* Совпадение подсвечивается узлами текста, а не HTML: наружу из
+ * `highlightRanges` уходят только числовые смещения. */
+function appendMarked(element, text, tokens) {
+  if (!tokens.length) {
+    element.textContent = text;
+    return;
+  }
+  let cursor = 0;
+  for (const [start, end] of highlightRanges(text, tokens)) {
+    if (start > cursor) element.append(text.slice(cursor, start));
+    const mark = document.createElement("mark");
+    mark.textContent = text.slice(start, end);
+    element.append(mark);
+    cursor = end;
+  }
+  if (cursor < text.length) element.append(text.slice(cursor));
 }
 
 function renderList() {
@@ -478,11 +531,14 @@ function renderList() {
 
     const title = document.createElement("span");
     title.className = "card-title";
-    title.textContent = point.name;
+    appendMarked(title, point.name, state.tokens);
 
     const sub = document.createElement("span");
     sub.className = "card-sub";
-    sub.textContent = `${point.company || "—"} · ${state.cities[point.city][0]}${state.saved.has(point.id) ? " · отложено" : ""}`;
+    appendMarked(sub, point.company || "—", state.tokens);
+    sub.append(" · ");
+    appendMarked(sub, state.cities[point.city][0], state.tokens);
+    if (state.saved.has(point.id)) sub.append(" · отложено");
 
     const pay = document.createElement("span");
     pay.className = "card-pay" + (point.mid ? "" : " muted");
@@ -492,6 +548,15 @@ function renderList() {
     fragment.append(card);
   }
   list.append(fragment);
+
+  if (!slice.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = state.query.trim()
+      ? "Ничего не нашлось. Ищем по названию, компании, городу, роли, опыту и формату — попробуйте короче."
+      : "Под эти фильтры не подошла ни одна вакансия.";
+    list.append(empty);
+  }
 
   if (keep) list.querySelector(`[data-id="${keep}"]`)?.focus();
   $("result-count").textContent = fmt.format(state.filtered.length);
@@ -820,8 +885,33 @@ function openFromHash() {
   if (point) select(point, true);
 }
 
-function openFromUrlCity() {
+/* Поиск шарится ссылкой: `?q=` рядом с `?city=`. `replaceState`, а не `push`,
+ * иначе каждый keystroke добавлял бы запись в историю. Остальные параметры
+ * (и `#v=`) сохраняются. */
+function syncQuery() {
   const params = new URLSearchParams(location.search);
+  const query = state.query.trim();
+  if (query) params.set("q", query);
+  else params.delete("q");
+  const search = params.toString();
+  history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash}`);
+}
+
+function clearQuery() {
+  state.query = "";
+  $("search").value = "";
+  applyFilters();
+  syncQuery();
+}
+
+function restoreFromUrl() {
+  const params = new URLSearchParams(location.search);
+  const query = params.get("q");
+  if (query) {
+    state.query = query;
+    $("search").value = query;
+    applyFilters();
+  }
   const city = params.get("city");
   if (!city) return;
   const found = state.cities.find((item) => item[0] === city);
@@ -844,6 +934,57 @@ function bindUi() {
   $("search").addEventListener("input", (event) => {
     state.query = event.target.value;
     applyFilters();
+    syncQuery();
+  });
+
+  // Enter открывает лучший результат, стрелка уводит фокус в список, Escape
+  // сначала чистит запрос и только потом отпускает поле.
+  $("search").addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+      const first = $("list").querySelector(".card");
+      if (!first) return;
+      event.preventDefault();
+      first.focus();
+    } else if (event.key === "Enter") {
+      $("list").querySelector(".card")?.click();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      if (state.query) clearQuery();
+      else event.target.blur();
+    }
+  });
+
+  $("list").addEventListener("keydown", (event) => {
+    const cards = [...$("list").querySelectorAll(".card")];
+    const index = cards.indexOf(document.activeElement);
+    if (index === -1) return;
+    if (event.key === "ArrowDown" && index < cards.length - 1) {
+      event.preventDefault();
+      cards[index + 1].focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      if (index === 0) $("search").focus();
+      else cards[index - 1].focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      $("search").focus();
+    }
+  });
+
+  // `/` и Ctrl/⌘+K фокусируют поиск. `code` нужен рядом с `key`: в русской
+  // раскладке `/` живёт на другой физической клавише.
+  document.addEventListener("keydown", (event) => {
+    const target = event.target;
+    const typing =
+      target instanceof HTMLElement &&
+      (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+    if (typing) return;
+    const isK = (event.key === "k" || event.key === "K") && (event.metaKey || event.ctrlKey);
+    if (event.key === "/" || event.code === "Slash" || isK) {
+      event.preventDefault();
+      $("search").focus();
+      $("search").select();
+    }
   });
 
   for (const [attr, set, numeric] of [
@@ -893,6 +1034,7 @@ function bindUi() {
     $("city").value = "";
     document.querySelectorAll(".chip").forEach((chip) => chip.setAttribute("aria-pressed", "false"));
     applyFilters();
+    syncQuery();
     fitWorld(true);
   });
 

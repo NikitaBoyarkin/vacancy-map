@@ -204,6 +204,31 @@ a {
   color: var(--text-muted);
 }
 
+.search-key {
+  padding: 2px 5px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  line-height: 1;
+  color: var(--text-muted);
+  background: var(--background-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+mark {
+  padding: 0 1px;
+  color: inherit;
+  background: color-mix(in srgb, var(--text-accent) 28%, transparent);
+  border-radius: 2px;
+}
+
+.empty {
+  margin: var(--space-2) 2px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
 .counter {
   font-size: 0.8rem;
   color: var(--text-muted);
@@ -1008,6 +1033,10 @@ a {
 
   .search {
     max-width: none;
+  }
+
+  .search-key {
+    display: none;
   }
 
   .workspace {

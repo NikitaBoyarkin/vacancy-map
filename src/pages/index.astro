@@ -66,7 +66,14 @@ const chips = {
     <label class="search">
       <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
       <span class="visually-hidden">Поиск по вакансиям</span>
-      <input id="search" type="search" placeholder="Вакансия, компания, город" autocomplete="off" />
+      <input
+        id="search"
+        type="search"
+        placeholder="Вакансия, компания, город, роль"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <kbd class="search-key" aria-hidden="true">/</kbd>
     </label>
 
     <span class="counter" id="counter"></span>
