@@ -1,0 +1,89 @@
+---
+import "../styles/tokens.css";
+import "../styles/app.css";
+
+interface Props {
+  title: string;
+  description: string;
+  /** Path relative to the site root, e.g. "/" or "/about/". */
+  path?: string;
+}
+
+const { title, description, path = "/" } = Astro.props;
+
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const canonical = new URL(base + path, site).href;
+
+const dataset = {
+  "@context": "https://schema.org",
+  "@type": "Dataset",
+  name: "Карта вакансий продуктовой и дата-аналитики России",
+  description,
+  url: canonical,
+  creator: { "@type": "Person", name: "Никита Бояркин", url: "https://nikitaboyarkin.github.io" },
+  isBasedOn: "https://hh.ru",
+  temporalCoverage: "2026-11-24",
+  spatialCoverage: "Россия",
+  license: "https://github.com/NikitaBoyarkin/vacancy-map",
+};
+---
+
+<!doctype html>
+<html lang="ru" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href={`${base}/favicon.svg`.replace(/\/{2,}/g, "/")} type="image/svg+xml" />
+    <meta name="theme-color" content="#1400c3" />
+    <meta name="color-scheme" content="dark light" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:site_name" content="Карта вакансий аналитиков" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+
+    <!-- Cyrillic subset only: the Latin one is a rounding error and can wait a
+         frame, but the first screen is all Cyrillic. -->
+    <link
+      rel="preload"
+      href={`${base}/fonts/rubik-cyrillic-wght-normal.woff2`.replace(/\/{2,}/g, "/")}
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href={`${base}/fonts/cormorant-cyrillic.woff2`.replace(/\/{2,}/g, "/")}
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+
+    {/* Theme before paint: otherwise the first frame flashes dark on a light
+        profile. `data-theme` is also what the toggle and the map repaint read. */}
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem("vacancy-map.theme");
+          if (saved === "light" || saved === "cyberpunk" || saved === "dark") {
+            document.documentElement.dataset.theme = saved;
+          }
+        } catch {}
+      })();
+    </script>
+
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(dataset)} />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

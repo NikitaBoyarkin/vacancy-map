@@ -5,3 +5,8 @@ data/geo/areas.json
 
 .DS_Store
 __pycache__/
+
+# Astro
+node_modules/
+.astro/
+.DS_Store

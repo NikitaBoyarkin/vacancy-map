@@ -24,6 +24,8 @@ LOG = Path.home() / "Library" / "Logs" / "vacancy-map.log"
 STATE_DIR = Path.home() / "Library" / "Application Support" / "vacancy-map"
 STATUS = STATE_DIR / "status.json"
 GIT = "/usr/bin/git"
+# cron has a minimal PATH, so the browser-less site build is invoked by absolute path.
+BUN = str(Path.home() / ".bun" / "bin" / "bun")
 MIN_PAGES = 5
 LOG_LIMIT = 5_000_000
 
@@ -87,11 +89,15 @@ def main():
         log(f"страниц в снимке: {pages}")
 
         run([sys.executable, "data/build_web.py"])
-        status["steps"].append({"step": "build"})
+        status["steps"].append({"step": "data"})
+
+        # Astro копирует public/assets и рендерит страницы в docs/.
+        run([BUN, "run", "build"])
+        status["steps"].append({"step": "astro"})
 
         # Коммитим только данные: рабочая копия может содержать недоделанный
         # код, и планировщик не должен тащить его в репозиторий.
-        run([GIT, "add", "-A", "--", "docs", "data"])
+        run([GIT, "add", "-A", "--", "docs", "data", "public/assets"])
         staged = run([GIT, "diff", "--cached", "--name-only"]).stdout.strip()
         if not staged:
             log("данные не изменились — коммит не нужен")

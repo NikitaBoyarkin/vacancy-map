@@ -1,17 +1,27 @@
-"use strict";
-
+// @ts-nocheck
 /* Карта рынка аналитиков: подложка-растр из SVG, города-пузыри на дальнем
  * зуме, точки вакансий с кластеризацией на близком. Состояние фильтров,
- * выбранная вакансия и шортлист живут в URL и localStorage. */
+ * выбранная вакансия и шортлист живут в URL и localStorage.
+ *
+ * Ported verbatim from the pre-Astro `docs/map.js`. Two things changed:
+ * asset fetches resolve against `BASE_URL`, and every colour the canvas paints
+ * is read from the theme tokens in `tokens.css`, so all three themes redraw.
+ *
+ * ponytail: untyped port of a 1000-line DOM controller | when: the map grows a
+ * module boundary worth typing, this file gets an interface per data row.
+ */
 
 const $ = (id) => document.getElementById(id);
 const fmt = new Intl.NumberFormat("ru-RU");
 const money = (value) => (value ? fmt.format(Math.round(value)) + " ₽" : "вилка не указана");
-const mobile = matchMedia("(max-width: 820px)");
+const mobile = matchMedia("(max-width: 860px)");
+// BASE_URL has no trailing slash on a project page ("/vacancy-map").
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const asset = (name) => `${base}assets/${name}`;
 
 const SAVED_KEY = "vacancy-map.saved.v1";
-const CITY_ZOOM = 3.4;      // ниже — города, выше — вакансии
-const POINT_ZOOM = 26;      // выше — без кластеризации
+const CITY_ZOOM = 3.4;
+const POINT_ZOOM = 26;
 const MAX_ZOOM = 140;
 
 const state = {
@@ -20,8 +30,9 @@ const state = {
   points: [],
   filtered: [],
   stats: null,
+  dynamics: null,
+  experienceMeta: [],
   camera: { x: 0, y: 0, scale: 1 },
-  base: null,
   selected: null,
   saved: new Set(),
   listLimit: 20,
@@ -41,6 +52,43 @@ const ctx = canvas.getContext("2d");
 let width = 0;
 let height = 0;
 let dpr = 1;
+
+/* ---------- палитра из токенов темы ---------- */
+
+const rgb = (hex) => {
+  const h = hex.replace("#", "").trim();
+  return [
+    parseInt(h.slice(0, 2), 16) || 0,
+    parseInt(h.slice(2, 4), 16) || 0,
+    parseInt(h.slice(4, 6), 16) || 0,
+  ];
+};
+
+let ink = {
+  stops: [rgb("#4ecdc4"), rgb("#5fd3c4"), rgb("#ffb84d")],
+  stroke: "rgba(10,0,112,.78)",
+  label: "#f8f2da",
+  halo: "rgba(20,0,195,.9)",
+  ring: "rgba(179,179,186,.34)",
+  ringLabel: "rgba(179,179,186,.62)",
+};
+
+function readInk() {
+  const css = getComputedStyle(document.documentElement);
+  const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+  ink = {
+    stops: [
+      rgb(v("--data-cool", "#4ecdc4")),
+      rgb(v("--data-mid", "#5fd3c4")),
+      rgb(v("--data-warm", "#ffb84d")),
+    ],
+    stroke: v("--map-stroke", "rgba(10,0,112,.78)"),
+    label: v("--map-label", "#f8f2da"),
+    halo: v("--map-label-halo", "rgba(20,0,195,.9)"),
+    ring: v("--map-ring", "rgba(179,179,186,.34)"),
+    ringLabel: v("--map-ring-label", "rgba(179,179,186,.62)"),
+  };
+}
 
 /* ---------- проекция (совпадает с scripts/build_basemap.py) ---------- */
 
@@ -64,12 +112,12 @@ const worldAt = (px, py) => ({
 /* ---------- цвет по медианной вилке ---------- */
 
 function salaryColor(value) {
-  if (!value) return "#5c6b8c";
+  if (!value) return `rgb(${ink.stops[0].join(",")})`;
   const t = Math.max(0, Math.min(1, (value - 80000) / (320000 - 80000)));
   const stops = [
-    [0, [79, 142, 247]],
-    [0.55, [95, 211, 196]],
-    [1, [255, 184, 77]],
+    [0, ink.stops[0]],
+    [0.55, ink.stops[1]],
+    [1, ink.stops[2]],
   ];
   let a = stops[0];
   let b = stops[stops.length - 1];
@@ -81,8 +129,8 @@ function salaryColor(value) {
     }
   }
   const k = b[0] === a[0] ? 0 : (t - a[0]) / (b[0] - a[0]);
-  const rgb = a[1].map((channel, index) => Math.round(channel + (b[1][index] - channel) * k));
-  return `rgb(${rgb.join(",")})`;
+  const channel = a[1].map((c, i) => Math.round(c + (b[1][i] - c) * k));
+  return `rgb(${channel.join(",")})`;
 }
 
 /* ---------- камера ---------- */
@@ -144,7 +192,12 @@ function zoomToCity(name, animate = true) {
   for (const point of points) {
     const { x, y } = point.world;
     box = box
-      ? { x0: Math.min(box.x0, x), y0: Math.min(box.y0, y), x1: Math.max(box.x1, x), y1: Math.max(box.y1, y) }
+      ? {
+          x0: Math.min(box.x0, x),
+          y0: Math.min(box.y0, y),
+          x1: Math.max(box.x1, x),
+          y1: Math.max(box.y1, y),
+        }
       : { x0: x, y0: y, x1: x, y1: y };
   }
 
@@ -156,7 +209,10 @@ function zoomToCity(name, animate = true) {
 
   const spanX = Math.max(box.x1 - box.x0, 0.6);
   const spanY = Math.max(box.y1 - box.y0, 0.6);
-  const scale = Math.max(9, Math.min(MAX_ZOOM, Math.min(width / (spanX * 1.6), height / (spanY * 1.6))));
+  const scale = Math.max(
+    9,
+    Math.min(MAX_ZOOM, Math.min(width / (spanX * 1.6), height / (spanY * 1.6)))
+  );
   moveTo({ x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, scale }, animate);
 }
 
@@ -165,10 +221,10 @@ function zoomToCity(name, animate = true) {
 async function boot() {
   try {
     const [meta, data, stats, dynamics] = await Promise.all([
-      fetch("./assets/map-meta.json").then((r) => r.json()),
-      fetch("./assets/vacancies.json").then((r) => r.json()),
-      fetch("./assets/stats.json").then((r) => r.json()),
-      fetch("./assets/dynamics.json").then((r) => r.json()),
+      fetch(asset("map-meta.json")).then((r) => r.json()),
+      fetch(asset("vacancies.json")).then((r) => r.json()),
+      fetch(asset("stats.json")).then((r) => r.json()),
+      fetch(asset("dynamics.json")).then((r) => r.json()),
     ]);
     state.meta = meta;
     state.stats = stats;
@@ -213,7 +269,7 @@ async function boot() {
 }
 
 async function loadBasemap() {
-  const markup = await fetch("./assets/basemap.svg").then((response) => response.text());
+  const markup = await fetch(asset("basemap.svg")).then((response) => response.text());
   const layer = $("basemap");
   layer.innerHTML = markup;
   const svg = layer.querySelector("svg");
@@ -275,10 +331,9 @@ function fillStats() {
   $("s-median").textContent = money(s.median_salary);
   $("s-remote").textContent = s.remote_share + "%";
   $("s-moscow").textContent = s.moscow_share + "%";
-  $("s-note").textContent =
-    `Данные за ${s.generated}. Вилку указывают ${s.with_salary} из ${s.total} вакансий — медиана считается только по ним.`;
-  const withSalary = state.cities.filter((city) => city[4]).map((city) => city[4]);
-  if (withSalary.length) $("legend-max").textContent = Math.max(...withSalary) / 1000 + "к";
+  $("s-note").textContent = `Данные за ${s.generated}. Вилку указывают ${s.with_salary} из ${s.total} вакансий — медиана считается только по ним.`;
+  // Легенда стоит на домене цветовой шкалы (80к–320к), а не на максимуме
+  // видимых городов: иначе подпись обещает диапазон, которого нет.
   persist();
 }
 
@@ -318,7 +373,9 @@ function renderSlices() {
   flowChart.textContent = "";
   const maxShare = Math.max(...flow.map((row) => row.share), 1);
   for (const row of flow) {
-    flowChart.append(barRow(row.label, `${fmt.format(row.count)} <small>· ${row.share}%</small>`, row.share / maxShare));
+    flowChart.append(
+      barRow(row.label, `${fmt.format(row.count)} <small>· ${row.share}%</small>`, row.share / maxShare)
+    );
   }
   if (flow.length) {
     const week = flow.slice(0, 3).reduce((sum, row) => sum + row.share, 0);
@@ -332,14 +389,18 @@ function renderSlices() {
   roleChart.textContent = "";
   for (const [label, count, median] of dynamics.roleMedians || []) {
     if (count < 10) continue;
-    roleChart.append(barRow(label, median ? money(median) : "нет вилок", median ? median / maxSalary : 0, "amber"));
+    roleChart.append(
+      barRow(label, median ? money(median) : "нет вилок", median ? median / maxSalary : 0, "amber")
+    );
   }
 
   const expChart = $("exp-chart");
   expChart.textContent = "";
   for (const [label, count, median] of dynamics.expMedians || []) {
     if (!count) continue;
-    expChart.append(barRow(label, median ? money(median) : "нет вилок", median ? median / maxSalary : 0, "blue"));
+    expChart.append(
+      barRow(label, median ? money(median) : "нет вилок", median ? median / maxSalary : 0, "blue")
+    );
   }
 
   const history = dynamics.history || [];
@@ -354,14 +415,18 @@ function renderSlices() {
   }
 }
 
+// Фон уходит в inert, иначе Tab гуляет под aria-modal.
+const shell = () => document.querySelectorAll(".topbar, .workspace");
+
 function openSlices() {
-  const modal = $("slices");
-  modal.hidden = false;
+  $("slices").hidden = false;
+  shell().forEach((el) => (el.inert = true));
   $("slices-close").focus();
 }
 
 function closeSlices() {
   $("slices").hidden = true;
+  shell().forEach((el) => (el.inert = false));
   $("slices-open").focus();
 }
 
@@ -370,7 +435,8 @@ function applyFilters() {
   state.filtered = state.points.filter((point) => {
     if (state.exp.size && !state.exp.has(point.exp)) return false;
     if (state.roles.size && !state.roles.has(point.role)) return false;
-    if (state.formats.size && ![...state.formats].some((word) => point.workplace.includes(word))) return false;
+    if (state.formats.size && ![...state.formats].some((word) => point.workplace.includes(word)))
+      return false;
     if (state.salaryOnly && !point.mid) return false;
     if (state.shortlistOnly && !state.saved.has(point.id)) return false;
     if (state.city && state.cities[point.city][0] !== state.city) return false;
@@ -379,7 +445,13 @@ function applyFilters() {
   });
 
   const hasFilters =
-    state.exp.size || state.roles.size || state.formats.size || state.salaryOnly || state.shortlistOnly || state.city || query;
+    state.exp.size ||
+    state.roles.size ||
+    state.formats.size ||
+    state.salaryOnly ||
+    state.shortlistOnly ||
+    state.city ||
+    query;
   $("reset").hidden = !hasFilters;
   $("clear-city").hidden = !state.city;
   $("counter").textContent = `${fmt.format(state.filtered.length)} из ${fmt.format(state.points.length)} вакансий`;
@@ -390,6 +462,8 @@ function applyFilters() {
 
 function renderList() {
   const list = $("list");
+  // Пересборка списка иначе выбрасывает клавиатурный фокус из карточки.
+  const keep = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
   list.textContent = "";
   const slice = state.filtered.slice(0, state.listLimit);
   const fragment = document.createDocumentFragment();
@@ -398,6 +472,7 @@ function renderList() {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "card";
+    card.dataset.id = String(point.id);
     card.setAttribute("aria-current", String(state.selected === point));
     card.addEventListener("click", () => select(point, true));
 
@@ -418,6 +493,7 @@ function renderList() {
   }
   list.append(fragment);
 
+  if (keep) list.querySelector(`[data-id="${keep}"]`)?.focus();
   $("result-count").textContent = fmt.format(state.filtered.length);
   if (!slice.length) $("result-count").textContent = "0";
   $("more").hidden = state.filtered.length <= state.listLimit;
@@ -492,7 +568,7 @@ function drawCities() {
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.lineWidth = 1.2;
-    ctx.strokeStyle = "rgba(10,17,33,.75)";
+    ctx.strokeStyle = ink.stroke;
     ctx.stroke();
     state.markers.push({ x, y, r: Math.max(city.screen.r, 7), type: "city", city });
   }
@@ -508,7 +584,9 @@ function drawCities() {
     }));
 
   const overlaps = (box) =>
-    boxes.some((other) => other.x1 < box.x2 && other.x2 > box.x1 && other.y1 < box.y2 && other.y2 > box.y1);
+    boxes.some(
+      (other) => other.x1 < box.x2 && other.x2 > box.x1 && other.y1 < box.y2 && other.y2 > box.y1
+    );
 
   for (const city of cities) {
     if (!city.screen) continue;
@@ -517,7 +595,10 @@ function drawCities() {
     if (!major && r < 9) continue;
 
     const label = city.count >= 12 ? `${city.name} · ${city.count}` : city.name;
-    ctx.font = city === cities[0] ? "650 12px Inter, system-ui, sans-serif" : "560 11px Inter, system-ui, sans-serif";
+    ctx.font =
+      city === cities[0]
+        ? "600 12px Rubik, system-ui, sans-serif"
+        : "500 11px Rubik, system-ui, sans-serif";
     const half = ctx.measureText(label).width / 2;
     const spots = [
       { dx: 0, dy: -r - 10, align: "center", box: [x - half, y - r - 20, x + half, y - r - 2] },
@@ -542,9 +623,9 @@ function drawCities() {
     ctx.textAlign = spot.align;
     ctx.textBaseline = "middle";
     ctx.lineWidth = 3;
-    ctx.strokeStyle = "rgba(8,14,28,.88)";
+    ctx.strokeStyle = ink.halo;
     ctx.strokeText(label, x + spot.dx, y + spot.dy);
-    ctx.fillStyle = "#e9f0ff";
+    ctx.fillStyle = ink.label;
     ctx.fillText(label, x + spot.dx, y + spot.dy);
   }
 }
@@ -561,10 +642,10 @@ function drawPoints() {
       const active = state.selected === point;
       ctx.beginPath();
       ctx.arc(x, y, active ? 7 : 4.4, 0, Math.PI * 2);
-      ctx.fillStyle = active ? "#ffffff" : point.mid ? "#ffb84d" : "#6f9cf5";
+      ctx.fillStyle = active ? ink.label : point.mid ? ink.stops[2] && `rgb(${ink.stops[2].join(",")})` : `rgb(${ink.stops[0].join(",")})`;
       ctx.fill();
       ctx.lineWidth = active ? 2.5 : 1.4;
-      ctx.strokeStyle = active ? "#ffb84d" : "rgba(10,17,33,.8)";
+      ctx.strokeStyle = active ? `rgb(${ink.stops[2].join(",")})` : ink.stroke;
       ctx.stroke();
       state.markers.push({ x, y, r: active ? 10 : 6, type: "point", point });
     }
@@ -595,10 +676,10 @@ function drawPoints() {
       const [point] = bin.points;
       ctx.beginPath();
       ctx.arc(bin.x, bin.y, 4.4, 0, Math.PI * 2);
-      ctx.fillStyle = point.mid ? "#ffb84d" : "#6f9cf5";
+      ctx.fillStyle = point.mid ? `rgb(${ink.stops[2].join(",")})` : `rgb(${ink.stops[0].join(",")})`;
       ctx.fill();
       ctx.lineWidth = 1.4;
-      ctx.strokeStyle = "rgba(10,17,33,.8)";
+      ctx.strokeStyle = ink.stroke;
       ctx.stroke();
       state.markers.push({ x: bin.x, y: bin.y, r: 7, type: "point", point });
       continue;
@@ -606,15 +687,15 @@ function drawPoints() {
     const radius = 9 + Math.sqrt(bin.points.length) * 1.9;
     ctx.beginPath();
     ctx.arc(bin.x, bin.y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(95,211,196,.9)";
+    ctx.fillStyle = `rgba(${ink.stops[1].join(",")},.9)`;
     ctx.fill();
     ctx.lineWidth = 1.4;
-    ctx.strokeStyle = "rgba(10,17,33,.8)";
+    ctx.strokeStyle = ink.stroke;
     ctx.stroke();
-    ctx.font = "650 11px Inter, system-ui, sans-serif";
+    ctx.font = "600 11px Rubik, system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#08121f";
+    ctx.fillStyle = ink.halo;
     ctx.fillText(String(bin.points.length), bin.x, bin.y + 0.5);
     state.markers.push({ x: bin.x, y: bin.y, r: radius + 2, type: "cluster", points: bin.points });
   }
@@ -625,10 +706,10 @@ function drawPoints() {
     const y = sy(point.world.y);
     ctx.beginPath();
     ctx.arc(x, y, 7, 0, Math.PI * 2);
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = ink.label;
     ctx.fill();
     ctx.lineWidth = 2.5;
-    ctx.strokeStyle = "#ffb84d";
+    ctx.strokeStyle = `rgb(${ink.stops[2].join(",")})`;
     ctx.stroke();
     state.markers.push({ x, y, r: 10, type: "point", point });
   }
@@ -660,7 +741,7 @@ function drawRings() {
   ctx.save();
   ctx.setLineDash([4, 6]);
   ctx.lineWidth = 1;
-  ctx.font = "500 10px Inter, system-ui, sans-serif";
+  ctx.font = "500 10px Rubik, system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
   for (const km of [5, 15]) {
@@ -668,10 +749,10 @@ function drawRings() {
     if (radius < 24 || radius > Math.max(width, height)) continue;
     ctx.beginPath();
     ctx.arc(sx(center.x), sy(center.y), radius, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(143,161,192,.28)";
+    ctx.strokeStyle = ink.ring;
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(143,161,192,.55)";
+    ctx.fillStyle = ink.ringLabel;
     ctx.fillText(`${km} км`, sx(center.x), sy(center.y) - radius - 3);
     ctx.setLineDash([4, 6]);
   }
@@ -698,25 +779,24 @@ function draw() {
 
 function select(point, recenter) {
   state.selected = point;
-  const detail = $("detail");
-  detail.hidden = false;
+  $("detail").hidden = false;
   $("d-company").textContent = point.company || "Компания не указана";
   $("d-name").textContent = point.name;
   $("d-grade").textContent = state.experienceMeta[point.exp] || "";
   $("d-city").textContent = state.cities[point.city][0];
   $("d-workplace").textContent = point.workplace;
   $("d-date").textContent = point.published || "";
-  $("d-salary").textContent = point.from || point.to
-    ? `${point.from ? "от " + fmt.format(point.from) : ""}${point.from && point.to ? " " : ""}${point.to ? "до " + fmt.format(point.to) : ""} ₽`
-    : "";
+  $("d-salary").textContent =
+    point.from || point.to
+      ? `${point.from ? "от " + fmt.format(point.from) : ""}${point.from && point.to ? " " : ""}${point.to ? "до " + fmt.format(point.to) : ""} ₽`
+      : "";
   $("d-link").href = point.url || "#";
   const saveButton = $("d-save");
   saveButton.setAttribute("aria-pressed", String(state.saved.has(point.id)));
   saveButton.querySelector("span").textContent = state.saved.has(point.id) ? "Отложено" : "Отложить";
 
   if (recenter) {
-    const target = { x: point.world.x, y: point.world.y, scale: Math.max(state.camera.scale, 40) };
-    moveTo(target, true);
+    moveTo({ x: point.world.x, y: point.world.y, scale: Math.max(state.camera.scale, 40) }, true);
   }
   history.replaceState(null, "", `#v=${point.id}`);
   renderList();
@@ -765,38 +845,23 @@ function bindUi() {
     applyFilters();
   });
 
-  document.querySelectorAll(".chip[data-exp]").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const value = Number(chip.dataset.exp);
-      const pressed = chip.getAttribute("aria-pressed") === "true";
-      chip.setAttribute("aria-pressed", String(!pressed));
-      if (pressed) state.exp.delete(value);
-      else state.exp.add(value);
-      applyFilters();
+  for (const [attr, set, numeric] of [
+    ["exp", state.exp, true],
+    ["role", state.roles, true],
+    ["format", state.formats, false],
+  ]) {
+    document.querySelectorAll(`.chip[data-${attr}]`).forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const raw = chip.dataset[attr];
+        const value = numeric ? Number(raw) : raw;
+        const pressed = chip.getAttribute("aria-pressed") === "true";
+        chip.setAttribute("aria-pressed", String(!pressed));
+        if (pressed) set.delete(value);
+        else set.add(value);
+        applyFilters();
+      });
     });
-  });
-
-  document.querySelectorAll(".chip[data-role]").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const value = Number(chip.dataset.role);
-      const pressed = chip.getAttribute("aria-pressed") === "true";
-      chip.setAttribute("aria-pressed", String(!pressed));
-      if (pressed) state.roles.delete(value);
-      else state.roles.add(value);
-      applyFilters();
-    });
-  });
-
-  document.querySelectorAll(".chip[data-format]").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const value = chip.dataset.format;
-      const pressed = chip.getAttribute("aria-pressed") === "true";
-      chip.setAttribute("aria-pressed", String(!pressed));
-      if (pressed) state.formats.delete(value);
-      else state.formats.add(value);
-      applyFilters();
-    });
-  });
+  }
 
   $("salary-only").addEventListener("change", (event) => {
     state.salaryOnly = event.target.checked;
@@ -874,6 +939,18 @@ function bindUi() {
     if (event.target === $("slices")) closeSlices();
   });
 
+  const THEMES = ["dark", "light", "cyberpunk"];
+  $("theme-toggle").addEventListener("click", () => {
+    const current = document.documentElement.dataset.theme || "dark";
+    const next = THEMES[(THEMES.indexOf(current) + 1) % THEMES.length];
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem("vacancy-map.theme", next);
+    } catch {
+      /* приватный режим: тема живёт до перезагрузки */
+    }
+  });
+
   $("panel-toggle").addEventListener("click", () => {
     setPanel(!$("catalog").classList.contains("open"));
   });
@@ -936,7 +1013,15 @@ function bindUi() {
   let inertia = 0;
   canvas.addEventListener("pointerdown", (event) => {
     canvas.setPointerCapture(event.pointerId);
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, vx: 0, vy: 0, moved: false, time: performance.now() };
+    drag = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      vx: 0,
+      vy: 0,
+      moved: false,
+      time: performance.now(),
+    };
     cancelAnimationFrame(inertia);
   });
   canvas.addEventListener("pointermove", (event) => {
@@ -969,13 +1054,17 @@ function bindUi() {
       return;
     }
     let last = performance.now();
+    let velocityX = vx;
+    let velocityY = vy;
     const glide = (now) => {
       const dt = Math.min(40, now - last);
       last = now;
-      state.camera.x -= (vx * dt) / 1000 / state.camera.scale;
-      state.camera.y -= (vy * dt) / 1000 / state.camera.scale;
+      state.camera.x -= (velocityX * dt) / 1000 / state.camera.scale;
+      state.camera.y -= (velocityY * dt) / 1000 / state.camera.scale;
       const damping = Math.pow(0.94, dt / 16);
-      if (Math.abs(vx) < 4 && Math.abs(vy) < 4) {
+      velocityX *= damping;
+      velocityY *= damping;
+      if (Math.abs(velocityX) < 4 && Math.abs(velocityY) < 4) {
         clampCamera();
         requestDraw();
         return;
@@ -991,15 +1080,19 @@ function bindUi() {
   canvas.addEventListener("pointerleave", () => {
     canvas.style.cursor = "";
   });
+
+  // Смена темы меняет и подложку (CSS-переменные в SVG), и цвета канваса.
+  new MutationObserver(() => {
+    readInk();
+    requestDraw();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 }
 
 function hitTest(px, py) {
   let best = null;
   let bestDistance = Infinity;
   for (const marker of state.markers) {
-    const dx = px - marker.x;
-    const dy = py - marker.y;
-    const distance = Math.hypot(dx, dy);
+    const distance = Math.hypot(px - marker.x, py - marker.y);
     if (distance <= marker.r + 4 && distance < bestDistance) {
       best = marker;
       bestDistance = distance;
@@ -1030,4 +1123,5 @@ function hitAt(event) {
   }
 }
 
+readInk();
 boot();

@@ -1,0 +1,202 @@
+/* Design tokens — ported from `NikitaBoyarkin.github.io/src/styles/global.css`.
+ *
+ * Same 60-30-10 discipline: 60% dominant indigo surfaces, 30% neutral ink and
+ * hairlines, 10% coral reserved for *interactive* semantics. Colour that
+ * describes data is a separate token family (`--map-*`), so the map never reads
+ * as a call to action.
+ *
+ * Three themes re-map the same names: dark (default), light, cyberpunk.
+ */
+
+@font-face {
+  font-family: "Rubik";
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url("/fonts/rubik-cyrillic-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Rubik";
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url("/fonts/rubik-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Cormorant";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/cormorant-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Cormorant";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/cormorant-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* 60% — dominant surfaces. The page ground is a filled colour field, not a
+     neutral canvas: L* ≈ 24, so the elevation ladder runs DOWNWARD and the
+     hairline is what carries a card's edge. */
+  --background-primary: #1400c3;
+  --background-secondary: #16009f;
+  --card-background: #0d0068;
+  --background-tertiary: #120093;
+  --interactive-normal: #120093;
+  --interactive-hover: #0d0068;
+
+  /* 30% — cream ink + hairlines */
+  --text-normal: #f8f2da;
+  --text-muted: #b3b3ba;
+  --border-color: #8076d7;
+  --surface-secondary: #120093;
+
+  /* 10% — coral, interactive only */
+  --text-accent: #ff8569;
+  --text-accent-hover: #ffa68a;
+  --accent-ink: #1a1a1a;
+  --border-active: #ff8569;
+
+  /* Data ink. Deliberately NOT the accent: a salary gradient is information,
+     not an affordance. Same family the reference site ships as
+     `--text-accent-dataviz`. */
+  --data-cool: #4ecdc4;
+  --data-mid: #5fd3c4;
+  --data-warm: #ffb84d;
+
+  /* Map surface — sea, land, region hairline, marker outlines, label halo. */
+  --map-sea: #0a0070;
+  --map-land: #16009f;
+  --map-border: #8076d7;
+  --map-stroke: rgba(10, 0, 112, 0.78);
+  --map-label: #f8f2da;
+  --map-label-halo: rgba(20, 0, 195, 0.9);
+  --map-ring: rgba(179, 179, 186, 0.34);
+  --map-ring-label: rgba(179, 179, 186, 0.62);
+
+  --shadow-color: rgba(0, 0, 0, 0.4);
+
+  --font-sans: "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Cormorant", Georgia, "Times New Roman", serif;
+  --font-mono: "SF Mono", Monaco, "Roboto Mono", monospace;
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  --card-padding: var(--space-4);
+  --card-radius: var(--radius-lg);
+
+  /* Top bar height — every sticky/fixed offset below reads this one token. */
+  --topbar-h: calc(60px + env(safe-area-inset-top));
+  --sidebar-w: clamp(304px, 25vw, 368px);
+
+  /* Z-index scale */
+  --z-base: 0;
+  --z-sticky: 100;
+  --z-panel: 150;
+  --z-overlay: 1000;
+  --z-dialog: 1200;
+
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --background-primary: #f4efca;
+  --background-secondary: #ffffff;
+  --card-background: #f8f2da;
+  --background-tertiary: #f4f4f5;
+  --interactive-normal: #f4f4f5;
+  --interactive-hover: #e4e4e7;
+
+  --text-normal: #18181b;
+  --text-muted: #52525b;
+  --border-color: #84848b;
+  --surface-secondary: #d4d4d8;
+
+  --text-accent: #a8331a;
+  --text-accent-hover: #8a2a16;
+  --accent-ink: #ffffff;
+  --border-active: #a8331a;
+
+  --data-cool: #0d7377;
+  --data-mid: #127d72;
+  --data-warm: #b45309;
+
+  --map-sea: #e8e2ba;
+  --map-land: #f8f2da;
+  --map-border: #84848b;
+  --map-stroke: rgba(0, 0, 0, 0.28);
+  --map-label: #18181b;
+  --map-label-halo: rgba(248, 242, 218, 0.92);
+  --map-ring: rgba(82, 82, 91, 0.34);
+  --map-ring-label: rgba(82, 82, 91, 0.72);
+
+  --shadow-color: rgba(0, 0, 0, 0.08);
+  color-scheme: light;
+}
+
+[data-theme="cyberpunk"] {
+  --background-primary: #171717;
+  --background-secondary: #232327;
+  --card-background: #232327;
+  --background-tertiary: #2a2a30;
+  --interactive-normal: #2a2a30;
+  --interactive-hover: #33333b;
+
+  --text-normal: #f8f2da;
+  --text-muted: #9a9ab4;
+  --border-color: #4a4a57;
+  --surface-secondary: #1e1e22;
+
+  --text-accent: #ff8569;
+  --text-accent-hover: #ffbe99;
+  --accent-ink: #1a1a1a;
+  --border-active: #ff8569;
+
+  --data-cool: #4ecdc4;
+  --data-mid: #6ee7d8;
+  --data-warm: #ffb84d;
+
+  --map-sea: #0f0f12;
+  --map-land: #232327;
+  --map-border: #4a4a57;
+  --map-stroke: rgba(15, 15, 18, 0.85);
+  --map-label: #f8f2da;
+  --map-label-halo: rgba(23, 23, 23, 0.92);
+  --map-ring: rgba(154, 154, 180, 0.3);
+  --map-ring-label: rgba(154, 154, 180, 0.7);
+
+  --shadow-color: rgba(255, 133, 105, 0.15);
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

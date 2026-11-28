@@ -1,168 +1,26 @@
-<!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d1730">
-<title>Рынок аналитиков · карта вакансий России</title>
-<meta name="description" content="Интерактивная карта вакансий продуктовых и дата-аналитиков России: города, вилки, формат работы. Собрано с hh.ru.">
-<link rel="canonical" href="https://nikitaboyarkin.github.io/vacancy-map/">
-<meta property="og:type" content="website">
-<meta property="og:locale" content="ru_RU">
-<meta property="og:title" content="Рынок аналитиков — карта вакансий России">
-<meta property="og:description" content="Где ищут аналитиков и сколько платят: 1154 вакансии, 82 города.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d1730'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23ffb84d'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="./map.css">
-<script defer src="./map.js"></script>
-</head>
-<body>
-<svg class="bank" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
-  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
-  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
-  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
-  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
-  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></symbol>
-  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></symbol>
-  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
-  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 6h7m5 0h6M3 12h12m5 0h1M3 18h3m5 0h10"/><circle cx="12.5" cy="6" r="2.3"/><circle cx="17.5" cy="12" r="2.3"/><circle cx="8.5" cy="18" r="2.3"/></symbol>
-</svg>
-
-<header class="topbar">
-  <div class="brand">
-    <span class="brand-dot" aria-hidden="true"></span>
-    <h1>Рынок аналитиков</h1>
-    <span class="brand-sub">Россия · hh.ru</span>
-  </div>
-  <label class="search">
-    <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-    <input id="search" type="search" placeholder="Поиск" aria-label="Поиск по вакансиям" autocomplete="off">
-  </label>
-  <button id="panel-toggle" class="panel-toggle" type="button" aria-controls="catalog" aria-expanded="false">
-    <svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg><span>Фильтры</span>
-  </button>
-  <div id="counter" class="counter" role="status">Загрузка…</div>
-</header>
-
-<main class="workspace">
-  <button id="scrim" class="scrim" type="button" aria-label="Закрыть панель" hidden></button>
-
-  <aside id="catalog" class="catalog" aria-label="Фильтры и список вакансий">
-    <section class="block">
-      <div class="block-head"><h2>Фильтры</h2><button id="reset" class="text-button" type="button" hidden>Сбросить</button></div>
-      <p class="group-label">Роль</p>
-      <div class="chips" role="group" aria-label="Роль">
-        <button class="chip" data-role="0" type="button">продуктовый</button>
-        <button class="chip" data-role="1" type="button">аналитик данных</button>
-        <button class="chip" data-role="2" type="button">BI и веб</button>
-        <button class="chip" data-role="3" type="button">системный</button>
-      </div>
-      <p class="group-label">Опыт</p>
-      <div class="chips" role="group" aria-label="Опыт">
-        <button class="chip" data-exp="0" type="button">без опыта</button>
-        <button class="chip" data-exp="1" type="button">1–3</button>
-        <button class="chip" data-exp="2" type="button">3–6</button>
-        <button class="chip" data-exp="3" type="button">6+</button>
-      </div>
-      <p class="group-label">Формат работы</p>
-      <div class="chips" role="group" aria-label="Формат работы">
-        <button class="chip" data-format="удалённо" type="button">удалённо</button>
-        <button class="chip" data-format="офис" type="button">офис</button>
-        <button class="chip" data-format="гибрид" type="button">гибрид</button>
-      </div>
-      <label class="check"><input type="checkbox" id="salary-only"> Только с вилкой</label>
-      <label class="check"><input type="checkbox" id="shortlist-only"> Только отложенные <span id="shortlist-count" class="mini-count">0</span></label>
-      <label class="field">
-        <span>Город</span>
-        <select id="city"><option value="">Все города</option></select>
-      </label>
-    </section>
-
-    <section class="block stats" aria-label="Сводка по рынку">
-      <h2>Что видно в данных</h2>
-      <div class="stat-row"><span>Вакансий</span><b id="s-total">—</b></div>
-      <div class="stat-row"><span>Медианная вилка</span><b id="s-median">—</b></div>
-      <div class="stat-row"><span>Удалёнка</span><b id="s-remote">—</b></div>
-      <div class="stat-row"><span>Доля Москвы</span><b id="s-moscow">—</b></div>
-      <p class="note" id="s-note"></p>
-      <button id="slices-open" class="secondary slice-button" type="button">Срезы рынка: возраст, роли, опыт</button>
-    </section>
-
-    <section class="block results" aria-labelledby="results-heading">
-      <div class="block-head">
-        <h2 id="results-heading">Вакансии</h2>
-        <span id="result-count" class="count">0</span>
-      </div>
-      <button id="clear-city" class="text-button" type="button" hidden>Показать все города</button>
-      <div id="list" class="list"></div>
-      <button id="more" class="secondary" type="button" hidden>Показать ещё</button>
-    </section>
-  </aside>
-
-  <section id="map-area" class="map-area" aria-label="Карта вакансий">
-    <div id="basemap" class="basemap" aria-hidden="true"></div>
-    <canvas id="map" tabindex="0" aria-label="Карта России. Стрелки перемещают карту, плюс и минус меняют масштаб."></canvas>
-    <div id="status" class="status" role="status">Загружаем карту…</div>
-    <div class="tools" role="group" aria-label="Управление картой">
-      <button id="zoom-in" type="button" aria-label="Увеличить" title="Увеличить"><svg class="icon"><use href="#i-plus"/></svg></button>
-      <button id="zoom-out" type="button" aria-label="Уменьшить" title="Уменьшить"><svg class="icon"><use href="#i-minus"/></svg></button>
-      <button id="fit" type="button" aria-label="Показать всю Россию" title="Показать всю Россию"><svg class="icon"><use href="#i-fit"/></svg></button>
-    </div>
-
-    <div class="legend" id="legend">
-      <div class="legend-scale"><span>вилка</span><i></i><span id="legend-max">—</span></div>
-      <div class="legend-hint" id="legend-hint">Кружок — город, размер — число вакансий</div>
-    </div>
-
-    <article id="detail" class="detail" aria-label="Вакансия" hidden>
-      <button id="detail-close" class="close" type="button" aria-label="Закрыть"><svg class="icon"><use href="#i-close"/></svg></button>
-      <div class="detail-top"><span id="d-company" class="company"></span><span id="d-grade" class="badge"></span></div>
-      <h2 id="d-name" tabindex="-1"></h2>
-      <p class="detail-meta"><span id="d-city"></span><span class="dot">·</span><span id="d-workplace"></span><span class="dot">·</span><span id="d-date"></span></p>
-      <p id="d-salary" class="salary"></p>
-      <div class="detail-actions">
-        <a id="d-link" class="primary" href="#" target="_blank" rel="noopener"><svg class="icon"><use href="#i-external"/></svg>Открыть на hh</a>
-        <button id="d-save" class="secondary" type="button"><svg class="icon"><use href="#i-bookmark"/></svg><span>Отложить</span></button>
-        <button id="d-share" class="icon-button" type="button" aria-label="Скопировать ссылку" title="Скопировать ссылку"><svg class="icon"><use href="#i-link"/></svg></button>
-      </div>
-    </article>
-
-    <details class="about">
-      <summary>О данных</summary>
-      <p>Вакансии собраны со страниц поиска hh.ru 24 ноября 2026 года. Запросы: продуктовый аналитик, аналитик данных, BI- и веб-аналитик. Названия и вилки — как у работодателя; вилка на карте это середина диапазона, если указаны обе границы.</p>
-      <p>Границы регионов: <a href="https://github.com/codeforgermany/click_that_hood" target="_blank" rel="noopener">click_that_hood</a>. Проекция Меркатора, подложка упрощена алгоритмом Дугласа—Пекера.</p>
-    </details>
-  </section>
-</main>
-<div id="slices" class="modal" hidden>
-  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="slices-title">
-    <button id="slices-close" class="close" type="button" aria-label="Закрыть"><svg class="icon"><use href="#i-close"/></svg></button>
-    <h2 id="slices-title">Срезы рынка</h2>
-    <p class="modal-sub" id="slices-sub"></p>
-
-    <section class="slice">
-      <h3>Возраст открытых вакансий</h3>
-      <div id="flow-chart" class="bars"></div>
-      <p class="note" id="flow-note"></p>
-    </section>
-
-    <section class="slice">
-      <h3>Медиана вилки по ролям</h3>
-      <div id="role-chart" class="bars"></div>
-    </section>
-
-    <section class="slice">
-      <h3>Медиана вилки по опыту</h3>
-      <div id="exp-chart" class="bars"></div>
-    </section>
-
-    <section class="slice" id="history-block" hidden>
-      <h3>Снимки рынка</h3>
-      <div id="history-chart" class="bars"></div>
-    </section>
-  </div>
-</div>
-
-<noscript>Для карты включите JavaScript.</noscript>
-</body>
-</html>
+<!DOCTYPE html><html lang="ru" data-theme="dark"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Карта вакансий аналитиков России — где ищут и сколько платят</title><meta name="description" content="579 вакансий продуктовой и дата-аналитики в 57 городах России: карта, медианные вилки по городам, роли, опыт и возраст рынка. Снимок 24 ноября 2026."><link rel="canonical" href="https://nikitaboyarkin.github.io/vacancy-map/"><link rel="icon" href="/vacancy-map/favicon.svg" type="image/svg+xml"><meta name="theme-color" content="#1400c3"><meta name="color-scheme" content="dark light"><meta property="og:type" content="website"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="Карта вакансий аналитиков"><meta property="og:title" content="Карта вакансий аналитиков России — где ищут и сколько платят"><meta property="og:description" content="579 вакансий продуктовой и дата-аналитики в 57 городах России: карта, медианные вилки по городам, роли, опыт и возраст рынка. Снимок 24 ноября 2026."><meta property="og:url" content="https://nikitaboyarkin.github.io/vacancy-map/"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Карта вакансий аналитиков России — где ищут и сколько платят"><meta name="twitter:description" content="579 вакансий продуктовой и дата-аналитики в 57 городах России: карта, медианные вилки по городам, роли, опыт и возраст рынка. Снимок 24 ноября 2026."><!-- Cyrillic subset only: the Latin one is a rounding error and can wait a
+         frame, but the first screen is all Cyrillic. --><link rel="preload" href="/vacancy-map/fonts/rubik-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/vacancy-map/fonts/cormorant-cyrillic.woff2" as="font" type="font/woff2" crossorigin><script>
+      (() => {
+        try {
+          const saved = localStorage.getItem("vacancy-map.theme");
+          if (saved === "light" || saved === "cyberpunk" || saved === "dark") {
+            document.documentElement.dataset.theme = saved;
+          }
+        } catch {}
+      })();
+    </script><script type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","name":"Карта вакансий продуктовой и дата-аналитики России","description":"579 вакансий продуктовой и дата-аналитики в 57 городах России: карта, медианные вилки по городам, роли, опыт и возраст рынка. Снимок 24 ноября 2026.","url":"https://nikitaboyarkin.github.io/vacancy-map/","creator":{"@type":"Person","name":"Никита Бояркин","url":"https://nikitaboyarkin.github.io"},"isBasedOn":"https://hh.ru","temporalCoverage":"2026-11-24","spatialCoverage":"Россия","license":"https://github.com/NikitaBoyarkin/vacancy-map"}</script><link rel="stylesheet" href="/vacancy-map/_astro/Base.CniZSoJg.css"></head> <body>  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"> <defs> <symbol id="i-search" viewBox="0 0 24 24"> <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path> </symbol> <symbol id="i-panel" viewBox="0 0 24 24"> <rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path> </symbol> <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"></path></symbol> <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol> <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"></path></symbol> <symbol id="i-fit" viewBox="0 0 24 24"> <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path> </symbol> <symbol id="i-bookmark" viewBox="0 0 24 24"> <path d="M6 4h12v16l-6-4-6 4z"></path> </symbol> <symbol id="i-share" viewBox="0 0 24 24"> <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"></path> <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"></path> </symbol> <symbol id="i-sun" viewBox="0 0 24 24"> <circle cx="12" cy="12" r="4"></circle> <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"></path> </symbol> <symbol id="i-moon" viewBox="0 0 24 24"> <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path> </symbol> <symbol id="i-spark" viewBox="0 0 24 24"> <path d="M12 3v6M12 15v6M3 12h6M15 12h6"></path> <circle cx="12" cy="12" r="2"></circle> </symbol> <symbol id="i-chart" viewBox="0 0 24 24"> <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path> </symbol> <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol> </defs> </svg> <header class="topbar"> <a class="brand" href="/vacancy-map/"> <span class="brand-dot"></span> <h1 class="brand-name">Аналитики</h1> <span class="brand-sub">карта рынка</span> </a> <label class="search"> <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg> <span class="visually-hidden">Поиск по вакансиям</span> <input id="search" type="search" placeholder="Вакансия, компания, город" autocomplete="off"> </label> <span class="counter" id="counter"></span> <div class="topbar-actions"> <button class="theme-toggle" id="theme-toggle" type="button" title="Сменить тему" aria-label="Сменить тему"> <svg class="icon glyph glyph-dark" aria-hidden="true"><use href="#i-moon"></use></svg> <svg class="icon glyph glyph-light" aria-hidden="true"><use href="#i-sun"></use></svg> <svg class="icon glyph glyph-cyber" aria-hidden="true"><use href="#i-spark"></use></svg> </button> <button class="panel-toggle" id="panel-toggle" type="button" aria-expanded="false" aria-controls="catalog"> <svg class="icon" aria-hidden="true"><use href="#i-panel"></use></svg>
+Фильтры
+</button> </div> </header> <div class="workspace"> <aside class="catalog" id="catalog"> <section class="block"> <div class="block-head"> <h2>Фильтры</h2> <button class="text-button" id="reset" type="button" hidden>Сбросить</button> </div> <p class="group-label">Опыт</p> <div class="chips"> <button class="chip" type="button" data-exp="0" aria-pressed="false"> без опыта </button><button class="chip" type="button" data-exp="1" aria-pressed="false"> 1–3 года </button><button class="chip" type="button" data-exp="2" aria-pressed="false"> 3–6 лет </button><button class="chip" type="button" data-exp="3" aria-pressed="false"> 6+ лет </button> </div> <p class="group-label">Роль</p> <div class="chips"> <button class="chip" type="button" data-role="0" aria-pressed="false"> продуктовый </button><button class="chip" type="button" data-role="1" aria-pressed="false"> данные </button><button class="chip" type="button" data-role="2" aria-pressed="false"> BI и веб </button><button class="chip" type="button" data-role="3" aria-pressed="false"> системный </button><button class="chip" type="button" data-role="4" aria-pressed="false"> другое </button> </div> <p class="group-label">Формат</p> <div class="chips"> <button class="chip" type="button" data-format="офис" aria-pressed="false"> офис </button><button class="chip" type="button" data-format="удалённо" aria-pressed="false"> удалённо </button><button class="chip" type="button" data-format="гибрид" aria-pressed="false"> гибрид </button> </div> <label class="check"> <input id="salary-only" type="checkbox">
+Только с вилкой
+</label> <label class="check"> <input id="shortlist-only" type="checkbox">
+Только отложенные
+<span class="mini-count" id="shortlist-count">0</span> </label> <label class="field"> <span>Город</span> <select id="city"> <option value="">Все города</option> </select> </label> <button class="text-button" id="clear-city" type="button" hidden>Сбросить город</button> </section> <section class="block"> <div class="block-head"><h2>Рынок</h2></div> <div class="stat-row"><span>Вакансий</span><b id="s-total"></b></div> <div class="stat-row"><span>Медианная вилка</span><b id="s-median"></b></div> <div class="stat-row"><span>Удалёнка</span><b id="s-remote"></b></div> <div class="stat-row"><span>Доля Москвы</span><b id="s-moscow"></b></div> <p class="note" id="s-note"></p> <button class="secondary slice-button" id="slices-open" type="button">
+Срезы рынка
+</button> </section> <section class="block results"> <div class="block-head"> <h2>Вакансии</h2> <span class="count" id="result-count"></span> </div> <div class="list" id="list"></div> <button class="secondary" id="more" type="button" hidden>Показать ещё</button> </section> </aside> <div class="map-area" id="map-area"> <div class="basemap" id="basemap"></div> <canvas id="map" tabindex="0" aria-label="Карта вакансий: города и точки-вакансии"></canvas> <p class="status" id="status">Загружаем карту…</p> <div class="tools"> <button id="zoom-in" type="button" title="Приблизить" aria-label="Приблизить"> <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg> </button> <button id="zoom-out" type="button" title="Отдалить" aria-label="Отдалить"> <svg class="icon" aria-hidden="true"><use href="#i-minus"></use></svg> </button> <button id="fit" type="button" title="Вся Россия" aria-label="Вся Россия"> <svg class="icon" aria-hidden="true"><use href="#i-fit"></use></svg> </button> </div> <div class="legend"> <div class="legend-scale"> <span>80к</span><i></i><span id="legend-max">320к</span> </div> <p class="legend-hint" id="legend-hint">
+Кружок — город, размер — число вакансий, цвет — медианная вилка
+</p> </div> <details class="about"> <summary>Что это за карта</summary> <p>
+579 вакансий продуктовой и дата-аналитики с hh.ru, снимок 24 ноября 2026. Вилку
+          указывают 133 вакансии — медианы считаются только по ним. <a href="/vacancy-map/about/">Метод и ограничения</a>.
+</p> </details> <section class="detail" id="detail" hidden aria-live="polite"> <button class="close" id="detail-close" type="button" aria-label="Закрыть карточку"> <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg> </button> <div class="detail-top"> <span class="company" id="d-company"></span> <span class="badge" id="d-grade"></span> </div> <h2 id="d-name"></h2> <p class="detail-meta"> <span id="d-city"></span><span class="dot">·</span><span id="d-workplace"></span><span class="dot">·</span><span id="d-date"></span> </p> <p class="salary" id="d-salary"></p> <div class="detail-actions"> <a class="button button-accent detail-primary" id="d-link" href="#" target="_blank" rel="noopener">
+Открыть на hh
+</a> <button class="secondary" id="d-save" type="button" aria-pressed="false"> <svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg> <span>Отложить</span> </button> <button class="secondary" id="d-share" type="button" title="Скопировать ссылку" aria-label="Скопировать ссылку"> <svg class="icon" aria-hidden="true"><use href="#i-share"></use></svg> </button> </div> </section> </div> <button class="scrim" id="scrim" type="button" tabindex="-1" aria-label="Закрыть фильтры" hidden></button> </div> <div class="modal" id="slices" hidden role="dialog" aria-modal="true" aria-labelledby="slices-title"> <div class="modal-card"> <button class="close" id="slices-close" type="button" aria-label="Закрыть"> <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg> </button> <h2 id="slices-title">Срезы рынка</h2> <p class="modal-sub" id="slices-sub"></p> <section class="slice"> <h3>Возраст объявления</h3> <div class="bars" id="flow-chart"></div> <p class="note" id="flow-note"></p> </section> <section class="slice"> <h3>Медиана по ролям</h3> <div class="bars" id="role-chart"></div> </section> <section class="slice"> <h3>Медиана по опыту</h3> <div class="bars" id="exp-chart"></div> </section> <section class="slice" id="history-block" hidden> <h3>Снимки рынка</h3> <div class="bars" id="history-chart"></div> </section> </div> </div><script type="module" src="/vacancy-map/_astro/index.astro_astro_type_script_index_0_lang.C9ek4AlJ.js"></script>  </body> </html>

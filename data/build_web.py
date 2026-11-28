@@ -1,9 +1,9 @@
 """Собирает последний снимок в публичный каталог и второй срез.
 
 Вход:  data/snapshots/<дата>/raw/*.json + meta.json
-Выход: docs/assets/vacancies.json  — точки для карты
-       docs/assets/stats.json      — сводка рынка
-       docs/assets/dynamics.json   — возраст вакансий, история снимков, медианы по срезам
+Выход: public/assets/vacancies.json  — точки для карты
+       public/assets/stats.json      — сводка рынка
+       public/assets/dynamics.json   — возраст вакансий, история снимков, медианы по срезам
 
 Каталог компактный: вакансии лежат массивами, а не объектами. Города вынесены
 отдельно, потому что на дальнем зуме карта рисует не точки, а города.
@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOTS = ROOT / "data" / "snapshots"
 AREAS = ROOT / "data" / "geo" / "areas.json"
-ASSETS = ROOT / "docs" / "assets"
+ASSETS = ROOT / "public" / "assets"
 
 FORMATS = {
     "ON_SITE": "офис",

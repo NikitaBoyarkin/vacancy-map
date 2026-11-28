@@ -13,8 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "data" / "geo" / "russia.geojson"
-SVG_OUT = ROOT / "docs" / "assets" / "basemap.svg"
-META_OUT = ROOT / "docs" / "assets" / "map-meta.json"
+SVG_OUT = ROOT / "public" / "assets" / "basemap.svg"
+META_OUT = ROOT / "public" / "assets" / "map-meta.json"
 
 # Мир: Россия целиком. Долготы западнее нуля переносятся на +360,
 # чтобы Чукотка не разрывалась на две части.
@@ -111,8 +111,8 @@ def build():
         "<title>Россия</title>\n"
         "<desc>Границы регионов: click_that_hood (codeforgermany), проекция Меркатора, "
         "упрощение Дугласа—Пекера.</desc>\n"
-        '<rect width="100%" height="100%" fill="#0d1730"/>\n'
-        f'<g fill="#243356" fill-rule="evenodd" stroke="#3d5180" stroke-width="0.55" '
+        '<rect width="100%" height="100%" fill="var(--map-sea)"/>\n'
+        f'<g fill="var(--map-land)" fill-rule="evenodd" stroke="var(--map-border)" stroke-width="0.55" '
         f'stroke-linejoin="round"><path d="{land}"/></g>\n'
         "</svg>\n"
     )
