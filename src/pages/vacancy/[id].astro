@@ -1,0 +1,71 @@
+---
+/**
+ * Заметка вакансии: `/vacancy/<id>/`. Адрес постоянный, якорь `#v=<id>` на карте —
+ * только цель обратной ссылки.
+ *
+ * Факты — из `.md` коллекции `vacancies` (зеркало снимка, `bun run notes:check`),
+ * «похожие» считаются здесь один раз на весь билд: `getCollection` внутри
+ * страницы вызывался бы 579 раз.
+ */
+import { getCollection, render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import VacancyNote from "../../components/VacancyNote.astro";
+import type { Related } from "../../components/VacancyNote.astro";
+
+export async function getStaticPaths() {
+  const entries = await getCollection("vacancies");
+  const rows = entries.map((entry) => ({
+    entry,
+    id: entry.data.id,
+    company: entry.data.company,
+    city: entry.data.city,
+    role: entry.data.role,
+    mid: entry.data.mid ?? 0,
+    title: entry.data.title,
+  }));
+
+  return rows.map((row) => {
+    const related: Related[] = [];
+    const take = (candidates: typeof rows) => {
+      for (const other of candidates) {
+        if (related.length >= 6 || other.id === row.id) continue;
+        if (related.some((item) => item.id === other.id)) continue;
+        related.push({ id: other.id, title: other.title, company: other.company, city: other.city });
+      }
+    };
+    const byPay = (a: (typeof rows)[number], b: (typeof rows)[number]) => b.mid - a.mid;
+    if (row.company) take(rows.filter((r) => r.company === row.company).sort(byPay));
+    take(rows.filter((r) => r.city === row.city && r.role === row.role).sort(byPay));
+
+    return { params: { id: String(row.id) }, props: { entry: row.entry, related } };
+  });
+}
+
+const { entry, related } = Astro.props;
+const data = entry.data;
+const { Content } = await render(entry);
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const nf = new Intl.NumberFormat("ru-RU");
+const salary =
+  data.salaryFrom || data.salaryTo
+    ? `${data.salaryFrom ? `от ${nf.format(data.salaryFrom)}` : ""} ${data.salaryTo ? `до ${nf.format(data.salaryTo)}` : ""} ${data.currency === "RUR" ? "₽" : (data.currency ?? "")}`.trim()
+    : "вилка не указана";
+
+const title = `${data.title} — ${data.company || "компания не указана"}, ${data.city}`;
+const description =
+  `Вакансия «${data.title}» в ${data.company || "неизвестной компании"}, ${data.city}: ` +
+  `${salary}, опыт ${data.experience}. Данные hh.ru, снимок ${data.snapshot}.`;
+---
+
+<Base title={title} {description} path={`/vacancy/${data.id}/`}>
+  <VacancyNote {data} {related} backHref={`${base}#v=${data.id}`}>
+    <Content />
+  </VacancyNote>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+</Base>

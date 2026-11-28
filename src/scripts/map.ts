@@ -791,6 +791,7 @@ function select(point, recenter) {
       ? `${point.from ? "от " + fmt.format(point.from) : ""}${point.from && point.to ? " " : ""}${point.to ? "до " + fmt.format(point.to) : ""} ₽`
       : "";
   $("d-link").href = point.url || "#";
+  $("d-note").href = `${base}vacancy/${point.id}/`;
   const saveButton = $("d-save");
   saveButton.setAttribute("aria-pressed", String(state.saved.has(point.id)));
   saveButton.querySelector("span").textContent = state.saved.has(point.id) ? "Отложено" : "Отложить";

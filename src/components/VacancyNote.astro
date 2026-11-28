@@ -1,0 +1,149 @@
+---
+/**
+ * Страница вакансии: факты из frontmatter заметки, текст — из её тела.
+ * Факты читаются из коллекции, а не из `vacancies.json`: `.md` — источник
+ * правды страницы, паритет с каталогом держит `bun run notes:check`.
+ */
+import type { CollectionEntry } from "astro:content";
+
+export type Related = { id: number; title: string; company: string; city: string };
+
+interface Props {
+  data: CollectionEntry<"vacancies">["data"];
+  related: Related[];
+  backHref: string;
+}
+const { data, related, backHref } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+
+const nf = new Intl.NumberFormat("ru-RU");
+const money = (value: number | null) =>
+  value == null ? null : `${nf.format(Math.round(value))} ${data.currency === "RUR" || !data.currency ? "₽" : data.currency}`;
+
+const salary =
+  data.salaryFrom || data.salaryTo
+    ? [data.salaryFrom ? `от ${money(data.salaryFrom)}` : "", data.salaryTo ? `до ${money(data.salaryTo)}` : ""]
+        .filter(Boolean)
+        .join(" ")
+    : null;
+
+const facts: [string, string][] = [
+  ["Компания", data.company || "не указана"],
+  ["Город", data.city],
+  ["Роль", data.role],
+  ["Опыт", data.experience],
+  ["Формат", data.workplace],
+  ["Грейд по названию", data.grade ?? "не выведен"],
+  ["Вилка", salary ?? "не указана"],
+  ["Опубликована", data.published],
+  ["Снимок", data.snapshot],
+];
+---
+
+<main class="page vacancy">
+  <a class="page-back" href={backHref}>
+    <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+    К карте
+  </a>
+
+  <p class="vacancy-company">{data.company || "Компания не указана"}</p>
+  <h1>{data.title}</h1>
+  <p class="page-lead">
+    {data.city} · {data.workplace} · опыт {data.experience} · {data.role}
+  </p>
+
+  <div class="vacancy-facts">
+    {
+      facts.map(([label, value]) => (
+        <div class="vacancy-fact">
+          <span>{label}</span>
+          <b>{value}</b>
+        </div>
+      ))
+    }
+  </div>
+
+  <p class="vacancy-actions">
+    <a class="button button-accent" href={data.url} target="_blank" rel="noopener">Открыть на hh</a>
+    <a class="button" href={`${base}#v=${data.id}`}>Показать на карте</a>
+  </p>
+
+  <slot />
+
+  {
+    related.length > 0 && (
+      <>
+        <h2>Похожие вакансии</h2>
+        <ul class="vacancy-related">
+          {related.map((item) => (
+            <li>
+              <a href={`${base}vacancy/${item.id}/`}>{item.title}</a>
+              <span>
+                {item.company || "компания не указана"} · {item.city}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+</main>
+
+<style>
+  .vacancy-company {
+    margin: 0 0 0.2rem;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+  .vacancy-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1px;
+    margin: 1.6rem 0;
+    background: var(--border-color);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .vacancy-fact {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem 0.9rem;
+    background: var(--card-background);
+  }
+  .vacancy-fact span {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+  }
+  .vacancy-fact b {
+    font-weight: 500;
+    font-size: 0.98rem;
+  }
+  .vacancy-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 0 0 1.4rem;
+  }
+  .vacancy-related {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+  }
+  .vacancy-related li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.7rem 0.9rem;
+    background: var(--card-background);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+  }
+  .vacancy-related span {
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+</style>

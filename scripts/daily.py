@@ -91,13 +91,14 @@ def main():
         run([sys.executable, "data/build_web.py"])
         status["steps"].append({"step": "data"})
 
-        # Astro копирует public/assets и рендерит страницы в docs/.
+        # Astro копирует public/assets и рендерит страницы в docs/; prebuild
+        # перегенерирует frontmatter заметок вакансий под новый снимок.
         run([BUN, "run", "build"])
         status["steps"].append({"step": "astro"})
 
         # Коммитим только данные: рабочая копия может содержать недоделанный
         # код, и планировщик не должен тащить его в репозиторий.
-        run([GIT, "add", "-A", "--", "docs", "data", "public/assets"])
+        run([GIT, "add", "-A", "--", "docs", "data", "public/assets", "src/content/vacancies"])
         staged = run([GIT, "diff", "--cached", "--name-only"]).stdout.strip()
         if not staged:
             log("данные не изменились — коммит не нужен")
