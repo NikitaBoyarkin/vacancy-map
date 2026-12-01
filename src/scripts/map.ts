@@ -11,6 +11,14 @@
  * module boundary worth typing, this file gets an interface per data row.
  */
 
+import {
+  SALARY_TOP,
+  buildQueryString,
+  compareBySalary,
+  hasActiveFilters,
+  parseFilterParams,
+  salaryMatches,
+} from "../lib/filters";
 import { highlightRanges, prepare, rank } from "../lib/search";
 
 const $ = (id) => document.getElementById(id);
@@ -23,7 +31,6 @@ const asset = (name) => `${base}assets/${name}`;
 
 
 const SAVED_KEY = "vacancy-map.saved.v1";
-const SALARY_TOP = 500000;
 const CITY_ZOOM = 3.4;
 const POINT_ZOOM = 26;
 const MAX_ZOOM = 140;
@@ -464,9 +471,7 @@ function applyFilters() {
     if (state.formats.size && ![...state.formats].some((word) => point.workplace.includes(word)))
       return false;
     if (state.salaryOnly && !point.mid) return false;
-    if (state.salaryMin > 0 || state.salaryMax < SALARY_TOP) {
-      if (!point.mid || point.mid < state.salaryMin || point.mid > state.salaryMax) return false;
-    }
+    if (!salaryMatches(point.mid, state.salaryMin, state.salaryMax)) return false;
     if (state.shortlistOnly && !state.saved.has(point.id)) return false;
     if (state.city && state.cities[point.city][0] !== state.city) return false;
     return true;
@@ -493,21 +498,12 @@ function applyFilters() {
       (b.published || "").localeCompare(a.published || ""),
     );
   } else if (state.sort === "salary-desc" || state.sort === "salary-asc") {
-    const nulls = state.sort === "salary-desc" ? -1 : Infinity;
-    const sign = state.sort === "salary-desc" ? -1 : 1;
-    const key = (point) => point.mid ?? nulls;
-    state.filtered = [...state.filtered].sort((a, b) => sign * (key(a) - key(b)));
+    state.filtered = [...state.filtered].sort(
+      compareBySalary(state.sort === "salary-desc" ? "desc" : "asc"),
+    );
   }
 
-  const hasFilters =
-    state.exp.size ||
-    state.roles.size ||
-    state.formats.size ||
-    state.salaryOnly ||
-    state.shortlistOnly ||
-    state.city ||
-    query;
-  $("reset").hidden = !hasFilters;
+  $("reset").hidden = !hasActiveFilters(state, query);
   $("clear-city").hidden = !state.city;
   $("counter").textContent = `${fmt.format(state.filtered.length)} из ${fmt.format(state.points.length)} вакансий`;
   state.listLimit = 20;
@@ -909,20 +905,7 @@ function openFromHash() {
  * иначе каждый keystroke добавлял бы запись в историю. Остальные параметры
  * (и `#v=`) сохраняются. */
 function syncQuery() {
-  const params = new URLSearchParams(location.search);
-  const set = (key, value) => {
-    if (value) params.set(key, value);
-    else params.delete(key);
-  };
-  set("q", state.query.trim());
-  set("city", state.city);
-  set("exp", [...state.exp].join(","));
-  set("role", [...state.roles].join(","));
-  set("fmt", [...state.formats].join(","));
-  set("min", state.salaryMin ? String(state.salaryMin) : "");
-  set("max", state.salaryMax < SALARY_TOP ? String(state.salaryMax) : "");
-  set("sort", state.sort === "relevance" ? "" : state.sort);
-  const search = params.toString();
+  const search = buildQueryString(state, location.search);
   history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash}`);
 }
 
@@ -944,23 +927,20 @@ function clearQuery() {
 }
 
 function restoreFromUrl() {
-  const params = new URLSearchParams(location.search);
-  const list = (key) => (params.get(key) || "").split(",").filter(Boolean);
+  const parsed = parseFilterParams(location.search);
 
-  const query = params.get("q");
-  if (query) {
-    state.query = query;
-    $("search").value = query;
-  }
-  list("exp").map(Number).forEach((value) => Number.isInteger(value) && state.exp.add(value));
-  list("role").map(Number).forEach((value) => Number.isInteger(value) && state.roles.add(value));
-  list("fmt").forEach((value) => state.formats.add(value));
-  const min = Number(params.get("min"));
-  const max = Number(params.get("max"));
-  if (min) state.salaryMin = min;
-  if (max) state.salaryMax = max;
-  const sort = params.get("sort");
-  if (sort) state.sort = sort;
+  state.query = parsed.query;
+  $("search").value = parsed.query;
+  parsed.exp.forEach((value) => state.exp.add(value));
+  parsed.roles.forEach((value) => state.roles.add(value));
+  parsed.formats.forEach((value) => state.formats.add(value));
+  state.salaryMin = parsed.salaryMin;
+  state.salaryMax = parsed.salaryMax;
+  state.salaryOnly = parsed.salaryOnly;
+  state.shortlistOnly = parsed.shortlistOnly;
+  state.sort = parsed.sort;
+  $("salary-only").checked = state.salaryOnly;
+  $("shortlist-only").checked = state.shortlistOnly;
 
   $("salary-min").value = String(state.salaryMin);
   $("salary-max").value = String(state.salaryMax);
@@ -976,7 +956,7 @@ function restoreFromUrl() {
   });
   applyFilters();
 
-  const city = params.get("city");
+  const city = parsed.city;
   const found = city ? state.cities.find((item) => item[0] === city) : null;
   if (found) {
     state.city = city;
