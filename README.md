@@ -166,7 +166,7 @@ bun run scripts/vacancy-notes.ts --prune    # удалить заметки, в�
 
 ## Провенанс
 
-- Вакансии: hh.ru, страницы поиска, 24 ноября 2026. Ссылка на каждую вакансию ведёт на hh.
+- Вакансии: hh.ru, страницы поиска, 29 ноября 2026. Ссылка на каждую вакансию ведёт на hh.
 - Границы регионов: [codeforgermany/click_that_hood](https://github.com/codeforgermany/click_that_hood), публичный GeoJSON.
 - Идея формата (подложка-предрендер, canvas поверх, каталог с фильтрами): [cosmiksoul/gta-map](https://cosmiksoul.github.io/gta-map/).
 

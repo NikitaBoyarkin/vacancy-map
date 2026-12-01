@@ -1,0 +1,62 @@
+"""Цифры снимка в страницах и README обязаны быть текущими, а не прошлыми.
+
+Источник истины — public/assets/stats.json. Прошлый срез обещал 579 и 585
+вакансий и дату 24 ноября: если такая цифра снова появится в тексте, страница
+врёт о снимке.
+
+std, не pytest: у проекта нет зависимостей, а ставить pytest на машину без
+сети нельзя. Запуск: python3 -m unittest discover tests
+"""
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+STATS = ROOT / "public" / "assets" / "stats.json"
+
+CLAIM_FILES = (
+    ROOT / "src" / "pages" / "about.astro",
+    ROOT / "src" / "pages" / "index.astro",
+    ROOT / "README.md",
+)
+
+# Значения прошлых срезов, которые не должны вернуться в текст.
+STALE_TOTALS = (579, 585)
+STALE_DATE = "24 ноября"
+
+
+class ClaimsFreshnessTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.stats = json.loads(STATS.read_text(encoding="utf-8"))
+
+    def test_stats_is_the_current_snapshot(self):
+        self.assertIn("total", self.stats)
+        self.assertIn("generated", self.stats)
+        self.assertNotIn(self.stats["total"], STALE_TOTALS)
+        self.assertNotEqual(self.stats["generated"], "2026-11-24")
+
+    def test_claims_have_no_stale_totals(self):
+        for path in CLAIM_FILES:
+            text = path.read_text(encoding="utf-8")
+            for total in STALE_TOTALS:
+                with self.subTest(file=path.name, total=total):
+                    self.assertIsNone(
+                        re.search(rf"(?<!\d){total}(?!\d)", text),
+                        f"{path.name}: устаревшее число {total}",
+                    )
+
+    def test_claims_have_no_stale_date(self):
+        for path in CLAIM_FILES:
+            with self.subTest(file=path.name):
+                self.assertNotIn(
+                    STALE_DATE,
+                    path.read_text(encoding="utf-8"),
+                    f"{path.name}: устаревшая дата снимка",
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
