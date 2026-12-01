@@ -15,6 +15,7 @@
 import json
 import math
 import re
+import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -26,6 +27,9 @@ MIN_MEDIAN = 3
 MIN_CELL = 5
 HIST_STEP = 25_000
 HIST_TOP = 500_000
+# Потолок шкалы вилок: всё, что выше, попадает в последний бин гистограммы.
+# Если в срезе больше половины значений упираются в него, медиана — оценка снизу.
+SALARY_TOP = HIST_TOP
 
 # Канонизация навыков: работодатели пишут SQL, sql, «SQL», MS SQL, Postgres,
 # PostgreSQL. Без словаря топ засоряется дублями и карта навыков врёт.
@@ -133,6 +137,87 @@ def salary_cut(rows, key, labels):
     return out
 
 
+def pearson(xs, ys):
+    """Корреляция Пирсона, округлённая до трёх знаков; None, если связь не считается."""
+    if len(xs) < 2 or len(xs) != len(ys):
+        return None
+    try:
+        value = statistics.correlation(xs, ys)
+    except statistics.StatisticsError:
+        return None
+    return round(value, 3)
+
+
+def coverage_block(rows):
+    """Сколько вакансий вообще показывают вилку и сколько упирается в потолок шкалы."""
+    total = len(rows)
+    forks = [row for row in rows if row["mid"]]
+    at_ceiling = sum(1 for row in forks if row["mid"] == SALARY_TOP)
+    return {
+        "total": total,
+        "withFork": len(forks),
+        "share": round(100 * len(forks) / total, 1) if total else 0.0,
+        "ceiling": SALARY_TOP,
+        "atCeiling": at_ceiling,
+        "ceilingShare": round(100 * at_ceiling / len(forks), 1) if forks else 0.0,
+        "actualMax": max((row["mid"] for row in forks), default=None),
+        # Потолок искажает медиану, только если на нём стоит больше половины вилок.
+        "medianIsLowerBound": at_ceiling > len(forks) / 2,
+    }
+
+
+def experience_curve(rows, experience):
+    """Медиана вилки по уровням опыта и корреляция код опыта ↔ mid."""
+    top = max((row["mid"] for row in rows if row["mid"]), default=None)
+    points = []
+    for index, label in enumerate(experience):
+        values = [row["mid"] for row in rows if row["exp"] == index and row["mid"]]
+        at_max = sum(1 for value in values if value == top)
+        points.append(
+            {
+                "label": label,
+                "n": len(values),
+                "median": pct(values, 0.5) if len(values) >= MIN_MEDIAN else None,
+                # Больше половины вилок среза стоят на максимуме шкалы: медиана — оценка снизу.
+                "atMax": at_max,
+                "lowerBound": bool(values) and at_max > len(values) / 2,
+            }
+        )
+    xs = [row["exp"] for row in rows if row["mid"]]
+    ys = [row["mid"] for row in rows if row["mid"]]
+    return {"points": points, "r": pearson(xs, ys)}
+
+
+def employer_concentration(rows, roles):
+    """Доля вилок среза у самого частого работодателя и медиана с ним / без него."""
+    out = []
+    for index, label in enumerate(roles):
+        forks = [row for row in rows if row["role"] == index and row["mid"]]
+        if not forks:
+            continue
+        counts = Counter(row["company"] for row in forks)
+        top, top_n = counts.most_common(1)[0]
+        with_top = [row["mid"] for row in forks]
+        without_top = [row["mid"] for row in forks if row["company"] != top]
+        share = round(100 * top_n / len(forks), 1)
+        out.append(
+            {
+                "role": label,
+                "forks": len(forks),
+                "top": top,
+                "topForks": top_n,
+                "share": share,
+                "median": pct(with_top, 0.5) if len(with_top) >= MIN_MEDIAN else None,
+                "withoutForks": len(without_top),
+                "medianWithout": pct(without_top, 0.5)
+                if len(without_top) >= MIN_MEDIAN
+                else None,
+                "warning": share > 30,
+            }
+        )
+    return out
+
+
 def main():
     payload = json.loads((ASSETS / "vacancies.json").read_text(encoding="utf-8"))
     roles, experience = payload["roles"], payload["experience"]
@@ -169,6 +254,9 @@ def main():
     eda = {
         "generated": payload["generated"],
         "total": len(rows),
+        "coverage": coverage_block(rows),
+        "expCurve": experience_curve(rows, experience),
+        "concentration": employer_concentration(rows, roles),
         "salary": {**salary_block(salaries), "histogram": histogram(salaries)},
         "byRole": salary_cut(rows, lambda row: roles[row["role"]], roles),
         "byExp": salary_cut(rows, lambda row: experience[row["exp"]], experience),
@@ -246,6 +334,12 @@ def main():
         json.dumps(eda, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
     print(f"EDA: {eda['total']} вакансий, вилок {len(salaries)}, медиана {eda['salary']['p50']}")
+    print(
+        f"  покрытие вилками: {eda['coverage']['share']}% "
+        f"({eda['coverage']['withFork']} из {eda['coverage']['total']}), "
+        f"на потолке {eda['coverage']['atCeiling']}"
+    )
+    print(f"  опыт ↔ mid: r = {eda['expCurve']['r']}")
     print(
         f"  компании: {eda['companies']['total']}, топ-10 — {eda['companies']['top10Share']}%"
     )

@@ -32,6 +32,19 @@ const cuts = [
 const companies = eda.companies.top.slice(0, 15);
 const cities = eda.cities.slice(0, 15);
 const skills = eda.skills;
+
+const coverage = eda.coverage;
+const coverageWidth = ((coverage.share / 100) * 720).toFixed(1);
+const expCurve = eda.expCurve;
+const expPoints = expCurve.points;
+const cappedLabels = expPoints.filter((point) => point.lowerBound).map((point) => point.label);
+const expMax = Math.max(
+  ...expPoints.filter((point: any) => point.median !== null).map((point: any) => point.median),
+  1,
+);
+const expSlot = 720 / expPoints.length;
+const concentration = eda.concentration;
+const warnRoles = concentration.filter((row: any) => row.warning).map((row: any) => row.role);
 ---
 
 <Base title={title} description={description} path="/eda/">
@@ -104,6 +117,148 @@ const skills = eda.skills;
       </figure>
     </section>
 
+    <section>
+      <h2>Покрытие вилками</h2>
+      <p>
+        Вилку указывают {coverage.withFork} из {fmt.format(coverage.total)} вакансий —
+        {coverage.share}% вакансий показывают вилку; зарплатные выводы описывают только эту
+        долю рынка.
+      </p>
+      <figure class="eda-coverage">
+        <svg viewBox="0 0 720 56" role="img" aria-label={`Вилка указана в ${coverage.share}% вакансий`}>
+          <rect class="cov-rest" x="0" y="0" width="720" height="28" rx="4"></rect>
+          <rect class="cov-fork" x="0" y="0" width={coverageWidth} height="28" rx="4"></rect>
+          <text class="cov-in" x="0" y="46">с вилкой — {coverage.share}%</text>
+          <text class="cov-out" x="720" y="46" text-anchor="end">
+            без вилки — {(100 - coverage.share).toFixed(1)}%
+          </text>
+        </svg>
+        <figcaption>
+          {coverage.withFork} вакансий с вилкой · {fmt.format(coverage.total - coverage.withFork)} без
+        </figcaption>
+      </figure>
+      <p class="eda-note">
+        Потолок шкалы — {money(coverage.ceiling)}; фактический максимум снимка —{' '}
+        {money(coverage.actualMax)}, на потолке {coverage.atCeiling} из {coverage.withFork} вилок.
+        {
+          coverage.medianIsLowerBound
+            ? "Больше половины вилок снимка стоят на потолке — медианы срезов являются оценкой снизу."
+            : "Если в срезе больше половины вилок стоят на потолке, его медиана читается как оценка снизу."
+        }
+      </p>
+    </section>
+
+    <section>
+      <h2>Опыт и медиана</h2>
+      <p>
+        Медиана вилки по уровням опыта. Столбец — медиана, под ним — сколько вилок стоит за
+        числом; срезы меньше трёх вилок не считаются.
+      </p>
+      <figure class="eda-curve">
+        <svg viewBox="0 0 720 260" role="img" aria-label="Медиана вилки по уровням опыта">
+          <line class="axis" x1="0" y1="200" x2="720" y2="200"></line>
+          {
+            expPoints.map((point: any, index: number) => {
+              const center = index * expSlot + expSlot / 2;
+              const height = point.median !== null ? (point.median / expMax) * 150 : 0;
+              const label =
+                point.median !== null
+                  ? `${point.label}: медиана ${money(point.median)}, вилок ${point.n}`
+                  : `${point.label}: мало данных, вилок ${point.n}`;
+              return (
+                <g>
+                  <title>{label}</title>
+                  {point.median !== null ? (
+                    <rect
+                      class="bar"
+                      x={center - 45}
+                      y={200 - height}
+                      width="90"
+                      height={height}
+                      rx="3"
+                    />
+                  ) : (
+                    <text class="val" x={center} y="190" text-anchor="middle">
+                      мало данных
+                    </text>
+                  )}
+                  <text class="val" x={center} y={200 - height - 8} text-anchor="middle">
+                    {point.median !== null ? money(point.median) : ""}
+                  </text>
+                  <text class="lbl" x={center} y="224" text-anchor="middle">
+                    {point.label}
+                  </text>
+                  <text class="n" x={center} y="240" text-anchor="middle">
+                    n = {point.n}
+                  </text>
+                </g>
+              );
+            })
+          }
+        </svg>
+      </figure>
+      <p class="eda-note">
+        {expCurve.r !== null
+          ? `r = ${expCurve.r.toFixed(2)} — корреляция Пирсона кода опыта и медианы вилки; единственная сильная связь в данных.`
+          : "Корреляция не считается: недостаточно вилок."}
+        {cappedLabels.length
+          ? ` Медиана среза ${cappedLabels.join(", ")} — оценка снизу: больше половины вилок равны максимуму шкалы (${money(coverage.actualMax)}).`
+          : ""}
+      </p>
+    </section>
+
+    <section>
+      <h2>Концентрация работодателей</h2>
+      <p>
+        Доля вилок среза, приходящаяся на самого частого работодателя. Медиана среза и медиана
+        без этого работодателя — чтобы видеть, держится ли разрыв на одном нанимателе.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Роль</th>
+            <th>Вилок</th>
+            <th>Топ-работодатель</th>
+            <th>Его вилок</th>
+            <th>Доля</th>
+            <th>Медиана</th>
+            <th>Без него</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            concentration.map((row: any) => (
+              <tr>
+                <td>{row.role}</td>
+                <td>{row.forks}</td>
+                <td>{row.top || "—"}</td>
+                <td>{row.topForks}</td>
+                <td class="eda-share">
+                  <span class="eda-share-bar" aria-hidden="true">
+                    <i
+                      class={row.warning ? "is-warn" : ""}
+                      style={`width:${Math.min(100, row.share)}%`}
+                    />
+                  </span>
+                  {row.share}%
+                </td>
+                <td>{money(row.median)}</td>
+                <td>{money(row.medianWithout)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+      <p class="eda-note">
+        «—» в колонке «Без него» — вилок без этого работодателя меньше трёх.
+        {
+          warnRoles.length
+            ? `Доля выше 30% в срезах «${warnRoles.join("», «")}»: разрыв по срезу может быть эффектом одного работодателя.`
+            : "Ни в одном срезе доля топ-работодателя не превышает 30%."
+        }
+      </p>
+    </section>
+
     {
       cuts.map((cut) => (
         <section>
@@ -145,16 +300,21 @@ const skills = eda.skills;
       </p>
       <table>
         <thead>
-          <tr><th>Компания</th><th>Вакансий</th><th>С вилкой</th><th>Медиана</th></tr>
+          <tr>
+            <th scope="col" data-type="text"><button class="sort-btn" type="button">Компания</button></th>
+            <th scope="col" data-type="number"><button class="sort-btn" type="button">Вакансий</button></th>
+            <th scope="col" data-type="number"><button class="sort-btn" type="button">С вилкой</button></th>
+            <th scope="col" data-type="number"><button class="sort-btn" type="button">Медиана</button></th>
+          </tr>
         </thead>
         <tbody>
           {
             companies.map((company) => (
               <tr>
-                <td>{company.name}</td>
-                <td>{company.n}</td>
-                <td>{company.withSalary}</td>
-                <td>{money(company.median)}</td>
+                <td data-v={company.name}>{company.name}</td>
+                <td data-v={String(company.n)}>{company.n}</td>
+                <td data-v={String(company.withSalary)}>{company.withSalary}</td>
+                <td data-v={company.median ?? ""}>{money(company.median)}</td>
               </tr>
             ))
           }
@@ -210,18 +370,23 @@ const skills = eda.skills;
       </p>
       <table>
         <thead>
-          <tr><th>Город</th><th>Вакансий</th><th>С вилкой</th><th>Медиана</th></tr>
+          <tr>
+            <th scope="col" data-type="text"><button class="sort-btn" type="button">Город</button></th>
+            <th scope="col" data-type="number"><button class="sort-btn" type="button">Вакансий</button></th>
+            <th scope="col" data-type="number"><button class="sort-btn" type="button">С вилкой</button></th>
+            <th scope="col" data-type="number"><button class="sort-btn" type="button">Медиана</button></th>
+          </tr>
         </thead>
         <tbody>
           {
             cities.map((city) => (
               <tr>
-                <td>
+                <td data-v={city.name}>
                   <a href={`${base}?city=${encodeURIComponent(city.name)}`}>{city.name}</a>
                 </td>
-                <td>{city.n}</td>
-                <td>{city.withSalary}</td>
-                <td>{money(city.median)}</td>
+                <td data-v={String(city.n)}>{city.n}</td>
+                <td data-v={String(city.withSalary)}>{city.withSalary}</td>
+                <td data-v={city.median ?? ""}>{money(city.median)}</td>
               </tr>
             ))
           }
@@ -258,6 +423,40 @@ const skills = eda.skills;
       <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
     </defs>
   </svg>
+
+  <script>
+    import { compareTableCells } from "../lib/sort";
+
+    // Сортировка — прогрессивное улучшение: без JS таблицы остаются в том
+    // порядке, который отдал сервер (по числу вакансий).
+    for (const table of document.querySelectorAll<HTMLTableElement>(".eda table")) {
+      const head = [...table.querySelectorAll<HTMLTableCellElement>("thead th")];
+      const body = table.tBodies[0];
+      if (!head.length || !body) continue;
+
+      head.forEach((th, index) => {
+        const button = th.querySelector<HTMLButtonElement>(".sort-btn");
+        if (!button) return;
+        button.addEventListener("click", () => {
+          const type = th.dataset.type === "number" ? "number" : "text";
+          const dir = th.getAttribute("aria-sort") === "ascending" ? -1 : 1;
+          head.forEach((other) => other.removeAttribute("aria-sort"));
+          th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
+
+          const rows = [...body.rows];
+          rows.sort((a, b) =>
+            compareTableCells(
+              a.cells[index]?.dataset.v ?? "",
+              b.cells[index]?.dataset.v ?? "",
+              type,
+              dir,
+            ),
+          );
+          body.append(...rows);
+        });
+      });
+    }
+  </script>
 
   <style is:global>
     .eda-hist {
@@ -297,12 +496,108 @@ const skills = eda.skills;
       font-variant-numeric: tabular-nums;
     }
 
+    .eda-coverage,
+    .eda-curve {
+      margin: 0 0 var(--space-4);
+    }
+
+    .eda-coverage svg,
+    .eda-curve svg {
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .eda-coverage .cov-rest {
+      fill: var(--background-tertiary);
+    }
+
+    .eda-coverage .cov-fork {
+      fill: var(--data-mid);
+    }
+
+    .eda-coverage text {
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eda-coverage .cov-in {
+      fill: var(--text-normal);
+    }
+
+    .eda-coverage .cov-out {
+      fill: var(--text-muted);
+    }
+
+    .eda-coverage figcaption {
+      margin-top: var(--space-2);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eda-curve .bar {
+      fill: var(--data-mid);
+      opacity: 0.85;
+    }
+
+    .eda-curve .bar:hover {
+      opacity: 1;
+    }
+
+    .eda-curve .axis {
+      stroke: var(--border-color);
+      stroke-width: 1;
+    }
+
+    .eda-curve .val {
+      fill: var(--text-normal);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eda-curve .lbl {
+      fill: var(--text-normal);
+      font-size: 12px;
+    }
+
+    .eda-curve .n {
+      fill: var(--text-muted);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eda-share {
+      white-space: nowrap;
+    }
+
+    .eda-share-bar {
+      display: inline-block;
+      width: 72px;
+      height: 8px;
+      margin-right: var(--space-2);
+      background: var(--background-tertiary);
+      border-radius: var(--radius-full);
+      overflow: hidden;
+      vertical-align: middle;
+    }
+
+    .eda-share-bar i {
+      display: block;
+      height: 100%;
+      background: var(--data-mid);
+      border-radius: var(--radius-full);
+    }
+
+    .eda-share-bar i.is-warn {
+      background: var(--data-warm);
+    }
+
     .eda-ranges {
       display: grid;
       gap: var(--space-3);
       margin-bottom: var(--space-3);
     }
-
     .eda-range {
       display: grid;
       grid-template-columns: minmax(96px, 150px) 1fr minmax(96px, 128px) 64px;
@@ -388,6 +683,48 @@ const skills = eda.skills;
       font-variant-numeric: tabular-nums;
       color: var(--text-normal);
       box-shadow: inset 0 0 0 1px var(--background-primary);
+    }
+
+    /* Заголовок-кнопка: th остаётся th, кликабельность живёт внутри неё —
+       так работает клавиатура и не ломается семантика таблицы. */
+    .sort-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0;
+      font: inherit;
+      letter-spacing: inherit;
+      text-transform: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+
+    .sort-btn::after {
+      content: "↕";
+      font-size: 0.9em;
+      opacity: 0.4;
+    }
+
+    .sort-btn:hover {
+      color: var(--text-accent);
+    }
+
+    .sort-btn:focus-visible {
+      outline: 2px solid var(--text-accent);
+      outline-offset: 2px;
+      border-radius: 2px;
+    }
+
+    th[aria-sort="ascending"] .sort-btn::after {
+      content: "▲";
+      opacity: 1;
+    }
+
+    th[aria-sort="descending"] .sort-btn::after {
+      content: "▼";
+      opacity: 1;
     }
 
     @media (max-width: 860px) {

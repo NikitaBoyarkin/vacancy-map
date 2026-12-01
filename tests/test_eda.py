@@ -1,6 +1,7 @@
 """Проверки расчётного слоя EDA: квантили, пороги выборки, канонизация навыков."""
 
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 
@@ -57,6 +58,127 @@ class GateTest(unittest.TestCase):
             {"mid": None, "role": 0}
         ] * 5
         self.assertIsNone(eda.salary_cut(rows, lambda row: row["role"], [0])[0]["p50"])
+
+
+class CorrelationTest(unittest.TestCase):
+    def test_perfect_linear(self):
+        self.assertEqual(eda.pearson([1, 2, 3], [2, 4, 6]), 1.0)
+
+    def test_short_sample_is_none(self):
+        self.assertIsNone(eda.pearson([1], [2]))
+
+    def test_constant_series_is_none(self):
+        self.assertIsNone(eda.pearson([1, 1, 1], [1, 2, 3]))
+
+
+class CoverageTest(unittest.TestCase):
+    def test_coverage_and_ceiling(self):
+        rows = [{"mid": 100000}, {"mid": 500000}, {"mid": None}, {"mid": None}]
+        block = eda.coverage_block(rows)
+        self.assertEqual(block["total"], 4)
+        self.assertEqual(block["withFork"], 2)
+        self.assertEqual(block["share"], 50.0)
+        self.assertEqual(block["atCeiling"], 1)
+        self.assertEqual(block["ceilingShare"], 50.0)
+        self.assertEqual(block["actualMax"], 500000)
+
+    def test_ceiling_marks_lower_bound(self):
+        rows = [{"mid": 500000}, {"mid": 500000}, {"mid": 500000}, {"mid": None}]
+        self.assertTrue(eda.coverage_block(rows)["medianIsLowerBound"])
+
+
+class ExperienceCurveTest(unittest.TestCase):
+    def test_gate_hides_thin_level(self):
+        rows = [
+            {"exp": 0, "mid": 100000},
+            {"exp": 1, "mid": 100000},
+            {"exp": 1, "mid": 200000},
+            {"exp": 1, "mid": 300000},
+        ]
+        curve = eda.experience_curve(rows, ["a", "b"])
+        self.assertEqual(curve["points"][0]["n"], 1)
+        self.assertIsNone(curve["points"][0]["median"])
+        self.assertEqual(curve["points"][1]["median"], 200000)
+        self.assertEqual(curve["r"], 0.522)
+
+    def test_ceiling_marks_lower_bound(self):
+        """Больше половины вилок среза на максимуме шкалы → медиана оценка снизу."""
+        rows = [
+            {"exp": 0, "mid": 100000},
+            {"exp": 1, "mid": 400000},
+            {"exp": 1, "mid": 400000},
+            {"exp": 1, "mid": 400000},
+        ]
+        curve = eda.experience_curve(rows, ["младший", "старший"])
+        self.assertEqual(curve["points"][0]["atMax"], 0)
+        self.assertFalse(curve["points"][0]["lowerBound"])
+        self.assertEqual(curve["points"][1]["atMax"], 3)
+        self.assertTrue(curve["points"][1]["lowerBound"])
+
+
+class ConcentrationTest(unittest.TestCase):
+    def test_top_employer_share(self):
+        rows = [
+            {"role": 0, "mid": 100000, "company": "A"},
+            {"role": 0, "mid": 100000, "company": "A"},
+            {"role": 0, "mid": 100000, "company": "A"},
+            {"role": 0, "mid": 100000, "company": "A"},
+            {"role": 0, "mid": 100000, "company": "B"},
+            {"role": 1, "mid": None, "company": "C"},
+        ]
+        block = eda.employer_concentration(rows, ["r0", "r1"])
+        self.assertEqual(len(block), 1)
+        row = block[0]
+        self.assertEqual(row["top"], "A")
+        self.assertEqual(row["topForks"], 4)
+        self.assertEqual(row["share"], 80.0)
+        self.assertTrue(row["warning"])
+        self.assertIsNone(row["medianWithout"])
+
+
+class EdaJsonTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = ROOT / "public" / "assets" / "eda.json"
+        if not path.exists():
+            raise unittest.SkipTest("eda.json is not built")
+        cls.eda = json.loads(path.read_text(encoding="utf-8"))
+
+    def test_new_keys_present(self):
+        for key in ("coverage", "expCurve", "concentration"):
+            self.assertIn(key, self.eda)
+            self.assertTrue(self.eda[key])
+
+    def test_coverage_shape(self):
+        coverage = self.eda["coverage"]
+        self.assertLessEqual(coverage["withFork"], coverage["total"])
+        self.assertLessEqual(coverage["atCeiling"], coverage["withFork"])
+        self.assertGreaterEqual(coverage["share"], 0)
+        self.assertLessEqual(coverage["share"], 100)
+        self.assertGreaterEqual(coverage["ceilingShare"], 0)
+        self.assertLessEqual(coverage["ceilingShare"], 100)
+
+    def test_experience_curve_shape(self):
+        curve = self.eda["expCurve"]
+        self.assertTrue(curve["points"])
+        for point in curve["points"]:
+            self.assertIn("label", point)
+            self.assertGreaterEqual(point["n"], 0)
+            self.assertTrue(point["median"] is None or point["median"] > 0)
+        if curve["r"] is not None:
+            self.assertGreaterEqual(curve["r"], -1)
+            self.assertLessEqual(curve["r"], 1)
+
+    def test_concentration_shape(self):
+        rows = self.eda["concentration"]
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertGreater(row["forks"], 0)
+            self.assertGreaterEqual(row["topForks"], 0)
+            self.assertLessEqual(row["topForks"], row["forks"])
+            self.assertGreaterEqual(row["share"], 0)
+            self.assertLessEqual(row["share"], 100)
+            self.assertIsInstance(row["warning"], bool)
 
 
 if __name__ == "__main__":
