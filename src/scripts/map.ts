@@ -23,6 +23,7 @@ const asset = (name) => `${base}assets/${name}`;
 
 
 const SAVED_KEY = "vacancy-map.saved.v1";
+const SALARY_TOP = 500000;
 const CITY_ZOOM = 3.4;
 const POINT_ZOOM = 26;
 const MAX_ZOOM = 140;
@@ -48,6 +49,9 @@ const state = {
   /** Токены последнего запроса — по ним подсвечивается совпадение в списке. */
   tokens: [],
   city: "",
+  salaryMin: 0,
+  salaryMax: SALARY_TOP,
+  sort: "relevance",
   markers: [],
   animation: 0,
 };
@@ -460,6 +464,9 @@ function applyFilters() {
     if (state.formats.size && ![...state.formats].some((word) => point.workplace.includes(word)))
       return false;
     if (state.salaryOnly && !point.mid) return false;
+    if (state.salaryMin > 0 || state.salaryMax < SALARY_TOP) {
+      if (!point.mid || point.mid < state.salaryMin || point.mid > state.salaryMax) return false;
+    }
     if (state.shortlistOnly && !state.saved.has(point.id)) return false;
     if (state.city && state.cities[point.city][0] !== state.city) return false;
     return true;
@@ -477,6 +484,19 @@ function applyFilters() {
     state.filtered = ranked.items;
   } else {
     state.filtered = pool;
+  }
+
+  // Сортировка не спорит с поиском: «по совпадению» оставляет ранжирование
+  // запроса как есть, остальные режимы явно переупорядочивают выборку.
+  if (state.sort === "fresh") {
+    state.filtered = [...state.filtered].sort((a, b) =>
+      (b.published || "").localeCompare(a.published || ""),
+    );
+  } else if (state.sort === "salary-desc" || state.sort === "salary-asc") {
+    const nulls = state.sort === "salary-desc" ? -1 : Infinity;
+    const sign = state.sort === "salary-desc" ? -1 : 1;
+    const key = (point) => point.mid ?? nulls;
+    state.filtered = [...state.filtered].sort((a, b) => sign * (key(a) - key(b)));
   }
 
   const hasFilters =
@@ -890,11 +910,30 @@ function openFromHash() {
  * (и `#v=`) сохраняются. */
 function syncQuery() {
   const params = new URLSearchParams(location.search);
-  const query = state.query.trim();
-  if (query) params.set("q", query);
-  else params.delete("q");
+  const set = (key, value) => {
+    if (value) params.set(key, value);
+    else params.delete(key);
+  };
+  set("q", state.query.trim());
+  set("city", state.city);
+  set("exp", [...state.exp].join(","));
+  set("role", [...state.roles].join(","));
+  set("fmt", [...state.formats].join(","));
+  set("min", state.salaryMin ? String(state.salaryMin) : "");
+  set("max", state.salaryMax < SALARY_TOP ? String(state.salaryMax) : "");
+  set("sort", state.sort === "relevance" ? "" : state.sort);
   const search = params.toString();
   history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash}`);
+}
+
+function updateSalaryLabel() {
+  const label = $("salary-values");
+  if (!label) return;
+  const top = state.salaryMax >= SALARY_TOP;
+  label.textContent =
+    !state.salaryMin && top
+      ? "любая"
+      : `${fmt.format(state.salaryMin)} — ${top ? "500 000+" : fmt.format(state.salaryMax)}`;
 }
 
 function clearQuery() {
@@ -906,20 +945,45 @@ function clearQuery() {
 
 function restoreFromUrl() {
   const params = new URLSearchParams(location.search);
+  const list = (key) => (params.get(key) || "").split(",").filter(Boolean);
+
   const query = params.get("q");
   if (query) {
     state.query = query;
     $("search").value = query;
-    applyFilters();
   }
-  const city = params.get("city");
-  if (!city) return;
-  const found = state.cities.find((item) => item[0] === city);
-  if (!found) return;
-  state.city = city;
-  $("city").value = city;
+  list("exp").map(Number).forEach((value) => Number.isInteger(value) && state.exp.add(value));
+  list("role").map(Number).forEach((value) => Number.isInteger(value) && state.roles.add(value));
+  list("fmt").forEach((value) => state.formats.add(value));
+  const min = Number(params.get("min"));
+  const max = Number(params.get("max"));
+  if (min) state.salaryMin = min;
+  if (max) state.salaryMax = max;
+  const sort = params.get("sort");
+  if (sort) state.sort = sort;
+
+  $("salary-min").value = String(state.salaryMin);
+  $("salary-max").value = String(state.salaryMax);
+  $("sort").value = state.sort;
+  updateSalaryLabel();
+  document.querySelectorAll(".chip").forEach((chip) => {
+    const attr = ["exp", "role", "format"].find((name) => chip.dataset[name] !== undefined);
+    if (!attr) return;
+    const raw = chip.dataset[attr];
+    const value = attr === "format" ? raw : Number(raw);
+    const set = attr === "exp" ? state.exp : attr === "role" ? state.roles : state.formats;
+    chip.setAttribute("aria-pressed", String(set.has(value)));
+  });
   applyFilters();
-  zoomToCity(city, false);
+
+  const city = params.get("city");
+  const found = city ? state.cities.find((item) => item[0] === city) : null;
+  if (found) {
+    state.city = city;
+    $("city").value = city;
+    applyFilters();
+    zoomToCity(city, false);
+  }
 }
 
 /* ---------- события ---------- */
@@ -1001,6 +1065,7 @@ function bindUi() {
         if (pressed) set.delete(value);
         else set.add(value);
         applyFilters();
+        syncQuery();
       });
     });
   }
@@ -1008,16 +1073,43 @@ function bindUi() {
   $("salary-only").addEventListener("change", (event) => {
     state.salaryOnly = event.target.checked;
     applyFilters();
+    syncQuery();
   });
   $("shortlist-only").addEventListener("change", (event) => {
     state.shortlistOnly = event.target.checked;
     applyFilters();
+    syncQuery();
   });
   $("city").addEventListener("change", (event) => {
     state.city = event.target.value;
     applyFilters();
+    syncQuery();
     if (state.city) zoomToCity(state.city);
     else fitWorld(true);
+  });
+
+  // Два ползунка вместо одного двустворчатого: нативный input дешевле и
+  // доступнее. Пересечение зажимается так, чтобы от не обгонял до.
+  for (const id of ["salary-min", "salary-max"]) {
+    $(id).addEventListener("input", () => {
+      state.salaryMin = Number($("salary-min").value);
+      state.salaryMax = Number($("salary-max").value);
+      if (state.salaryMin > state.salaryMax) {
+        if (id === "salary-min") state.salaryMin = state.salaryMax;
+        else state.salaryMax = state.salaryMin;
+        $("salary-min").value = String(state.salaryMin);
+        $("salary-max").value = String(state.salaryMax);
+      }
+      updateSalaryLabel();
+      applyFilters();
+      syncQuery();
+    });
+  }
+
+  $("sort").addEventListener("change", (event) => {
+    state.sort = event.target.value;
+    applyFilters();
+    syncQuery();
   });
 
   $("reset").addEventListener("click", () => {
@@ -1028,10 +1120,17 @@ function bindUi() {
     state.shortlistOnly = false;
     state.query = "";
     state.city = "";
+    state.salaryMin = 0;
+    state.salaryMax = SALARY_TOP;
+    state.sort = "relevance";
     $("salary-only").checked = false;
     $("shortlist-only").checked = false;
     $("search").value = "";
     $("city").value = "";
+    $("salary-min").value = "0";
+    $("salary-max").value = String(SALARY_TOP);
+    $("sort").value = "relevance";
+    updateSalaryLabel();
     document.querySelectorAll(".chip").forEach((chip) => chip.setAttribute("aria-pressed", "false"));
     applyFilters();
     syncQuery();

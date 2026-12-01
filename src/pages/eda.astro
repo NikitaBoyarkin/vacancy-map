@@ -1,0 +1,420 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import Base from "../layouts/Base.astro";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const eda = JSON.parse(
+  fs.readFileSync(path.join(process.cwd(), "public/assets/eda.json"), "utf-8"),
+);
+
+const title = "Аналитика рынка аналитиков — вилки, компании, навыки";
+const description =
+  "Распределение вилок аналитиков России: квантили, компании-наниматели, матрица навыков по ролям, форматы работы. Снимок hh.ru.";
+
+const fmt = new Intl.NumberFormat("ru-RU");
+const money = (value) => (value ? `${fmt.format(Math.round(value))} ₽` : "—");
+const domain = { min: 50_000, max: 500_000 };
+const place = (value) =>
+  Math.max(0, Math.min(100, ((value - domain.min) / (domain.max - domain.min)) * 100));
+const shareOf = (value) => place(value).toFixed(1) + "%";
+
+const hist = eda.salary.histogram;
+const histMax = Math.max(...hist.map((bin) => bin[2]), 1);
+const barWidth = 720 / hist.length;
+
+const cuts = [
+  { title: "Роль", rows: eda.byRole },
+  { title: "Опыт", rows: eda.byExp },
+  { title: "Формат работы", rows: eda.byFormat },
+];
+
+const companies = eda.companies.top.slice(0, 15);
+const cities = eda.cities.slice(0, 15);
+const skills = eda.skills;
+---
+
+<Base title={title} description={description} path="/eda/">
+  <main class="page eda">
+    <a class="page-back" href={base}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      К карте
+    </a>
+
+    <h1>Аналитика рынка</h1>
+    <p class="page-lead">
+      Снимок {eda.generated}: {fmt.format(eda.total)} вакансий продуктовой и дата-аналитики.
+      Вилки приведены к «до НДФЛ». Считаются только вакансии, где вилка указана; в каждой
+      строке рядом стоит n — сколько наблюдений стоит за числом.
+    </p>
+
+    <div class="card-grid">
+      <div class="card-cell"><b>{fmt.format(eda.total)}</b><span>вакансий</span></div>
+      <div class="card-cell"><b>{money(eda.salary.p50)}</b><span>медиана вилки</span></div>
+      <div class="card-cell">
+        <b>{money(eda.salary.p25)} — {money(eda.salary.p75)}</b>
+        <span>межквартильный размах</span>
+      </div>
+      <div class="card-cell">
+        <b>{fmt.format(eda.salary.n)}</b>
+        <span>вакансий с вилкой</span>
+      </div>
+    </div>
+
+    <section>
+      <h2>Распределение вилок</h2>
+      <p>
+        Каждый столбец — диапазон в 25 000 ₽. Медиана делит рынок пополам, p90 показывает,
+        где начинаются самые дорогие предложения.
+      </p>
+      <figure class="eda-hist">
+        <svg viewBox="0 0 720 240" role="img" aria-label="Гистограмма вилок, шаг 25 тысяч рублей">
+          <line class="axis" x1="0" y1="200" x2="720" y2="200"></line>
+          {
+            hist.map((bin, index) => {
+              const height = (bin[2] / histMax) * 180;
+              const label = bin[1]
+                ? `${fmt.format(bin[0])}–${fmt.format(bin[1])} ₽: ${bin[2]}`
+                : `${fmt.format(bin[0])} ₽ и выше: ${bin[2]}`;
+              return (
+                <g>
+                  <title>{label}</title>
+                  <rect
+                    class="bar"
+                    x={index * barWidth + 1}
+                    y={200 - height}
+                    width={barWidth - 2}
+                    height={height}
+                    rx="2"
+                  />
+                </g>
+              );
+            })
+          }
+          {[0, 100000, 200000, 300000, 400000, 500000].map((tick) => (
+            <text class="tick" x={(tick / 500000) * 720} y="218" text-anchor="middle">
+              {tick ? `${tick / 1000}к` : "0"}
+            </text>
+          ))}
+        </svg>
+        <figcaption>
+          p10 — {money(eda.salary.p10)} · p25 — {money(eda.salary.p25)} · p50 — {money(eda.salary.p50)} ·
+          p75 — {money(eda.salary.p75)} · p90 — {money(eda.salary.p90)}
+        </figcaption>
+      </figure>
+    </section>
+
+    {
+      cuts.map((cut) => (
+        <section>
+          <h2>{cut.title}</h2>
+          <div class="eda-ranges">
+            {cut.rows.map((row) => (
+              <div class="eda-range">
+                <span class="eda-range-label">{row.label}</span>
+                <div class="eda-track" aria-hidden="true">
+                  {row.p50 !== null && (
+                    <i
+                      style={`left:${shareOf(row.p25)};width:${(place(row.p75) - place(row.p25)).toFixed(1)}%`}
+                    />
+                  )}
+                  {row.p50 !== null && <b style={`left:${shareOf(row.p50)}`} />}
+                </div>
+                <span class="eda-range-value">
+                  {row.p50 !== null ? money(row.p50) : "мало данных"}
+                </span>
+                <span class="eda-range-n">
+                  {row.withSalary} из {row.n}
+                </span>
+              </div>
+            ))}
+          </div>
+          <p class="eda-note">
+            Черта — медиана, полоса — от p25 до p75. Срезы меньше пяти вакансий не
+            показываются.
+          </p>
+        </section>
+      ))
+    }
+
+    <section>
+      <h2>Компании</h2>
+      <p>
+        Топ-10 нанимателей дают {eda.companies.top10Share}% всех вакансий снимка — рынок
+        рассредоточен, но у крупных компаний вилки выше. Всего нанимателей: {eda.companies.total}.
+      </p>
+      <table>
+        <thead>
+          <tr><th>Компания</th><th>Вакансий</th><th>С вилкой</th><th>Медиана</th></tr>
+        </thead>
+        <tbody>
+          {
+            companies.map((company) => (
+              <tr>
+                <td>{company.name}</td>
+                <td>{company.n}</td>
+                <td>{company.withSalary}</td>
+                <td>{money(company.median)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </section>
+
+    {
+      skills.available ? (
+        <section>
+          <h2>Навыки</h2>
+          <p>
+            Навыки взяты из карточек вакансий через api.hh.ru. Значения — доля вакансий
+            роли, где навык упомянут: строки сравнимы между собой, столбцы — нет.
+          </p>
+          <div class="eda-skills" style={`--skill-cols:${skills.roles.length}`}>
+            <div class="eda-skill-row eda-skill-head">
+              <span />
+              {skills.roles.map((role) => <span>{role}</span>)}
+            </div>
+            {skills.matrix.map((skill) => (
+              <div class="eda-skill-row">
+                <span class="eda-skill-name">{skill.name}</span>
+                {skill.cells.map((cell) => (
+                  <span
+                    class="eda-cell"
+                    style={`background:color-mix(in srgb, var(--data-cool) ${Math.round(cell.share)}%, transparent)`}
+                    title={`${skill.name} · ${cell.role}: ${cell.n} вакансий (${cell.share}%)`}
+                  >
+                    {cell.share >= 1 ? `${cell.share}%` : ""}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <section>
+          <h2>Навыки</h2>
+          <p class="eda-note">
+            Блок появится после <code>python3 data/enrich.py</code>: навыки лежат в карточках
+            вакансий, а не в выдаче.
+          </p>
+        </section>
+      )
+    }
+
+    <section>
+      <h2>Города</h2>
+      <p>
+        Показаны города с пятью и более вакансиями. Медиана считается, если вилок не меньше
+        трёх; иначе — «мало данных».
+      </p>
+      <table>
+        <thead>
+          <tr><th>Город</th><th>Вакансий</th><th>С вилкой</th><th>Медиана</th></tr>
+        </thead>
+        <tbody>
+          {
+            cities.map((city) => (
+              <tr>
+                <td>
+                  <a href={`${base}?city=${encodeURIComponent(city.name)}`}>{city.name}</a>
+                </td>
+                <td>{city.n}</td>
+                <td>{city.withSalary}</td>
+                <td>{money(city.median)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Как это читать</h2>
+      <ul>
+        <li>
+          <strong>Вилка у меньшинства.</strong> Медианы считаются только по вакансиям с вилкой;
+          компании, которые её скрывают, обычно платят выше — рынок недооценён.
+        </li>
+        <li>
+          <strong>Gross.</strong> Вилки «на руки» приведены к «до НДФЛ» множителем 1.13; валютные
+          вакансии из медиан исключены.
+        </li>
+        <li>
+          <strong>Малые срезы.</strong> Ячейки меньше пяти вакансий скрыты, медианы меньше трёх —
+          не считаются.
+        </li>
+        <li>
+          <strong>Одна дата.</strong> Это снимок {eda.generated}, а не временной ряд. hh
+          обновляет выдачу ежедневно.
+        </li>
+      </ul>
+      <p><a href={`${base}about/`}>Метод, геокодинг и провенанс</a></p>
+    </section>
+  </main>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+
+  <style is:global>
+    .eda-hist {
+      margin: 0 0 var(--space-6);
+    }
+
+    .eda-hist svg {
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .eda-hist .bar {
+      fill: var(--data-mid);
+      opacity: 0.85;
+    }
+
+    .eda-hist .bar:hover {
+      opacity: 1;
+    }
+
+    .eda-hist .axis {
+      stroke: var(--border-color);
+      stroke-width: 1;
+    }
+
+    .eda-hist .tick {
+      fill: var(--text-muted);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eda-hist figcaption {
+      margin-top: var(--space-2);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eda-ranges {
+      display: grid;
+      gap: var(--space-3);
+      margin-bottom: var(--space-3);
+    }
+
+    .eda-range {
+      display: grid;
+      grid-template-columns: minmax(96px, 150px) 1fr minmax(96px, 128px) 64px;
+      align-items: center;
+      gap: var(--space-3);
+      font-size: 0.85rem;
+    }
+
+    .eda-track {
+      position: relative;
+      height: 10px;
+      background: var(--background-tertiary);
+      border-radius: var(--radius-full);
+    }
+
+    .eda-track i {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: var(--data-mid);
+      border-radius: var(--radius-full);
+    }
+
+    .eda-track b {
+      position: absolute;
+      top: -3px;
+      bottom: -3px;
+      width: 2px;
+      margin-left: -1px;
+      background: var(--text-normal);
+    }
+
+    .eda-range-value,
+    .eda-range-n {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eda-range-n {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+    }
+
+    .eda-note {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .eda-skills {
+      display: grid;
+      gap: 2px;
+      overflow-x: auto;
+      margin-bottom: var(--space-6);
+    }
+
+    .eda-skill-row {
+      display: grid;
+      grid-template-columns: 160px repeat(var(--skill-cols, 5), minmax(64px, 1fr));
+      gap: 2px;
+      align-items: stretch;
+    }
+
+    .eda-skill-head span {
+      font-size: 0.7rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 0 var(--space-2);
+    }
+
+    .eda-skill-name {
+      font-size: 0.82rem;
+      padding: var(--space-2);
+      align-self: center;
+    }
+
+    .eda-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 28px;
+      font-size: 0.72rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-normal);
+      box-shadow: inset 0 0 0 1px var(--background-primary);
+    }
+
+    @media (max-width: 860px) {
+      .eda-range {
+        grid-template-columns: 1fr 64px;
+        grid-template-areas:
+          "label n"
+          "track track"
+          "value value";
+      }
+
+      .eda-range-label {
+        grid-area: label;
+      }
+
+      .eda-range-n {
+        grid-area: n;
+      }
+
+      .eda-track {
+        grid-area: track;
+      }
+
+      .eda-range-value {
+        grid-area: value;
+        text-align: left;
+      }
+    }
+  </style>
+</Base>

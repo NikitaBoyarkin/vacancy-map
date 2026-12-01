@@ -136,6 +136,17 @@ def midpoint(item):
     return low or high
 
 
+def gross_mid(item):
+    """hh помечает gross=True (до НДФЛ) или False (на руки). Мешать их в одной
+    медиане — занижать рынок на 13%: 77 из 123 вилок в текущем снимке — net.
+    Приводим к gross; исходные from/to остаются как в объявлении.
+    """
+    value = midpoint(item)
+    if value and item.get("gross") is False:
+        return round(value * 1.13)
+    return value
+
+
 def median(values):
     return round(statistics.median(values)) if values else None
 
@@ -145,7 +156,12 @@ def main():
     if not available:
         raise SystemExit("нет снимков: сначала python data/collect.py")
 
-    latest = available[-1]
+    # Пустой снимок (упавший сбор) не должен ронять нормализацию: берём
+    # последний, в котором реально есть страницы выдачи.
+    usable = [path for path in available if any((path / "raw").glob("*.json"))]
+    if not usable:
+        raise SystemExit("во всех снимках пусто — сначала python data/collect.py")
+    latest = usable[-1]
     raw, meta = load_snapshot(latest)
     if not raw:
         raise SystemExit(
@@ -193,7 +209,7 @@ def main():
                 "currency": item.get("currency")
                 if (item.get("salary_from") or item.get("salary_to"))
                 else None,
-                "mid": midpoint(item),
+                "mid": gross_mid(item),
                 "grade": grade_of(item.get("name")),
                 "role": role_of(item.get("name")),
                 "exp": EXPERIENCE_MAP.get(item.get("experience") or "", 1),
@@ -248,6 +264,7 @@ def main():
             row["published"],
             ROLES.index(row["role"]),
             row["exp"],
+            row["currency"] or "",
         ]
         for row in rows
     ]
@@ -319,11 +336,15 @@ def main():
             [label, sum(1 for r in rows if r["exp"] == index), median(subset)]
         )
 
+    # Пустые снимки (сбор упал) остаются на диске для разбора, но в историю
+    # не попадают: график с провалами-нулями читается как обвал рынка.
     history = []
     for path in available:
         _, snapshot_meta = load_snapshot(path)
         totals = snapshot_meta.get("periodTotals") or {}
-        history.append([snapshot_meta.get("date"), totals.get(30) or totals.get("30")])
+        value = totals.get(30) or totals.get("30")
+        if value:
+            history.append([snapshot_meta.get("date"), value])
 
     dynamics = {
         "generated": meta.get("date"),

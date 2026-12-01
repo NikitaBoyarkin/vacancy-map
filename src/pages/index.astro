@@ -148,6 +148,14 @@ const chips = {
           <input id="salary-only" type="checkbox" />
           Только с вилкой
         </label>
+
+        <div class="field">
+          <span>Вилка, ₽ <b id="salary-values">любая</b></span>
+          <div class="range-pair">
+            <input id="salary-min" type="range" min="0" max="500000" step="25000" value="0" aria-label="Вилка от" />
+            <input id="salary-max" type="range" min="0" max="500000" step="25000" value="500000" aria-label="Вилка до" />
+          </div>
+        </div>
         <label class="check">
           <input id="shortlist-only" type="checkbox" />
           Только отложенные
@@ -180,6 +188,15 @@ const chips = {
           <h2>Вакансии</h2>
           <span class="count" id="result-count"></span>
         </div>
+        <label class="field">
+          <span class="visually-hidden">Сортировка</span>
+          <select id="sort">
+            <option value="relevance">По совпадению</option>
+            <option value="fresh">Свежие</option>
+            <option value="salary-desc">Вилка: больше</option>
+            <option value="salary-asc">Вилка: меньше</option>
+          </select>
+        </label>
         <div class="list" id="list"></div>
         <button class="secondary" id="more" type="button" hidden>Показать ещё</button>
       </section>
@@ -260,6 +277,7 @@ const chips = {
       </button>
       <h2 id="slices-title">Срезы рынка</h2>
       <p class="modal-sub" id="slices-sub"></p>
+      <p class="modal-sub"><a href={`${base}eda/`}>Полный разбор рынка: вилки, компании, навыки →</a></p>
 
       <section class="slice">
         <h3>Возраст объявления</h3>
@@ -287,4 +305,24 @@ const chips = {
   <script>
     import "../scripts/map.ts";
   </script>
+
+  <style is:global>
+    .range-pair {
+      display: grid;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .range-pair input {
+      width: 100%;
+      accent-color: var(--data-mid);
+    }
+
+    .field b {
+      float: right;
+      font-weight: 600;
+      color: var(--text-normal);
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
 </Base>

@@ -73,6 +73,22 @@ def fetch_json_state(url):
     )
 
 
+def fetch_with_retry(url, attempts=4):
+    """Сеть под cron отваливается целыми днями: DNS успевает не подняться к
+    моменту запуска. Три повтора с ростом паузы переживают такой провал,
+    не превращая снимок в пустой каталог.
+    """
+    last = None
+    for attempt in range(attempts):
+        try:
+            return fetch_json_state(url)
+        except Exception as error:  # URLError, таймаут, обрыв TLS
+            last = error
+            if attempt < attempts - 1:
+                time.sleep(2 * (attempt + 1) + random.random())
+    raise last
+
+
 def search_url(page=None, period=None):
     params = {
         "text": QUERY,
@@ -182,7 +198,7 @@ def collect_pages(target, pages, fresh):
         if path.exists() and not fresh:
             continue
         try:
-            result = fetch_json_state(search_url(page=page))
+            result = fetch_with_retry(search_url(page=page))
         except Exception as error:
             print(f"  ! страница {page}: {error}")
             break
@@ -207,7 +223,7 @@ def collect_flow():
     totals = {}
     for period in PERIODS:
         try:
-            result = fetch_json_state(search_url(period=period))
+            result = fetch_with_retry(search_url(period=period))
             totals[period] = result.get("totalResults")
         except Exception as error:
             print(f"  ! период {period}: {error}")
