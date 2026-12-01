@@ -29,6 +29,7 @@ export type ParsedFilters = {
   salaryOnly: boolean;
   shortlistOnly: boolean;
   sort: string;
+  group: string;
 };
 
 /** Состояние, из которого собирается URL. `Iterable`, чтобы принимать Set из `map.ts`. */
@@ -43,6 +44,7 @@ export type QueryState = {
   salaryOnly: boolean;
   shortlistOnly: boolean;
   sort: string;
+  group: string;
 };
 
 export function clampSalary(value: number, top: number = SALARY_TOP): number {
@@ -109,6 +111,7 @@ export function parseFilterParams(
     salaryOnly: flagParam(params, "salaryOnly"),
     shortlistOnly: flagParam(params, "shortlistOnly"),
     sort: params.get("sort") || "relevance",
+    group: params.get("g") || "none",
   };
 }
 
@@ -133,6 +136,7 @@ export function buildQueryString(state: QueryState, existing = ""): string {
   set("salaryOnly", state.salaryOnly ? "1" : "");
   set("shortlistOnly", state.shortlistOnly ? "1" : "");
   set("sort", state.sort === "relevance" ? "" : state.sort);
+  set("g", state.group === "none" ? "" : state.group);
   return params.toString();
 }
 

@@ -513,6 +513,33 @@ mark {
   color: var(--text-muted);
 }
 
+/* Заголовок группы в списке. Sticky — потому что каталог единственный
+   скроллер: без него имя группы уезжает вместе с её карточками. */
+.list-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 2px;
+  padding: 5px 10px 4px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--background-secondary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.list-group:first-child {
+  margin-top: 0;
+}
+
+.list-group .count {
+  font-weight: 400;
+}
+
 .count {
   font-size: 0.76rem;
   color: var(--text-muted);

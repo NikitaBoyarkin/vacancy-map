@@ -14,11 +14,11 @@
 import {
   SALARY_TOP,
   buildQueryString,
-  compareBySalary,
   hasActiveFilters,
   parseFilterParams,
   salaryMatches,
 } from "../lib/filters";
+import { groupPoints, isGroupKey, isSortKey, sortPoints } from "../lib/sort";
 import { highlightRanges, prepare, rank } from "../lib/search";
 
 const $ = (id) => document.getElementById(id);
@@ -43,6 +43,7 @@ const state = {
   stats: null,
   dynamics: null,
   experienceMeta: [],
+  roleNames: [],
   camera: { x: 0, y: 0, scale: 1 },
   selected: null,
   saved: new Set(),
@@ -59,6 +60,7 @@ const state = {
   salaryMin: 0,
   salaryMax: SALARY_TOP,
   sort: "relevance",
+  group: "none",
   markers: [],
   animation: 0,
 };
@@ -283,6 +285,7 @@ async function boot() {
       return point;
     });
     state.experienceMeta = data.experience;
+    state.roleNames = data.roles;
     restore();
     buildCitySelect();
     bindUi();
@@ -493,15 +496,7 @@ function applyFilters() {
 
   // Сортировка не спорит с поиском: «по совпадению» оставляет ранжирование
   // запроса как есть, остальные режимы явно переупорядочивают выборку.
-  if (state.sort === "fresh") {
-    state.filtered = [...state.filtered].sort((a, b) =>
-      (b.published || "").localeCompare(a.published || ""),
-    );
-  } else if (state.sort === "salary-desc" || state.sort === "salary-asc") {
-    state.filtered = [...state.filtered].sort(
-      compareBySalary(state.sort === "salary-desc" ? "desc" : "asc"),
-    );
-  }
+  state.filtered = sortPoints(state.filtered, state.sort, sortContext());
 
   $("reset").hidden = !hasActiveFilters(state, query);
   $("clear-city").hidden = !state.city;
@@ -529,43 +524,77 @@ function appendMarked(element, text, tokens) {
   if (cursor < text.length) element.append(text.slice(cursor));
 }
 
+function sortContext() {
+  return {
+    cityName: (index) => state.cities[index]?.[0] ?? "",
+    roles: state.roleNames,
+    experience: state.experienceMeta,
+    saved: state.saved,
+  };
+}
+
+function vacancyCard(point) {
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "card";
+  card.dataset.id = String(point.id);
+  card.setAttribute("aria-current", String(state.selected === point));
+  card.addEventListener("click", () => select(point, true));
+
+  const title = document.createElement("span");
+  title.className = "card-title";
+  appendMarked(title, point.name, state.tokens);
+
+  const sub = document.createElement("span");
+  sub.className = "card-sub";
+  appendMarked(sub, point.company || "—", state.tokens);
+  sub.append(" · ");
+  appendMarked(sub, state.cities[point.city][0], state.tokens);
+  if (state.saved.has(point.id)) sub.append(" · отложено");
+
+  const pay = document.createElement("span");
+  pay.className = "card-pay" + (point.mid ? "" : " muted");
+  pay.textContent = point.mid ? money(point.mid) : "—";
+
+  card.append(title, sub, pay);
+  return card;
+}
+
+function groupHeader(group) {
+  const head = document.createElement("h3");
+  head.className = "list-group";
+  const name = document.createElement("span");
+  name.textContent = group.label;
+  const meta = document.createElement("span");
+  meta.className = "count";
+  meta.textContent = group.median
+    ? `${fmt.format(group.items.length)} · ${money(group.median)}`
+    : fmt.format(group.items.length);
+  head.append(name, meta);
+  return head;
+}
+
 function renderList() {
   const list = $("list");
   // Пересборка списка иначе выбрасывает клавиатурный фокус из карточки.
   const keep = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
   list.textContent = "";
-  const slice = state.filtered.slice(0, state.listLimit);
+  const groups = groupPoints(state.filtered, state.group, sortContext());
   const fragment = document.createDocumentFragment();
+  // Лимит «Показать ещё» считается на группу: общий лимит съел бы первые
+  // группы целиком, а до остальных дело не дошло бы.
+  let truncated = false;
 
-  for (const point of slice) {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "card";
-    card.dataset.id = String(point.id);
-    card.setAttribute("aria-current", String(state.selected === point));
-    card.addEventListener("click", () => select(point, true));
-
-    const title = document.createElement("span");
-    title.className = "card-title";
-    appendMarked(title, point.name, state.tokens);
-
-    const sub = document.createElement("span");
-    sub.className = "card-sub";
-    appendMarked(sub, point.company || "—", state.tokens);
-    sub.append(" · ");
-    appendMarked(sub, state.cities[point.city][0], state.tokens);
-    if (state.saved.has(point.id)) sub.append(" · отложено");
-
-    const pay = document.createElement("span");
-    pay.className = "card-pay" + (point.mid ? "" : " muted");
-    pay.textContent = point.mid ? money(point.mid) : "—";
-
-    card.append(title, sub, pay);
-    fragment.append(card);
+  for (const group of groups) {
+    const slice = group.items.slice(0, state.listLimit);
+    if (!slice.length) continue;
+    if (slice.length < group.items.length) truncated = true;
+    if (group.label) fragment.append(groupHeader(group));
+    for (const point of slice) fragment.append(vacancyCard(point));
   }
   list.append(fragment);
 
-  if (!slice.length) {
+  if (!state.filtered.length) {
     const empty = document.createElement("p");
     empty.className = "empty";
     empty.textContent = state.query.trim()
@@ -576,8 +605,8 @@ function renderList() {
 
   if (keep) list.querySelector(`[data-id="${keep}"]`)?.focus();
   $("result-count").textContent = fmt.format(state.filtered.length);
-  if (!slice.length) $("result-count").textContent = "0";
-  $("more").hidden = state.filtered.length <= state.listLimit;
+  if (!state.filtered.length) $("result-count").textContent = "0";
+  $("more").hidden = !truncated;
 }
 
 /* ---------- отрисовка ---------- */
@@ -938,13 +967,15 @@ function restoreFromUrl() {
   state.salaryMax = parsed.salaryMax;
   state.salaryOnly = parsed.salaryOnly;
   state.shortlistOnly = parsed.shortlistOnly;
-  state.sort = parsed.sort;
+  state.sort = isSortKey(parsed.sort) ? parsed.sort : "relevance";
+  state.group = isGroupKey(parsed.group) ? parsed.group : "none";
   $("salary-only").checked = state.salaryOnly;
   $("shortlist-only").checked = state.shortlistOnly;
 
   $("salary-min").value = String(state.salaryMin);
   $("salary-max").value = String(state.salaryMax);
   $("sort").value = state.sort;
+  $("group").value = state.group;
   updateSalaryLabel();
   document.querySelectorAll(".chip").forEach((chip) => {
     const attr = ["exp", "role", "format"].find((name) => chip.dataset[name] !== undefined);
@@ -1087,7 +1118,13 @@ function bindUi() {
   }
 
   $("sort").addEventListener("change", (event) => {
-    state.sort = event.target.value;
+    state.sort = isSortKey(event.target.value) ? event.target.value : "relevance";
+    applyFilters();
+    syncQuery();
+  });
+
+  $("group").addEventListener("change", (event) => {
+    state.group = isGroupKey(event.target.value) ? event.target.value : "none";
     applyFilters();
     syncQuery();
   });
@@ -1103,6 +1140,7 @@ function bindUi() {
     state.salaryMin = 0;
     state.salaryMax = SALARY_TOP;
     state.sort = "relevance";
+    state.group = "none";
     $("salary-only").checked = false;
     $("shortlist-only").checked = false;
     $("search").value = "";
@@ -1110,6 +1148,7 @@ function bindUi() {
     $("salary-min").value = "0";
     $("salary-max").value = String(SALARY_TOP);
     $("sort").value = "relevance";
+    $("group").value = "none";
     updateSalaryLabel();
     document.querySelectorAll(".chip").forEach((chip) => chip.setAttribute("aria-pressed", "false"));
     applyFilters();

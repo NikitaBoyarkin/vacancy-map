@@ -1,5 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
+import { GROUPS, SORTS } from "../lib/sort";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
@@ -191,10 +192,13 @@ const chips = {
         <label class="field">
           <span class="visually-hidden">Сортировка</span>
           <select id="sort">
-            <option value="relevance">По совпадению</option>
-            <option value="fresh">Свежие</option>
-            <option value="salary-desc">Вилка: больше</option>
-            <option value="salary-asc">Вилка: меньше</option>
+            {SORTS.map((row) => <option value={row.value}>{row.label}</option>)}
+          </select>
+        </label>
+        <label class="field">
+          <span class="visually-hidden">Группировка</span>
+          <select id="group">
+            {GROUPS.map((row) => <option value={row.value}>{row.label}</option>)}
           </select>
         </label>
         <div class="list" id="list"></div>
