@@ -1,0 +1,118 @@
+---
+/**
+ * PageBackdrop — a calm CSS drift behind the page. Ported from
+ * `interview-prep/src/components/HomeBackdrop.astro` without the WebGPU aurora:
+ * two oversized layers, counter-phase loops (24s / 34s), everything on theme
+ * tokens so dark / light / cyberpunk all work.
+ *
+ * Plane: `--z-base` minus one step. A positioned box with `z-index: 0` paints
+ * *over* in-flow text (positioned boxes come after normal flow in paint order),
+ * and a backdrop has to sit under it. The step is taken from the existing
+ * minimal layer rather than a new token — `tokens.css` has no negative z token,
+ * the reference used `--z-decor: -1`.
+ *
+ * Motion is `transform` on oversized layers, compositor-only: animating
+ * `background-position` would repaint the gradient every frame. `overflow:
+ * hidden` on the host clips the overscan, so the layers never add scroll
+ * width or height. No images and no `background-image` asset, so the layer is
+ * not an LCP candidate.
+ */
+---
+<div class="page-backdrop" aria-hidden="true"></div>
+
+<style>
+  .page-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: calc(var(--z-base) - 1);
+    pointer-events: none;
+    overflow: hidden;
+    content-visibility: auto;
+  }
+
+  /* Layer one — the page ramp itself, shifted. Reusing the ground stops keeps
+     the drift from introducing a colour the contrast pass never saw. */
+  .page-backdrop::before {
+    content: "";
+    position: absolute;
+    inset: -60%;
+    background-image: linear-gradient(
+      160deg,
+      var(--background-primary),
+      var(--background-secondary) 55%,
+      var(--card-background)
+    );
+    animation: page-backdrop-orbit 24s linear infinite;
+  }
+
+  /* Layer two — the colour that makes the drift readable. A closed loop with
+     `linear` holds one speed; `alternate` would put a visible reversal at each
+     end. Counter-phase with a different cycle (34s vs 24s) reads as flow, not
+     as one sliding sheet. Strength is `opacity` only — `mix-blend-mode` on a
+     negative-z layer measured inert in the reference. */
+  .page-backdrop::after {
+    content: "";
+    position: absolute;
+    inset: -60%;
+    background-image: radial-gradient(55% 70% at 70% 30%, var(--data-cool), transparent 72%);
+    opacity: 0.16;
+    animation: page-backdrop-drift 34s linear infinite;
+  }
+
+  @keyframes page-backdrop-orbit {
+    from {
+      transform: translate3d(0, -18%, 0);
+    }
+    25% {
+      transform: translate3d(18%, 0, 0);
+    }
+    50% {
+      transform: translate3d(0, 18%, 0);
+    }
+    75% {
+      transform: translate3d(-18%, 0, 0);
+    }
+    to {
+      transform: translate3d(0, -18%, 0);
+    }
+  }
+
+  @keyframes page-backdrop-drift {
+    from {
+      transform: translate3d(0, 22%, 0);
+    }
+    25% {
+      transform: translate3d(-22%, 0, 0);
+    }
+    50% {
+      transform: translate3d(0, -22%, 0);
+    }
+    75% {
+      transform: translate3d(22%, 0, 0);
+    }
+    to {
+      transform: translate3d(0, 22%, 0);
+    }
+  }
+
+  /* Light theme has less headroom for the tint: the same opacity reads weaker
+     over the cream ground, so the cool wash carries a touch more. */
+  :global([data-theme="light"]) .page-backdrop::after {
+    opacity: 0.2;
+  }
+
+  /* Decoration, like the rest of the gradient family: print, a user-selected
+     high-contrast palette, or a flat-surfaces request get nothing moving. */
+  @media print, (forced-colors: active), (prefers-contrast: more) {
+    .page-backdrop {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page-backdrop::before,
+    .page-backdrop::after {
+      animation: none;
+    }
+  }
+</style>

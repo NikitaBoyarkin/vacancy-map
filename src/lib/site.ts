@@ -1,0 +1,125 @@
+/**
+ * Build-time site facts: the snapshot numbers, its date, and the nav list.
+ *
+ * Frontmatter-only. It imports `node:fs`, so a client script must never import
+ * it — the browser cannot resolve it and the build would fail. Client code
+ * reads `public/assets/stats.json` over the network instead (`src/scripts/map.ts`).
+ *
+ * Why read the file instead of hardcoding: `/about/` shipped "Вилка у 23%" and
+ * the map panel "133 вакансии" while `stats.json` said 22% and 119. Numbers
+ * copied into prose drift; numbers read from the snapshot cannot.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+
+export type CityRow = [name: string, vacancies: number, median: number | null, withSalary: number];
+
+export interface Stats {
+  generated: string;
+  total: number;
+  cities: number;
+  with_salary: number;
+  median_salary: number;
+  remote_share: number;
+  moscow_share: number;
+  grades: [string, number][];
+  roles: [string, number][];
+  top_companies: [string, number][];
+  top_cities: CityRow[];
+}
+
+let cached: Stats | undefined;
+
+/** The current snapshot, parsed once per build. */
+export function stats(): Stats {
+  cached ??= JSON.parse(
+    fs.readFileSync(path.join(process.cwd(), "public/assets/stats.json"), "utf-8"),
+  ) as Stats;
+  return cached;
+}
+
+const MONTHS = [
+  "января",
+  "февраля",
+  "марта",
+  "апреля",
+  "мая",
+  "июня",
+  "июля",
+  "августа",
+  "сентября",
+  "октября",
+  "ноября",
+  "декабря",
+];
+
+/** `2026-11-29` → `29 ноября 2026`. Hand-rolled: no `Intl` drift across Node. */
+export function snapshotDate(iso: string = stats().generated): string {
+  const [year, month, day] = iso.split("-");
+  return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
+}
+
+const numberFormat = new Intl.NumberFormat("ru-RU");
+
+export function money(value: number | null | undefined): string {
+  return value == null ? "—" : `${numberFormat.format(Math.round(value))} ₽`;
+}
+
+/** Whole percent of the snapshot; the default denominator is the snapshot total. */
+export function percent(part: number, total: number = stats().total): number {
+  return Math.round((part / total) * 100);
+}
+
+/**
+ * Salary coverage: the one number every page must state next to a median,
+ * because a median over 22% of postings is not a median over the market.
+ */
+export function salaryCoverage(): { withSalary: number; share: number } {
+  const current = stats();
+  return { withSalary: current.with_salary, share: percent(current.with_salary, current.total) };
+}
+
+export interface NavItem {
+  /** Path relative to the site base; `""` is the map itself. */
+  href: string;
+  label: string;
+}
+
+/**
+ * Top-level sections. A route appears here only once the build produces it:
+ * the nav is the list of real pages, not a wish list of 404s.
+ *
+ * `/changes/` is conditional for the same reason: it is generated only while
+ * the snapshot history has two points, so linking it unconditionally would
+ * ship a 404 the day a snapshot is pruned.
+ */
+export function navItems(): NavItem[] {
+  const items: NavItem[] = [
+    { href: "", label: "Карта" },
+    { href: "eda/", label: "Аналитика" },
+    { href: "role/", label: "Роли" },
+    { href: "company/", label: "Компании" },
+  ];
+  if (hasSnapshotPair()) items.push({ href: "changes/", label: "Изменения" });
+  items.push({ href: "about/", label: "Метод" });
+  return items;
+}
+
+let cachedPair: boolean | undefined;
+
+// True while two snapshots exist to diff — both the history entry and the raw
+// pages the page reads. data/snapshots/*/raw/ is gitignored, so a fresh clone
+// has the history but not the source; without the second check the changes
+// page would ship an empty, valid-looking diff.
+export function hasSnapshotPair(): boolean {
+  cachedPair ??= (() => {
+    const file = path.join(process.cwd(), "public/assets/dynamics.json");
+    const data = JSON.parse(fs.readFileSync(file, "utf-8")) as { history?: [string, number][] };
+    if (!Array.isArray(data.history) || data.history.length < 2) return false;
+    return data.history
+      .slice(-2)
+      .every(([iso]) => fs.existsSync(path.join(process.cwd(), "data/snapshots", iso, "raw")));
+  })();
+  return cachedPair;
+}

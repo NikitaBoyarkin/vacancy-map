@@ -1,20 +1,34 @@
 ---
 import "../styles/tokens.css";
+import "../styles/chrome.css";
 import "../styles/app.css";
+import SiteNav from "../components/SiteNav.astro";
+import PageBackdrop from "../components/PageBackdrop.astro";
+import { stats } from "../lib/site";
 
 interface Props {
   title: string;
   description: string;
   /** Path relative to the site root, e.g. "/" or "/about/". */
   path?: string;
+  /** Page-specific schema.org blocks; the default is the Dataset the map publishes. */
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  /** The map owns the viewport: no footer, no document scroll. */
+  app?: boolean;
+  ogType?: "website" | "article";
 }
 
-const { title, description, path = "/" } = Astro.props;
+const { title, description, path = "/", jsonLd, app = false, ogType = "website" } = Astro.props;
 
 const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const canonical = new URL(base + path, site).href;
+const ogImage = new URL(`${base}/og/cover.png`, site).href;
 
+const snapshot = stats().generated;
+
+// The date here used to be a literal ("2026-11-24") and went stale the moment
+// the snapshot moved. It now reads the snapshot the page is built from.
 const dataset = {
   "@context": "https://schema.org",
   "@type": "Dataset",
@@ -23,10 +37,15 @@ const dataset = {
   url: canonical,
   creator: { "@type": "Person", name: "Никита Бояркин", url: "https://nikitaboyarkin.github.io" },
   isBasedOn: "https://hh.ru",
-  temporalCoverage: "2026-11-24",
+  temporalCoverage: snapshot,
+  dateModified: snapshot,
   spatialCoverage: "Россия",
   license: "https://github.com/NikitaBoyarkin/vacancy-map",
 };
+
+// One block per schema object. A page that is a different kind of thing (a
+// posting, a catalogue) passes its own and drops the Dataset default.
+const blocks = Array.isArray(jsonLd) ? jsonLd : [jsonLd ?? dataset];
 ---
 
 <!doctype html>
@@ -41,15 +60,20 @@ const dataset = {
     <meta name="theme-color" content="#1400c3" />
     <meta name="color-scheme" content="dark light" />
 
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:locale" content="ru_RU" />
     <meta property="og:site_name" content="Карта вакансий аналитиков" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Карта вакансий аналитиков: снимок hh.ru" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
 
     <!-- Cyrillic subset only: the Latin one is a rounding error and can wait a
          frame, but the first screen is all Cyrillic. -->
@@ -69,21 +93,47 @@ const dataset = {
     />
 
     {/* Theme before paint: otherwise the first frame flashes dark on a light
-        profile. `data-theme` is also what the toggle and the map repaint read. */}
+        profile. `data-theme` is also what the toggle and the map repaint read.
+        Keep this list in step with `THEMES` in `src/scripts/theme.ts`. */}
     <script is:inline>
       (() => {
+        const chrome = { dark: "#1400c3", light: "#f4efca", cyberpunk: "#171717" };
         try {
           const saved = localStorage.getItem("vacancy-map.theme");
-          if (saved === "light" || saved === "cyberpunk" || saved === "dark") {
+          if (saved in chrome) {
             document.documentElement.dataset.theme = saved;
+            const meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute("content", chrome[saved]);
           }
         } catch {}
       })();
     </script>
 
-    <script type="application/ld+json" is:inline set:html={JSON.stringify(dataset)} />
+    {
+      blocks.map((block) => (
+        <script type="application/ld+json" is:inline set:html={JSON.stringify(block).replace(/</g, "\\u003c")} />
+      ))
+    }
+    <slot name="head" />
   </head>
   <body>
+    <PageBackdrop />
+    <a class="skip-link" href="#main">К содержимому</a>
+    <SiteNav />
     <slot />
+    {
+      !app && (
+        <footer class="site-footer">
+          <div class="site-footer-inner">
+            <span>
+              Данные hh.ru, снимок {snapshot}. Проект не аффилирован с hh.ru.
+            </span>
+            <span>
+              <a href={`${base}about/`}>Метод и ограничения</a>
+            </span>
+          </div>
+        </footer>
+      )
+    }
   </body>
 </html>

@@ -1,0 +1,91 @@
+---
+/**
+ * `/company/` — индекс работодателей. Хаб, а не список ради списка: без него
+ * `/company/<slug>/` недостижим из навигации. Попадают только работодатели с
+ * тремя и более вакансиями — ровно те, для которых сборка делает страницу.
+ */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import { companyIndex } from "../../lib/aggregates";
+import { money } from "../../lib/site";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const entries = await getCollection("vacancies");
+const rows = entries.map((entry) => entry.data);
+
+const list = companyIndex(rows, 60);
+
+const title = "Компании — кто нанимает аналитиков";
+const description =
+  "Работодатели рынка аналитиков: число вакансий, доля с вилкой, медиана. Снимок hh.ru.";
+
+const total = rows.length;
+---
+
+<Base {title} {description} path="/company/">
+  <main class="page">
+    <a class="page-back" href={base}>К карте</a>
+    <h1>Компании</h1>
+    <p class="page-lead">
+      {list.length} работодателей с тремя и более вакансиями. Из {total} вакансий снимка.
+      Медиана — только по рублёвым вилкам, рядом стоит <b>n</b>.
+    </p>
+
+    <table class="company-table">
+      <thead>
+        <tr>
+          <th scope="col">Работодатель</th>
+          <th scope="col">Вакансий</th>
+          <th scope="col">С вилкой</th>
+          <th scope="col">Медиана</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          list.map((item) => (
+            <tr>
+              <th scope="row">
+                <a href={`${base}company/${item.slug}/`}>{item.company}</a>
+              </th>
+              <td>{item.n}</td>
+              <td>{item.withSalary}</td>
+              <td>
+                {item.median != null ? money(item.median) : "мало данных"}
+                <span class="n-col">n = {item.withSalary}</span>
+              </td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </main>
+</Base>
+
+<style>
+  .company-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+  }
+  .company-table th,
+  .company-table td {
+    padding: 0.5rem 0.7rem;
+    border-bottom: 1px solid var(--border-color);
+    text-align: left;
+    vertical-align: baseline;
+  }
+  .company-table thead th {
+    color: var(--text-muted);
+    font-weight: 500;
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+  }
+  .company-table a {
+    color: inherit;
+  }
+  .n-col {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.76rem;
+  }
+</style>

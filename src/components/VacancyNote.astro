@@ -5,6 +5,7 @@
  * правды страницы, паритет с каталогом держит `bun run notes:check`.
  */
 import type { CollectionEntry } from "astro:content";
+import type { Cell } from "../lib/aggregates";
 
 export type Related = { id: number; title: string; company: string; city: string };
 
@@ -12,8 +13,10 @@ interface Props {
   data: CollectionEntry<"vacancies">["data"];
   related: Related[];
   backHref: string;
+  /** Ячейка роль×опыт (или ступень fallback), посчитанная в `getStaticPaths`. */
+  cell: Cell | null;
 }
-const { data, related, backHref } = Astro.props;
+const { data, related, backHref, cell } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
 const nf = new Intl.NumberFormat("ru-RU");
@@ -26,6 +29,30 @@ const salary =
         .filter(Boolean)
         .join(" ")
     : null;
+
+const SOURCE_LABEL: Record<Cell["source"], string> = {
+  "роль и опыт": "по роли и опыту",
+  "роль": "по роли",
+  "опыт": "по опыту",
+  "весь рынок": "по всему рынку",
+};
+
+/** Меньше трёх вакансий — медиана не факт (тот же порог, что в `salaryStats`). */
+const market = cell && cell.n >= 3 ? cell : null;
+const marketMedian = market?.median ?? null;
+const rub = (value: number) => `${nf.format(Math.round(value))} ₽`;
+
+/** «На уровне» — полоса ±2%: иначе любое округление читается как разрыв. */
+const NEAR_PCT = 2;
+const verdict = (() => {
+  if (!market || market.median == null || data.mid == null || data.currency !== "RUR") return null;
+  const pct = ((data.mid - market.median) / market.median) * 100;
+  if (Math.abs(pct) < NEAR_PCT) return { tone: "flat" as const, text: "вилка на уровне медианы" };
+  const share = Math.round(Math.abs(pct));
+  return pct > 0
+    ? { tone: "good" as const, text: `ваша вилка на ${share}% выше медианы` }
+    : { tone: "warn" as const, text: `ваша вилка на ${share}% ниже медианы` };
+})();
 
 const facts: [string, string][] = [
   ["Компания", data.company || "не указана"],
@@ -62,6 +89,25 @@ const facts: [string, string][] = [
       ))
     }
   </div>
+
+  {
+    market && (
+      <aside class="vacancy-market" aria-label="Медиана по рынку">
+        <div class="vacancy-market-head">
+          <span class="vacancy-market-label">Медиана {SOURCE_LABEL[market.source]}</span>
+          {marketMedian != null ? (
+            <b>{rub(marketMedian)}</b>
+          ) : (
+            <b class="vacancy-market-empty">недостаточно вилок</b>
+          )}
+        </div>
+        <p class="vacancy-market-meta">
+          n = {market.n} · вилки у {market.withSalary} из {market.n}
+        </p>
+        {verdict && <p class={`vacancy-market-verdict is-${verdict.tone}`}>{verdict.text}</p>}
+      </aside>
+    )
+  }
 
   <p class="vacancy-actions">
     <a class="button button-accent" href={data.url} target="_blank" rel="noopener">Открыть на hh</a>
@@ -120,6 +166,52 @@ const facts: [string, string][] = [
   .vacancy-fact b {
     font-weight: 500;
     font-size: 0.98rem;
+  }
+  .vacancy-market {
+    margin: 0 0 1.4rem;
+    padding: 0.85rem 1rem;
+    background: var(--card-background);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+  }
+  .vacancy-market-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.3rem 1rem;
+  }
+  .vacancy-market-label {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+  .vacancy-market-head b {
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+  .vacancy-market-empty {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    font-weight: 400;
+  }
+  .vacancy-market-meta {
+    margin: 0.35rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+  .vacancy-market-verdict {
+    margin: 0.5rem 0 0;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+  .vacancy-market-verdict.is-good {
+    color: var(--state-good);
+  }
+  .vacancy-market-verdict.is-warn {
+    color: var(--state-warn);
+  }
+  .vacancy-market-verdict.is-flat {
+    color: var(--text-muted);
   }
   .vacancy-actions {
     display: flex;

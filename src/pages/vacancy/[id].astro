@@ -4,24 +4,33 @@
  * только цель обратной ссылки.
  *
  * Факты — из `.md` коллекции `vacancies` (зеркало снимка, `bun run notes:check`),
- * «похожие» считаются здесь один раз на весь билд: `getCollection` внутри
- * страницы вызывался бы 579 раз.
+ * «похожие» и медиана ступени `cellFor` считаются здесь один раз на весь билд:
+ * `getCollection` внутри страницы читал бы коллекцию на каждую вакансию.
  */
 import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import VacancyNote from "../../components/VacancyNote.astro";
 import type { Related } from "../../components/VacancyNote.astro";
+import { cellFor, type Row } from "../../lib/aggregates";
 
 export async function getStaticPaths() {
   const entries = await getCollection("vacancies");
-  const rows = entries.map((entry) => ({
+  const rows: (Row & { entry: (typeof entries)[number]; title: string })[] = entries.map((entry) => ({
     entry,
+    title: entry.data.title,
     id: entry.data.id,
     company: entry.data.company,
     city: entry.data.city,
     role: entry.data.role,
-    mid: entry.data.mid ?? 0,
-    title: entry.data.title,
+    grade: entry.data.grade,
+    experience: entry.data.experience,
+    workplace: entry.data.workplace,
+    salaryFrom: entry.data.salaryFrom,
+    salaryTo: entry.data.salaryTo,
+    mid: entry.data.mid,
+    currency: entry.data.currency,
+    gross: entry.data.gross,
+    published: entry.data.published,
   }));
 
   return rows.map((row) => {
@@ -33,15 +42,18 @@ export async function getStaticPaths() {
         related.push({ id: other.id, title: other.title, company: other.company, city: other.city });
       }
     };
-    const byPay = (a: (typeof rows)[number], b: (typeof rows)[number]) => b.mid - a.mid;
+    const byPay = (a: (typeof rows)[number], b: (typeof rows)[number]) => (b.mid ?? 0) - (a.mid ?? 0);
     if (row.company) take(rows.filter((r) => r.company === row.company).sort(byPay));
     take(rows.filter((r) => r.city === row.city && r.role === row.role).sort(byPay));
 
-    return { params: { id: String(row.id) }, props: { entry: row.entry, related } };
+    // Медиана ступени считается один раз на билд, а не на каждый рендер.
+    const cell = cellFor(rows, { role: row.role, experience: row.experience });
+
+    return { params: { id: String(row.id) }, props: { entry: row.entry, related, cell } };
   });
 }
 
-const { entry, related } = Astro.props;
+const { entry, related, cell } = Astro.props;
 const data = entry.data;
 const { Content } = await render(entry);
 
@@ -59,7 +71,7 @@ const description =
 ---
 
 <Base title={title} {description} path={`/vacancy/${data.id}/`}>
-  <VacancyNote {data} {related} backHref={`${base}#v=${data.id}`}>
+  <VacancyNote {data} {related} {cell} backHref={`${base}#v=${data.id}`}>
     <Content />
   </VacancyNote>
 

@@ -1,12 +1,18 @@
 ---
 import Base from "../layouts/Base.astro";
 import { GROUPS, SORTS } from "../lib/sort";
+import { money, salaryCoverage, snapshotDate, stats } from "../lib/site";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
+const snapshot = stats();
+const coverage = salaryCoverage();
+const snapshotLabel = snapshotDate(snapshot.generated);
+
 const title = "Карта вакансий аналитиков России — где ищут и сколько платят";
 const description =
-  "550 вакансий продуктовой и дата-аналитики в 59 городах России: карта, медианные вилки по городам, роли, опыт и возраст рынка. Снимок 29 ноября 2026.";
+  `${snapshot.total} вакансий продуктовой и дата-аналитики в ${snapshot.cities} городах России: ` +
+  `карта, медианные вилки по городам, роли, опыт и возраст рынка. Снимок ${snapshotLabel}.`;
 
 const chips = {
   exp: ["без опыта", "1–3 года", "3–6 лет", "6+ лет"],
@@ -17,7 +23,10 @@ const chips = {
 };
 ---
 
-<Base title={title} description={description} path="/">
+<Base title={title} description={description} path="/" app>
+  <main id="main" class="app">
+    <h1 class="visually-hidden">Карта вакансий аналитиков России: где ищут и сколько платят</h1>
+
   <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
     <defs>
       <symbol id="i-search" viewBox="0 0 24 24">
@@ -39,31 +48,11 @@ const chips = {
         <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"></path>
         <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"></path>
       </symbol>
-      <symbol id="i-sun" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="4"></circle>
-        <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"></path>
-      </symbol>
-      <symbol id="i-moon" viewBox="0 0 24 24">
-        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
-      </symbol>
-      <symbol id="i-spark" viewBox="0 0 24 24">
-        <path d="M12 3v6M12 15v6M3 12h6M15 12h6"></path>
-        <circle cx="12" cy="12" r="2"></circle>
-      </symbol>
-      <symbol id="i-chart" viewBox="0 0 24 24">
-        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
-      </symbol>
       <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
     </defs>
   </svg>
 
   <header class="topbar">
-    <a class="brand" href={base}>
-      <span class="brand-dot"></span>
-      <h1 class="brand-name">Аналитики</h1>
-      <span class="brand-sub">карта рынка</span>
-    </a>
-
     <label class="search">
       <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
       <span class="visually-hidden">Поиск по вакансиям</span>
@@ -80,17 +69,6 @@ const chips = {
     <span class="counter" id="counter"></span>
 
     <div class="topbar-actions">
-      <button
-        class="theme-toggle"
-        id="theme-toggle"
-        type="button"
-        title="Сменить тему"
-        aria-label="Сменить тему"
-      >
-        <svg class="icon glyph glyph-dark" aria-hidden="true"><use href="#i-moon"></use></svg>
-        <svg class="icon glyph glyph-light" aria-hidden="true"><use href="#i-sun"></use></svg>
-        <svg class="icon glyph glyph-cyber" aria-hidden="true"><use href="#i-spark"></use></svg>
-      </button>
       <button
         class="panel-toggle"
         id="panel-toggle"
@@ -236,8 +214,9 @@ const chips = {
       <details class="about">
         <summary>Что это за карта</summary>
         <p>
-          550 вакансий продуктовой и дата-аналитики с hh.ru, снимок 29 ноября 2026. Вилку
-          указывают 133 вакансии — медианы считаются только по ним. <a href={`${base}about/`}>Метод и ограничения</a>.
+          {snapshot.total} вакансий продуктовой и дата-аналитики с hh.ru, снимок {snapshotLabel}.
+          Вилку указывают {coverage.withSalary} вакансий ({coverage.share}%) — медианы считаются
+          только по ним. <a href={`${base}about/`}>Метод и ограничения</a>.
         </p>
       </details>
 
@@ -305,6 +284,7 @@ const chips = {
       </section>
     </div>
   </div>
+  </main>
 
   <script>
     import "../scripts/map.ts";

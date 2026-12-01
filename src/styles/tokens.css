@@ -83,9 +83,41 @@
 
   --shadow-color: rgba(0, 0, 0, 0.4);
 
+  /* Gradients — composed from tokens, never literal hex, so each theme re-inks
+     them through its own values. Base definitions live here and resolve in all
+     three themes; light re-tints the surface and cyberpunk the hero (the same
+     two per-theme overrides the source ships). */
+  --gradient-hero: radial-gradient(
+    60% 80% at 85% 8%,
+    color-mix(in srgb, var(--text-accent) 10%, transparent),
+    transparent 70%
+  );
+  --gradient-surface: linear-gradient(
+    180deg,
+    var(--card-background),
+    color-mix(in srgb, var(--card-background) 88%, var(--background-primary))
+  );
+  --gradient-rule: linear-gradient(90deg, var(--text-accent) 0%, transparent 70%);
+
+  /* Elevation — geometry stated once, colour read from `--shadow-color`, so a
+     theme re-inks the shadow without redefining three recipes. */
+  --shadow-sm: 0 1px 2px var(--shadow-color);
+  --shadow-md: 0 4px 12px var(--shadow-color);
+  --shadow-lg: 0 10px 30px var(--shadow-color);
+
+  /* Semantic state colours. Declared per theme below: "mastered" has to stay
+     legible on cream as well as on indigo, so one raw hex cannot serve both. */
+  --state-good: #52d3a4;
+  --state-warn: #ffb454;
+  --state-bad: #ff7d90;
+
   --font-sans: "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-display: "Cormorant", Georgia, "Times New Roman", serif;
   --font-mono: "SF Mono", Monaco, "Roboto Mono", monospace;
+
+  /* Running-text measure. 66ch sits inside the 55–75 character band; the
+     measure is capped per text element, not on the layout column. */
+  --prose-measure: 66ch;
 
   /* Spacing scale */
   --space-1: 0.25rem;
@@ -110,6 +142,9 @@
 
   /* Top bar height — every sticky/fixed offset below reads this one token. */
   --topbar-h: calc(60px + env(safe-area-inset-top));
+  /* Site nav strip above it. No safe-area term: the topbar already owns that
+     inset, and adding it twice doubles the gap on iOS. */
+  --nav-h: 46px;
   --sidebar-w: clamp(304px, 25vw, 368px);
 
   /* Z-index scale */
@@ -132,8 +167,10 @@
 
   --text-normal: #18181b;
   --text-muted: #52525b;
-  --border-color: #84848b;
-  --surface-secondary: #d4d4d8;
+  /* Warm hairlines and secondary surface: cool zinc greys read as a seam
+     wedged into the cream paper rather than as a rule drawn on it. */
+  --border-color: #d8cf9f;
+  --surface-secondary: #ece4bb;
 
   --text-accent: #a8331a;
   --text-accent-hover: #8a2a16;
@@ -154,6 +191,18 @@
   --map-ring-label: rgba(82, 82, 91, 0.72);
 
   --shadow-color: rgba(0, 0, 0, 0.08);
+
+  --state-good: #0d7377;
+  --state-warn: #8a5a00;
+  --state-bad: #a8331a;
+
+  /* A 94% surface mix keeps the light card's edge from washing out. */
+  --gradient-surface: linear-gradient(
+    180deg,
+    var(--card-background),
+    color-mix(in srgb, var(--card-background) 94%, var(--background-primary))
+  );
+
   color-scheme: light;
 }
 
@@ -189,6 +238,18 @@
   --map-ring-label: rgba(154, 154, 180, 0.7);
 
   --shadow-color: rgba(255, 133, 105, 0.15);
+
+  --state-good: #4ecdc4;
+  --state-warn: #ffd166;
+  --state-bad: #ff5c8a;
+
+  /* The hero glow needs a stronger tint on the near-black ground. */
+  --gradient-hero: radial-gradient(
+    60% 80% at 85% 8%,
+    color-mix(in srgb, var(--text-accent) 14%, transparent),
+    transparent 70%
+  );
+
   color-scheme: dark;
 }
 

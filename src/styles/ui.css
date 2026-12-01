@@ -1,0 +1,335 @@
+/* Reusable UI recipes — a card whose title link covers the whole card, a level
+ * badge, a chip with a hue dot, a table with edge fades, and a reveal-on-scroll
+ * transition.
+ *
+ * Ported from the interview-prep app: `global.css:894` (card), `:753` (chip),
+ * `:1239` (badge), `:2337` (table fades), `:287` (reveal). Every colour is a
+ * token; no literal hex lives in this file.
+ *
+ * Names are prefixed (`.card-link`, `.chip-dot`, `.badge-level`) so they do not
+ * collide with the map's own `.chip` / `.badge` in `app.css`.
+ */
+
+/* -------------------------------------------------------------------- card */
+
+/* One grid on the card, with the title's anchor as the only interactive
+   element. Its `::after` stretches over the whole card, so structure survives
+   (the link stays inside the heading) while the hit area is the card. The
+   radius is repeated on the pseudo because the anchor is not the rounded box —
+   the card is. */
+.card-link {
+  position: relative;
+  display: grid;
+  grid-template-areas:
+    "icon title"
+    "desc desc"
+    "foot foot";
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-5);
+  background: var(--gradient-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.card-link:hover,
+.card-link:focus-within {
+  border-color: var(--border-active);
+  box-shadow: var(--shadow-md);
+}
+
+.card-link-icon {
+  display: inline-grid;
+  place-items: center;
+  grid-area: icon;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--text-accent) 14%, transparent);
+  color: var(--text-accent);
+}
+
+/* Same size and weight as the `h3` it usually wraps: the card is a level-3
+   heading block, and the anchor inside it carries the whole-card hit area. */
+.card-link-title {
+  grid-area: title;
+  align-self: center;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.card-link-title a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+}
+
+.card-link-desc {
+  grid-area: desc;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.card-link-foot {
+  display: flex;
+  align-items: baseline;
+  grid-area: foot;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-color);
+}
+
+/* `pointer-events: none` is load-bearing, not tidiness: the arrow paints after
+   the title's stretched `::after`, so without it the arrow swallows the click
+   and the visible affordance leads nowhere. */
+.card-link-go {
+  color: var(--text-accent);
+  pointer-events: none;
+  transition: transform 0.15s;
+}
+
+.card-link:hover .card-link-go,
+.card-link:focus-within .card-link-go {
+  transform: translateX(3px);
+}
+
+/* ------------------------------------------------------------------- badge */
+
+/* The badge carries its own surface rather than depending on the wash behind
+   it: the page gradient tints some pages darker than `--background-primary`,
+   which would make the text ratio a property of the ancestry instead of the
+   token pair. `--hue` is the only thing the modifiers set. */
+.badge-level {
+  --hue: var(--text-muted);
+
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--space-2);
+  border: 1px solid;
+  border-radius: var(--radius-full);
+  background: var(--card-background);
+  color: var(--hue);
+  border-color: color-mix(in srgb, var(--hue) 45%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.6;
+}
+
+/* Senior reads as the accent in every theme, and the two state tokens happen to
+   equal the source's junior / middle hue in all three themes, so the badge needs
+   no level-* token family of its own. */
+.badge-level.junior {
+  --hue: var(--state-good);
+}
+
+.badge-level.middle {
+  --hue: var(--state-warn);
+}
+
+.badge-level.senior {
+  --hue: var(--text-accent);
+}
+
+/* -------------------------------------------------------------------- chip */
+
+/* The hue lives on the 8px dot alone — the one place the datum is *shown* —
+   and everything else stays neutral ink on the card. The dot's hairline keeps
+   the shape identifiable when a pastel hue would fall under 3:1 on cream. */
+.chip-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--card-background);
+  color: var(--text-normal);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: start;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.chip-dot::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--c, var(--text-accent));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-normal) 30%, transparent);
+}
+
+.chip-dot:hover {
+  color: var(--text-normal);
+  border-color: var(--border-active);
+}
+
+/* Selected state changes weight and the hairline, not the fill: a tinted chip
+   background would spread the hue past the dot. */
+.chip-dot[aria-pressed="true"],
+.chip-dot.on {
+  border-color: var(--border-active);
+  font-weight: 550;
+}
+
+/* ------------------------------------------------------------------- table */
+
+/* Edge fade for a horizontally scrollable table. Two opaque `local` gradients
+   mask the content under the edges and two soft `scroll` shadows hint at it,
+   so the fades move with the scrollport instead of sitting on the page. */
+.table-scroll {
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  background:
+    linear-gradient(to right, var(--card-background) 0 8px, transparent 22px) left center / 22px 100%
+      no-repeat local,
+    linear-gradient(to left, var(--card-background) 0 8px, transparent 22px) right center / 22px 100%
+      no-repeat local,
+    radial-gradient(
+        farthest-side at 0 50%,
+        color-mix(in srgb, var(--text-normal) 22%, transparent),
+        transparent
+      )
+      left center / 14px 100% no-repeat scroll,
+    radial-gradient(
+        farthest-side at 100% 50%,
+        color-mix(in srgb, var(--text-normal) 22%, transparent),
+        transparent
+      )
+      right center / 14px 100% no-repeat scroll;
+}
+
+/* ------------------------------------------------------------------ reveal */
+
+.reveal:not(button) {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* `none`, not `translateY(0)`: an identity matrix is still a transform, and a
+   transform makes the element a containing block for `position: fixed`
+   descendants. */
+.reveal.visible:not(button) {
+  opacity: 1;
+  transform: none;
+}
+
+/* Scripting off means no IntersectionObserver, so `.visible` never arrives and
+   the content would stay invisible. */
+@media (scripting: none) {
+  .reveal:not(button) {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.reveal-delay-1 {
+  transition-delay: 0.1s;
+}
+.reveal-delay-2 {
+  transition-delay: 0.2s;
+}
+.reveal-delay-3 {
+  transition-delay: 0.3s;
+}
+.reveal-delay-4 {
+  transition-delay: 0.4s;
+}
+
+/* ------------------------------------------------------ reduced motion --- */
+
+/* Content must arrive, not merely stop moving: the reveal lands in its final
+   state and the hover nudges are dropped. */
+@media (prefers-reduced-motion: reduce) {
+  .reveal:not(button) {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .card-link,
+  .card-link-go,
+  .chip-dot {
+    transition: none;
+  }
+
+  .card-link:hover .card-link-go,
+  .card-link:focus-within .card-link-go {
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------- forced colours --- */
+
+/* System colours replace the tokens wholesale, and a `color-mix` hairline can
+   resolve to transparent, so every edge is restated in `CanvasText` and the
+   decorative gradients and shadows are dropped. */
+@media (forced-colors: active) {
+  .card-link {
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  .card-link:hover,
+  .card-link:focus-within {
+    border-color: Highlight;
+  }
+
+  .card-link-icon {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .card-link-title a:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .badge-level {
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+
+  .chip-dot {
+    border-color: CanvasText;
+  }
+
+  .chip-dot::before {
+    border: 1px solid CanvasText;
+    background: CanvasText;
+    box-shadow: none;
+  }
+
+  .table-scroll {
+    border: 1px solid CanvasText;
+    background: none;
+  }
+
+  .reveal:not(button) {
+    opacity: 1;
+    transform: none;
+  }
+}

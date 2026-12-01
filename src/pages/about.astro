@@ -1,10 +1,17 @@
 ---
 import Base from "../layouts/Base.astro";
+import { money, salaryCoverage, snapshotDate, stats } from "../lib/site";
 
 const title = "Метод и ограничения — карта вакансий аналитиков";
 const description =
   "Как собрана карта рынка аналитики: запрос на hh.ru, геокодинг, подложка, медианы. Что карта показывает неверно и почему.";
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+
+// Numbers come from the snapshot, never from prose: this page claimed "Вилка у
+// 23%" while `stats.json` said 22%, and nothing failed.
+const snapshot = stats();
+const coverage = salaryCoverage();
+const snapshotLabel = snapshotDate(snapshot.generated);
 ---
 
 <Base title={title} description={description} path="/about/">
@@ -21,10 +28,10 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     </p>
 
     <div class="card-grid">
-      <div class="card-cell"><b>550</b><span>вакансий в снимке 29.11.2026</span></div>
-      <div class="card-cell"><b>59</b><span>городов</span></div>
-      <div class="card-cell"><b>22%</b><span>указывают вилку</span></div>
-      <div class="card-cell"><b>158 200 ₽</b><span>медианная вилка, до НДФЛ</span></div>
+      <div class="card-cell"><b>{snapshot.total}</b><span>вакансий в снимке {snapshot.generated}</span></div>
+      <div class="card-cell"><b>{snapshot.cities}</b><span>городов</span></div>
+      <div class="card-cell"><b>{coverage.share}%</b><span>указывают вилку</span></div>
+      <div class="card-cell"><b>{money(snapshot.median_salary)}</b><span>медианная вилка, до НДФЛ</span></div>
     </div>
 
     <h2>Запрос</h2>
@@ -94,7 +101,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
         ошибка сбора. Карта показывает его честно, но выглядит как одна большая точка.
       </li>
       <li>
-        <strong>Вилка у 23%.</strong> Медианы считаются только по ним, и выборка смещена: компании,
+        <strong>Вилка у {coverage.share}%.</strong> Медианы считаются только по ним, и выборка смещена: компании,
         скрывающие вилку, обычно платят выше медианы.
       </li>
       <li>
@@ -111,7 +118,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       </li>
       <li>
         <strong>Возраст считается не по нашим строкам,</strong> а по счётчикам hh. Поэтому доли в
-        графе возраста относятся к 557 открытым вакансиям, а не к 550 точкам.
+        графе возраста относятся к 557 открытым вакансиям, а не к {snapshot.total} точкам.
       </li>
     </ul>
 

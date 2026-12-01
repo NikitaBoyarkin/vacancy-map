@@ -1,0 +1,66 @@
+---
+/**
+ * Site chrome: brand, section links, theme toggle. Rendered on every page by
+ * `Base.astro`, above the map workspace and above an article's reading column.
+ *
+ * The brand is a `<span>`, not an `<h1>`: the page's own heading is the only
+ * h1, and on the map it is visually hidden (the map is the page).
+ *
+ * Every href goes through `BASE_URL` — the site is served from
+ * `/vacancy-map/`, so a hand-written leading slash 404s in production.
+ */
+import { navItems } from "../lib/site";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const here = Astro.url.pathname;
+const NAV = navItems();
+
+const isActive = (href: string) => {
+  const target = `${base}${href}`;
+  return href === "" ? here === target : here.startsWith(target);
+};
+---
+
+<header class="site-nav">
+  <a class="site-brand" href={base}>
+    <span class="brand-dot" aria-hidden="true"></span>
+    <span class="site-brand-name">Аналитики</span>
+    <span class="site-brand-sub">карта рынка</span>
+  </a>
+
+  <nav class="site-links" aria-label="Разделы сайта">
+    {
+      NAV.map((item) => (
+        <a href={`${base}${item.href}`} aria-current={isActive(item.href) ? "page" : undefined}>
+          {item.label}
+        </a>
+      ))
+    }
+  </nav>
+
+  <button
+    class="theme-toggle"
+    id="theme-toggle"
+    type="button"
+    title="Сменить тему"
+    aria-label="Сменить тему"
+  >
+    <svg class="icon glyph glyph-dark" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
+    </svg>
+    <svg class="icon glyph glyph-light" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="4"></circle>
+      <path
+        d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"
+      ></path>
+    </svg>
+    <svg class="icon glyph glyph-cyber" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3v6M12 15v6M3 12h6M15 12h6"></path>
+      <circle cx="12" cy="12" r="2"></circle>
+    </svg>
+  </button>
+</header>
+
+<script>
+  import "../scripts/theme.ts";
+</script>

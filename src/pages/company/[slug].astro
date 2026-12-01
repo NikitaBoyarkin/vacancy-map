@@ -1,0 +1,373 @@
+---
+/**
+ * Страница работодателя: `/company/<slug>/`.
+ *
+ * Слаг приходит только из `companyIndex` — `company` в данных свободная строка
+ * (310 написаний), и собирать слаг руками нельзя: коллизии разводит `uniqueSlugs`.
+ * Индекс отбрасывает работодателей с `n < 3`, иначе из 310 имён получилось бы
+ * ~250 почти пустых страниц.
+ *
+ * `getStaticPaths` зовёт только импортированные функции: локальный хелпер в его
+ * области видимости падает с «X is not defined» (Astro поднимает функцию над
+ * frontmatter). Всё, что нужно телу страницы, определено ниже и внутри
+ * `getStaticPaths` не используется.
+ */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import {
+  companyIndex,
+  groupBy,
+  rubMids,
+  salaryStats,
+  type Row,
+} from "../../lib/aggregates";
+import { money, snapshotDate, stats } from "../../lib/site";
+
+export async function getStaticPaths() {
+  const entries = await getCollection("vacancies");
+  const all: Row[] = entries.map((entry) => entry.data);
+
+  // `companyIndex` уже гарантирует n >= 3 и лимит в 60 записей.
+  return companyIndex(all, 60).map((entry) => ({
+    params: { slug: entry.slug },
+    props: { company: entry.company, slug: entry.slug },
+  }));
+}
+
+interface Props {
+  company: string;
+  slug: string;
+}
+
+const { company, slug } = Astro.props;
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const nf = new Intl.NumberFormat("ru-RU");
+
+const entries = await getCollection("vacancies");
+const all: Row[] = entries.map((entry) => entry.data);
+
+/** То же правило группировки, что в `companyIndex`: пустое имя — «Без компании». */
+const nameOf = (raw: string) => raw.trim() || "Без компании";
+
+const companyRows = all.filter((row) => nameOf(row.company) === company);
+const companyEntries = entries
+  .filter((entry) => nameOf(entry.data.company) === company)
+  .sort((a, b) => b.data.published.localeCompare(a.data.published) || b.data.id - a.data.id);
+
+const n = companyRows.length;
+const mids = rubMids(companyRows);
+const salary = salaryStats(mids);
+const withSalary = mids.length;
+const median = salary?.median ?? null;
+const sharePct = all.length > 0 ? Math.round((n / all.length) * 100) : 0;
+
+const snapshot = stats().generated;
+const snapshotLabel = snapshotDate(snapshot);
+
+// «Свежее 7 дней» — окно из семи календарных дней, включая день снимка:
+// published >= snapshot - 6 дней. Даты в ISO, поэтому сравнение строковое.
+const cutoffDate = new Date(`${snapshot}T00:00:00Z`);
+cutoffDate.setUTCDate(cutoffDate.getUTCDate() - 6);
+const cutoff = cutoffDate.toISOString().slice(0, 10);
+const freshCount = companyRows.filter((row) => row.published >= cutoff).length;
+
+const mixes = [
+  { key: "role", title: "Роли", head: "Роль", groups: groupBy(companyRows, (row) => row.role) },
+  {
+    key: "experience",
+    title: "Опыт",
+    head: "Опыт",
+    groups: groupBy(companyRows, (row) => row.experience),
+  },
+  { key: "city", title: "Города", head: "Город", groups: groupBy(companyRows, (row) => row.city) },
+];
+
+// Похожие работодатели: из того же индекса, что дал страницы, — ссылка обязана
+// вести на существующий адрес. Работодатель попадает в топ, если у него есть
+// хотя бы три вакансии в одной из ролей или одном из городов текущего; сортировка —
+// по числу вакансий, попавших в пересечение.
+const index = companyIndex(all, 60);
+const roleSet = new Set(companyRows.map((row) => row.role));
+const citySet = new Set(companyRows.map((row) => row.city));
+
+const buckets = new Map<string, Row[]>();
+for (const row of all) {
+  const key = nameOf(row.company);
+  const bucket = buckets.get(key);
+  if (bucket) bucket.push(row);
+  else buckets.set(key, [row]);
+}
+
+const peers = index
+  .filter((entry) => entry.slug !== slug)
+  .map((entry) => {
+    const rows = buckets.get(entry.company) ?? [];
+    const byRole = new Map<string, number>();
+    const byCity = new Map<string, number>();
+    let shared = 0;
+    for (const row of rows) {
+      let hit = false;
+      if (roleSet.has(row.role)) {
+        byRole.set(row.role, (byRole.get(row.role) ?? 0) + 1);
+        hit = true;
+      }
+      if (citySet.has(row.city)) {
+        byCity.set(row.city, (byCity.get(row.city) ?? 0) + 1);
+        hit = true;
+      }
+      if (hit) shared += 1;
+    }
+    const maxRole = byRole.size ? Math.max(...byRole.values()) : 0;
+    const maxCity = byCity.size ? Math.max(...byCity.values()) : 0;
+    return { ...entry, shared, maxShared: Math.max(maxRole, maxCity) };
+  })
+  .filter((peer) => peer.maxShared >= 3)
+  .sort((a, b) => b.shared - a.shared || b.n - a.n || a.company.localeCompare(b.company, "ru"))
+  .slice(0, 5);
+
+const moneyLabel = (value: number | null) => (value == null ? "мало данных" : money(value));
+
+/** Вилка из frontmatter: валюту не смешиваем, «на руки» помечаем. */
+function forkLabel(row: Row): string {
+  if (row.salaryFrom == null && row.salaryTo == null) return "вилка не указана";
+  const currency = row.currency === "RUR" || row.currency == null ? "₽" : row.currency;
+  const parts: string[] = [];
+  if (row.salaryFrom != null) parts.push(`от ${nf.format(Math.round(row.salaryFrom))}`);
+  if (row.salaryTo != null) parts.push(`до ${nf.format(Math.round(row.salaryTo))}`);
+  const hands = row.gross === false ? " на руки" : "";
+  return `${parts.join(" ")} ${currency}${hands}`;
+}
+
+const title = `${company} — вакансии аналитика, снимок ${snapshot}`;
+const description =
+  median == null
+    ? `Вакансии аналитики «${company}»: ${n} в снимке hh.ru от ${snapshotLabel}. Вилка указана у ${withSalary}; медиана не считается, вилок меньше трёх.`
+    : `Вакансии аналитики «${company}»: ${n} в снимке hh.ru от ${snapshotLabel}, медиана вилки ${money(median)} по ${withSalary}. Роли, опыт и города.`;
+---
+
+<Base title={title} description={description} path={`/company/${slug}/`}>
+  <main class="page company">
+    <a class="page-back" href={base}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      К карте
+    </a>
+
+    <h1>{company}</h1>
+    <p class="page-lead">
+      {n} вакансий в снимке от {snapshotLabel} — {sharePct}% всех вакансий карты.
+      {
+        median == null
+          ? `Вилку указывают ${withSalary} из ${n}; медиана не считается — вилок меньше трёх.`
+          : `Вилку указывают ${withSalary} из ${n}; медиана по ним — ${money(median)}.`
+      }
+    </p>
+
+    <div class="card-grid">
+      <div class="card-cell"><b>{n}</b><span>вакансий в снимке</span></div>
+      <div class="card-cell">
+        <b>{moneyLabel(median)}</b>
+        <span>медиана вилки · вилок {withSalary}</span>
+      </div>
+      <div class="card-cell">
+        <b>{withSalary} из {n}</b>
+        <span>указывают вилку</span>
+      </div>
+      <div class="card-cell">
+        <b>{freshCount} из {n}</b>
+        <span>свежее 7 дней (с {snapshotDate(cutoff)})</span>
+      </div>
+    </div>
+
+    {
+      company === "Без компании" && (
+        <p class="company-note">
+          В карточках этих вакансий работодатель не назван — hh.ru не заполнил поле компании.
+        </p>
+      )
+    }
+
+    <section>
+      <h2>Вакансии</h2>
+      <p class="company-note">
+        Все {n} вакансий работодателя, свежие сверху. Ссылка ведёт на карточку с полным
+        описанием.
+      </p>
+      <ol class="company-vac">
+        {
+          companyEntries.map((entry) => (
+            <li>
+              <a href={`${base}vacancy/${entry.data.id}/`}>{entry.data.title}</a>
+              <span class="company-vac-meta">
+                <time datetime={entry.data.published}>{snapshotDate(entry.data.published)}</time>
+                {' · '}
+                {entry.data.city}
+                {' · '}
+                {entry.data.role}
+                {' · '}
+                {forkLabel(entry.data)}
+              </span>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    {
+      mixes.map((mix) => (
+        <section>
+          <h2>{mix.title}</h2>
+          {mix.groups.length ? (
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{mix.head}</th>
+                  <th scope="col">Вакансий</th>
+                  <th scope="col">С вилкой</th>
+                  <th scope="col">Медиана</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mix.groups.map((group) => (
+                  <tr>
+                    <td>{group.key}</td>
+                    <td>{group.n}</td>
+                    <td>{group.withSalary}</td>
+                    <td>{moneyLabel(group.median)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p class="company-note">
+              Мало данных: ни один срез не набрал пяти вакансий.
+            </p>
+          )}
+        </section>
+      ))
+    }
+
+    <section>
+      <h2>Похожие работодатели</h2>
+      <p class="company-note">
+        Наниматели из той же роли или города — те, у кого совпадает хотя бы три вакансии.
+        Медиана показана с числом вилок, на которых она посчитана.
+      </p>
+      {
+        peers.length ? (
+          <ul class="company-peers">
+            {peers.map((peer) => (
+              <li>
+                <a href={`${base}company/${peer.slug}/`}>{peer.company}</a>
+                <span>
+                  {peer.n} вакансий · общих {peer.shared} · медиана {moneyLabel(peer.median)} (
+                  {peer.withSalary})
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="company-note">
+            Похожих работодателей не нашлось: общих ролей и городов меньше трёх вакансий.
+          </p>
+        )
+      }
+    </section>
+
+    <p>
+      <a href={`${base}eda/`}>Аналитика рынка</a> · <a href={`${base}about/`}>Метод и ограничения</a>
+    </p>
+  </main>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+
+  <style>
+    .company-vac {
+      list-style: none;
+      margin: 0 0 var(--space-6);
+      padding: 0;
+      display: grid;
+      gap: var(--space-3);
+    }
+
+    .company-vac li {
+      display: grid;
+      gap: var(--space-1);
+      padding-bottom: var(--space-3);
+      border-bottom: 1px solid color-mix(in srgb, var(--border-color) 40%, transparent);
+    }
+
+    .company-vac a {
+      color: var(--text-normal);
+      font-weight: 500;
+      text-decoration: none;
+      line-height: 1.3;
+    }
+
+    .company-vac a:hover {
+      color: var(--text-accent);
+      text-decoration: underline;
+    }
+
+    .company-vac-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .company-note {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .company-peers {
+      list-style: none;
+      margin: 0 0 var(--space-6);
+      padding: 0;
+      display: grid;
+      gap: var(--space-2);
+    }
+
+    .company-peers li {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding-bottom: var(--space-2);
+      border-bottom: 1px solid color-mix(in srgb, var(--border-color) 40%, transparent);
+    }
+
+    .company-peers a {
+      color: var(--text-normal);
+      font-weight: 500;
+      text-decoration: none;
+    }
+
+    .company-peers a:hover {
+      color: var(--text-accent);
+      text-decoration: underline;
+    }
+
+    .company-peers span {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 640px) {
+      .company-peers li {
+        flex-direction: column;
+        gap: var(--space-1);
+      }
+
+      .company-peers span {
+        text-align: left;
+      }
+    }
+  </style>
+</Base>

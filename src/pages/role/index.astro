@@ -1,0 +1,109 @@
+---
+/**
+ * `/role/` — индекс пяти ролей. Нужен именно как хаб: nav не может вести на
+ * `/role/`, которого нет, а `/role/<slug>/` без индекса превращается в набор
+ * страниц, до которых не дойти. Каждая строка несёт `n` рядом с медианой.
+ */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import { rubMids, salaryStats, uniqueSlugs } from "../../lib/aggregates";
+import { money } from "../../lib/site";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const entries = await getCollection("vacancies");
+const rows = entries.map((entry) => entry.data);
+
+const ROLES = ["продуктовый", "данные", "BI и веб", "системный", "другое"] as const;
+const slugs = uniqueSlugs([...ROLES]);
+
+const items = ROLES.map((role) => {
+  const subset = rows.filter((row) => row.role === role);
+  const mids = rubMids(subset);
+  const stats = salaryStats(mids);
+  return {
+    role,
+    slug: slugs.get(role) ?? role,
+    n: subset.length,
+    withSalary: mids.length,
+    median: stats?.median ?? null,
+    medianN: stats?.n ?? 0,
+  };
+});
+
+const title = "Роли аналитиков — сколько платят по каждой";
+const description =
+  "Пять ролей рынка аналитиков: число вакансий, доля с вилкой, медиана. Снимок hh.ru.";
+---
+
+<Base {title} {description} path="/role/">
+  <main class="page">
+    <a class="page-back" href={base}>К карте</a>
+    <h1>Роли</h1>
+    <p class="page-lead">
+      Пять ролей снимка. Медиана считается только по рублёвым вилкам, поэтому рядом
+      всегда стоит <b>n</b> — по скольким вилкам она посчитана.
+    </p>
+
+    <ul class="role-index">
+      {
+        items.map((item) => (
+          <li>
+            <a class="role-card" href={`${base}role/${item.slug}/`}>
+              <span class="role-name">{item.role}</span>
+              <span class="role-numbers">
+                <b>{item.n}</b> вакансий · <b>{item.withSalary}</b> с вилкой
+                {item.median != null && (
+                  <span class="role-median">
+                    медиана {money(item.median)} <span class="role-n">n = {item.medianN}</span>
+                  </span>
+                )}
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </main>
+</Base>
+
+<style>
+  .role-index {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.8rem;
+    max-width: 46rem;
+  }
+  .role-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1rem;
+    padding: 0.95rem 1.1rem;
+    background: var(--card-background);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    text-decoration: none;
+    color: inherit;
+  }
+  .role-card:hover {
+    border-color: var(--border-active);
+  }
+  .role-name {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+  .role-numbers {
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+  .role-median {
+    display: block;
+    margin-top: 0.2rem;
+    color: var(--text-normal);
+  }
+  .role-n {
+    color: var(--text-muted);
+  }
+</style>

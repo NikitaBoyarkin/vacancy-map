@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://nikitaboyarkin.github.io/vacancy-map/sitemap.xml

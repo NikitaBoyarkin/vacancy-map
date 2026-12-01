@@ -1,0 +1,483 @@
+---
+/**
+ * /changes/ — diff двух снимков: dynamics.json history → snapshots/<дата>/raw.
+ * `[...slug]`, не `changes.astro`: у статики Astro 7 не зовёт getStaticPaths.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import Base from "../../layouts/Base.astro";
+import { hasSnapshotPair, money, snapshotDate } from "../../lib/site";
+import { salaryStats } from "../../lib/aggregates";
+
+export function getStaticPaths() {
+  // Один источник правды с nav и sitemap: все трое спрашивают `hasSnapshotPair()`.
+  // Разойдись они — nav поведёт на страницу, которой нет, или наоборот.
+  return hasSnapshotPair() ? [{ params: { slug: undefined } }] : [];
+}
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const ROOT = process.cwd();
+const SNAP_DIR = path.join(ROOT, "data", "snapshots");
+
+const dynamics = JSON.parse(
+  fs.readFileSync(path.join(ROOT, "public/assets/dynamics.json"), "utf-8"),
+) as { history: [string, number][] };
+
+const history = Array.isArray(dynamics.history) ? dynamics.history : [];
+const pair = history.slice(-2);
+const hasPair = pair.length >= 2;
+const prevIso = hasPair ? pair[0][0] : "";
+const currIso = hasPair ? pair[1][0] : "";
+const prevHh = hasPair ? pair[0][1] : null;
+const currHh = hasPair ? pair[1][1] : null;
+
+const ROLES = ["продуктовый", "данные", "BI и веб", "системный", "другое"] as const;
+type Role = (typeof ROLES)[number];
+
+type SnapRow = {
+  id: number;
+  name: string;
+  company: string;
+  city: string;
+  role: Role;
+  mid: number | null;
+  currency: string | null;
+};
+
+const cleanCity = (value: unknown): string =>
+  typeof value === "string" && value ? value.split("  (")[0].trim() : "";
+
+/** Тот же разбор названия, что `role_of` в data/build_web.py. */
+function roleOf(name: string): Role {
+  const low = name.toLowerCase();
+  if (low.includes("продукт") || low.includes("product")) return "продуктовый";
+  if (
+    low.includes(" bi") ||
+    low.includes("bi-") ||
+    low.startsWith("bi") ||
+    low.includes("веб") ||
+    low.includes("web") ||
+    low.includes("маркетинг")
+  ) {
+    return "BI и веб";
+  }
+  if (low.includes("систем") || low.includes("бизнес")) return "системный";
+  if (low.includes("данн") || low.includes("data")) return "данные";
+  return "другое";
+}
+
+/** Середина вилки, «на руки» → «до НДФЛ». Тот же gross_mid, что build_web.py. */
+function salaryOf(item: Record<string, unknown>): { mid: number | null; currency: string | null } {
+  const from = typeof item.salary_from === "number" ? item.salary_from : null;
+  const to = typeof item.salary_to === "number" ? item.salary_to : null;
+  let mid = from !== null && to !== null ? (from + to) / 2 : from ?? to;
+  if (mid === null) return { mid: null, currency: null };
+  if (item.gross === false) mid = Math.round(mid * 1.13);
+  return { mid, currency: typeof item.currency === "string" ? item.currency : null };
+}
+
+/** Уникальные вакансии снимка: фильтр по имени, дедуп по id, как build_web.py. */
+function loadSnapshot(iso: string): SnapRow[] {
+  if (!iso) return [];
+  const dir = path.join(SNAP_DIR, iso, "raw");
+  if (!fs.existsSync(dir)) return [];
+
+  const seen = new Map<number, SnapRow>();
+  for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".json")).sort()) {
+    const parsed = JSON.parse(fs.readFileSync(path.join(dir, file), "utf-8"));
+    if (!Array.isArray(parsed)) continue;
+    for (const item of parsed) {
+      const id = typeof item.id === "number" ? item.id : null;
+      if (id === null || seen.has(id)) continue;
+      const name = typeof item.name === "string" ? item.name : "";
+      const low = name.toLowerCase();
+      if (!low.includes("аналит") && !low.includes("analyst")) continue;
+      const { mid, currency } = salaryOf(item);
+      seen.set(id, {
+        id,
+        name,
+        company: typeof item.company === "string" ? item.company.trim() : "",
+        city: cleanCity(item.area_name) || cleanCity(item.city) || "Не указан",
+        role: roleOf(name),
+        mid,
+        currency,
+      });
+    }
+  }
+  return [...seen.values()];
+}
+
+const rowsA = loadSnapshot(prevIso);
+const rowsB = loadSnapshot(currIso);
+
+/** Рублёвые вилки — единственная зарплатная ось, как в aggregates.ts. */
+function salaryCell(rows: SnapRow[]): { n: number; median: number | null } {
+  const mids: number[] = [];
+  for (const row of rows) {
+    if (row.currency === "RUR" && row.mid !== null) mids.push(row.mid);
+  }
+  return { n: mids.length, median: salaryStats(mids)?.median ?? null };
+}
+
+const fmtNum = new Intl.NumberFormat("ru-RU");
+const signedNum = (value: number): string =>
+  `${value > 0 ? "+" : value < 0 ? "−" : ""}${fmtNum.format(Math.abs(value))}`;
+const signedMoney = (value: number): string =>
+  `${value > 0 ? "+" : value < 0 ? "−" : ""}${money(Math.abs(value))}`;
+const deltaClass = (value: number | null): string =>
+  value === null ? "" : value > 0 ? "is-up" : value < 0 ? "is-down" : "";
+const byName = (a: SnapRow, b: SnapRow) => a.name.localeCompare(b.name, "ru");
+
+const idsA = new Set(rowsA.map((row) => row.id));
+const idsB = new Set(rowsB.map((row) => row.id));
+const newRows = rowsB.filter((row) => !idsA.has(row.id)).sort(byName);
+const goneRows = rowsA.filter((row) => !idsB.has(row.id)).sort(byName);
+
+const totalA = salaryCell(rowsA);
+const totalB = salaryCell(rowsB);
+const medianDelta =
+  totalA.median !== null && totalB.median !== null ? totalB.median - totalA.median : null;
+
+type Drift = {
+  label: string;
+  nA: number;
+  nB: number;
+  sA: number;
+  sB: number;
+  medA: number | null;
+  medB: number | null;
+  delta: number | null;
+};
+
+function driftOf(a: SnapRow[], b: SnapRow[], label: string): Drift {
+  const sa = salaryCell(a);
+  const sb = salaryCell(b);
+  return {
+    label,
+    nA: a.length,
+    nB: b.length,
+    sA: sa.n,
+    sB: sb.n,
+    medA: sa.median,
+    medB: sb.median,
+    delta: sa.median !== null && sb.median !== null ? sb.median - sa.median : null,
+  };
+}
+
+const roleRows: Drift[] = ROLES.map((role) =>
+  driftOf(
+    rowsA.filter((row) => row.role === role),
+    rowsB.filter((row) => row.role === role),
+    role,
+  ),
+).filter((row) => row.nA > 0 || row.nB > 0);
+
+const cityNames = [...new Set([...rowsA, ...rowsB].map((row) => row.city))];
+const cityRows: Drift[] = cityNames
+  .map((city) =>
+    driftOf(
+      rowsA.filter((row) => row.city === city),
+      rowsB.filter((row) => row.city === city),
+      city,
+    ),
+  )
+  // Срез меньше пяти вакансий не показываем — правило groupBy в aggregates.ts.
+  .filter((row) => Math.max(row.nA, row.nB) >= 5)
+  .sort((a, b) => b.nA + b.nB - (a.nA + a.nB))
+  .slice(0, 8);
+
+type CompanyCount = { name: string; n: number };
+
+function countCompanies(rows: SnapRow[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (row.company) counts.set(row.company, (counts.get(row.company) ?? 0) + 1);
+  }
+  return counts;
+}
+
+const companiesA = countCompanies(rowsA);
+const companiesB = countCompanies(rowsB);
+
+/** Компании, которые есть только в `source`, с числом вакансий. */
+function onlyIn(source: Map<string, number>, other: Map<string, number>): CompanyCount[] {
+  return [...source.keys()]
+    .filter((name) => !other.has(name))
+    .sort((a, b) => (source.get(b) ?? 0) - (source.get(a) ?? 0) || a.localeCompare(b, "ru"))
+    .map((name) => ({ name, n: source.get(name) ?? 0 }));
+}
+
+const entered = onlyIn(companiesB, companiesA);
+const left = onlyIn(companiesA, companiesB);
+
+const prevDate = hasPair ? snapshotDate(prevIso) : "";
+const currDate = hasPair ? snapshotDate(currIso) : "";
+const title = hasPair ? `Что изменилось: ${prevDate} — ${currDate}` : "Что изменилось";
+const description = hasPair
+  ? `Снимки hh.ru за ${prevDate} и ${currDate}: новые и выпавшие вакансии, дрейф медиан, вход и выход работодателей.`
+  : "Сравнение двух снимков рынка аналитиков.";
+
+const vacancyLists = [
+  { title: "Новые вакансии", rows: newRows },
+  { title: "Выпавшие вакансии", rows: goneRows },
+];
+
+const driftTables = [
+  {
+    title: "Медиана по ролям",
+    keyLabel: "Роль",
+    lead: "Медиана середины вилки в рублях, «до НДФЛ». «Вакансий» — весь срез, «Вилок» — n за медианой; меньше трёх вилок медиану не получают.",
+    rows: roleRows,
+    source: `data/snapshots/${prevIso}/raw и ${currIso}/raw, salary_from/salary_to → середина; gross=false ×1.13; только RUR.`,
+  },
+  {
+    title: "Медиана по городам",
+    keyLabel: "Город",
+    lead: "Города с пятью и более вакансиями хотя бы в одном снимке, топ-8 по сумме. Прочерк в дельте — в одном из снимков вилок не хватило.",
+    rows: cityRows,
+    source: `data/snapshots/${prevIso}/raw и ${currIso}/raw, поле area_name и вилка.`,
+  },
+];
+
+const employerLists = [
+  { title: "Вошли", rows: entered },
+  { title: "Вышли", rows: left },
+];
+
+const sourceRows: [string, string, string][] = [
+  ["Даты пары", `${prevIso} → ${currIso}`, "public/assets/dynamics.json → history"],
+  [
+    "Вакансий в выборке",
+    `${fmtNum.format(rowsA.length)} → ${fmtNum.format(rowsB.length)}`,
+    "raw/*.json — уникальные id, имя содержит «аналит»/«analyst»",
+  ],
+  [
+    "Всего у hh за 30 дней",
+    `${fmtNum.format(prevHh ?? 0)} → ${fmtNum.format(currHh ?? 0)}`,
+    'meta.json → periodTotals["30"]',
+  ],
+  [
+    "Новые / выпавшие",
+    `${newRows.length} / ${goneRows.length}`,
+    "raw/*.json — разность множеств id двух снимков",
+  ],
+  [
+    "Медиана по роли, городу",
+    "см. таблицы выше",
+    "raw/*.json — salary_from/salary_to → середина, ×1.13 при gross=false, только RUR",
+  ],
+  [
+    "Работодатели",
+    `${entered.length} вошло / ${left.length} вышло`,
+    "raw/*.json — поле company",
+  ],
+];
+---
+
+<Base title={title} description={description} path="/changes/">
+  <main class="page changes">
+    <a class="page-back" href={base}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      К карте
+    </a>
+
+    {
+      hasPair ? (
+        <>
+          <h1>Сравниваем {prevDate} и {currDate}</h1>
+          <p class="page-lead">
+            Два снимка одного запроса hh.ru. Это не тренд: двух точек мало для линии, поэтому ниже
+            — разница между двумя датами. В каждом зарплатном числе рядом стоит n — сколько
+            вакансий с вилкой его держит; медиана по меньшему числу вилок не считается.
+          </p>
+          <p class="changes-note">
+            Выборка страниц: {fmtNum.format(rowsA.length)} → {fmtNum.format(rowsB.length)}.
+            Счётчик hh за 30 дней за те же даты — {fmtNum.format(prevHh ?? 0)} →{" "}
+            {fmtNum.format(currHh ?? 0)}: разница — объявления, чьё название не прошло фильтр
+            «аналит»/«analyst».
+          </p>
+
+          <div class="card-grid">
+            <div class="card-cell">
+              <b>{fmtNum.format(rowsA.length)} → {fmtNum.format(rowsB.length)}</b>
+              <span>вакансий в выборке</span>
+            </div>
+            <div class="card-cell">
+              <b class="is-up">{signedNum(newRows.length)}</b>
+              <span>новых вакансий</span>
+            </div>
+            <div class="card-cell">
+              <b class="is-down">{signedNum(-goneRows.length)}</b>
+              <span>выпавших вакансий</span>
+            </div>
+            <div class="card-cell">
+              <b class={deltaClass(medianDelta)}>
+                {medianDelta !== null ? signedMoney(medianDelta) : "—"}
+              </b>
+              <span>
+                медиана вилки: {money(totalA.median)} → {money(totalB.median)} · n {totalA.n} →{" "}
+                {totalB.n}
+              </span>
+            </div>
+          </div>
+
+          <section>
+            <h2>Новые и выпавшие вакансии</h2>
+            <p>
+              Снимки сопоставлены по id вакансии hh. Новые есть во втором снимке и отсутствуют в
+              первом; выпавшие — наоборот. Выпавшая вакансия не значит закрытая: она могла уйти за
+              окно поиска, быть снята с выдачи или переопубликована под новым id.
+            </p>
+            {vacancyLists.map((list) => (
+              <details class="changes-list">
+                <summary>{list.title} — {list.rows.length}</summary>
+                <div class="table-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Вакансия</th>
+                        <th scope="col">Работодатель</th>
+                        <th scope="col">Город</th>
+                        <th scope="col">Роль</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {list.rows.map((row) => (
+                        <tr>
+                          <td class="changes-name">{row.name}</td>
+                          <td class="changes-name">{row.company || "—"}</td>
+                          <td>{row.city}</td>
+                          <td>{row.role}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            ))}
+          </section>
+
+          {driftTables.map((table) => (
+            <section>
+              <h2>{table.title}</h2>
+              <p>{table.lead}</p>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">{table.keyLabel}</th>
+                      <th scope="col">Вакансий</th>
+                      <th scope="col">Вилок (n)</th>
+                      <th scope="col">Медиана</th>
+                      <th scope="col">Дельта</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {table.rows.map((row) => (
+                      <tr>
+                        <td>{row.label}</td>
+                        <td>{row.nA} → {row.nB}</td>
+                        <td>{row.sA} → {row.sB}</td>
+                        <td>
+                          {row.medA !== null ? money(row.medA) : "мало данных"} →{" "}
+                          {row.medB !== null ? money(row.medB) : "мало данных"}
+                        </td>
+                        <td class={deltaClass(row.delta)}>
+                          {row.delta !== null ? signedMoney(row.delta) : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p class="changes-note">Источник: {table.source}</p>
+            </section>
+          ))}
+
+          <section>
+            <h2>Работодатели: вход и выход</h2>
+            <p>
+              Работодатель «вошёл», если он есть во втором снимке и его нет в первом; «вышел» —
+              наоборот. Считаются только вакансии с указанной компанией. Вошло {entered.length},
+              вышло {left.length}; почти все новички — с одной вакансией.
+            </p>
+            <div class="changes-cols">
+              {employerLists.map((list) => (
+                <div>
+                  <h3 class="changes-h3">{list.title} — {list.rows.length}</h3>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Работодатель</th>
+                        <th scope="col">Вакансий</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {list.rows.map((row) => (
+                        <tr>
+                          <td class="changes-name">{row.name}</td>
+                          <td>{row.n}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <h2>Источник</h2>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Показатель</th>
+                    <th scope="col">Что сравниваем</th>
+                    <th scope="col">Откуда цифра</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sourceRows.map(([metric, value, source]) => (
+                    <tr>
+                      <td>{metric}</td>
+                      <td>{value}</td>
+                      <td>{source}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p>
+              <a href={`${base}eda/`}>Аналитика рынка</a> ·{" "}
+              <a href={`${base}about/`}>Метод и ограничения</a>
+            </p>
+          </section>
+        </>
+      ) : (
+        <p class="page-lead">Нужно минимум два снимка — страница появится после следующего сбора.</p>
+      )
+    }
+  </main>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+
+  <style>
+    .changes-note{font-size:.8rem;color:var(--text-muted)}
+    .card-cell b.is-up,td.is-up{color:var(--state-good)}
+    .card-cell b.is-down,td.is-down{color:var(--state-bad)}
+    .changes-name{overflow-wrap:anywhere}
+    .changes-list{margin-bottom:var(--space-4);border-bottom:1px solid var(--border-color)}
+    .changes-list summary{cursor:pointer;padding:var(--space-3) 0;font-weight:600;color:var(--text-normal)}
+    .changes-list summary:hover{color:var(--text-accent)}
+    .changes-list[open] summary{margin-bottom:var(--space-2)}
+    .changes-h3{font-family:var(--font-display);font-size:1.15rem;font-weight:600;margin:var(--space-5) 0 var(--space-3)}
+    .changes-cols{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-5);align-items:start}
+    .changes-cols table{margin-bottom:var(--space-3)}
+    @media(max-width:860px){.changes-cols{grid-template-columns:1fr}}
+  </style>
+</Base>

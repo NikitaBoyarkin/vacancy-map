@@ -1200,17 +1200,8 @@ function bindUi() {
     if (event.target === $("slices")) closeSlices();
   });
 
-  const THEMES = ["dark", "light", "cyberpunk"];
-  $("theme-toggle").addEventListener("click", () => {
-    const current = document.documentElement.dataset.theme || "dark";
-    const next = THEMES[(THEMES.indexOf(current) + 1) % THEMES.length];
-    document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem("vacancy-map.theme", next);
-    } catch {
-      /* приватный режим: тема живёт до перезагрузки */
-    }
-  });
+  // Theme switching lives in `src/scripts/theme.ts`; the button ships in the
+  // site nav on every page. This file only repaints its canvas on `data-theme`.
 
   $("panel-toggle").addEventListener("click", () => {
     setPanel(!$("catalog").classList.contains("open"));
