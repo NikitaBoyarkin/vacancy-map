@@ -70,7 +70,13 @@ const description =
   `${salary}, опыт ${data.experience}. Данные hh.ru, снимок ${data.snapshot}.`;
 ---
 
-<Base title={title} {description} path={`/vacancy/${data.id}/`}>
+<Base
+  title={title}
+  {description}
+  path={`/vacancy/${data.id}/`}
+  ogImage={`/og/vacancy/${data.id}.png`}
+  ogImageAlt={title}
+>
   <VacancyNote {data} {related} {cell} backHref={`${base}#v=${data.id}`}>
     <Content />
   </VacancyNote>

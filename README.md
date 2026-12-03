@@ -102,6 +102,7 @@
 | `scripts/build_basemap.py` | GeoJSON → проекция Меркатора → упрощение Дугласа—Пекера → `public/assets/basemap.svg` |
 | `src/pages/index.astro` | Разметка рабочего места: фильтры, карта, карточка вакансии, срезы |
 | `src/pages/about.astro` | Метод, таблицы медиан, ограничения, провенанс |
+| `src/pages/og/[...route].ts` | OG-карточка на вакансию: `og/vacancy/<id>.png` (шрифт — `src/og/fonts/Rubik-wght.ttf`) |
 | `src/scripts/map.ts` | Камера, зум, кластеры, города-пузыри, фильтры, deep links, шортлист |
 | `src/lib/filters.ts` | Фильтр вилки, состав фильтров, состояние в URL — чистые функции под тестами |
 | `src/lib/sort.ts` | Каталог сортировок и группировок списка вакансий, медиана группы |
