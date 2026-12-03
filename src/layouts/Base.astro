@@ -4,7 +4,8 @@ import "../styles/chrome.css";
 import "../styles/app.css";
 import SiteNav from "../components/SiteNav.astro";
 import PageBackdrop from "../components/PageBackdrop.astro";
-import { stats } from "../lib/site";
+import { snapshotDate, stats } from "../lib/site";
+import { dataset } from "../lib/schema";
 
 interface Props {
   title: string;
@@ -13,6 +14,8 @@ interface Props {
   path?: string;
   /** Page-specific schema.org blocks; the default is the Dataset the map publishes. */
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  /** Keep a page out of the index (404 and other non-destinations). */
+  noindex?: boolean;
   /** The map owns the viewport: no footer, no document scroll. */
   app?: boolean;
   ogType?: "website" | "article";
@@ -27,6 +30,7 @@ const {
   description,
   path = "/",
   jsonLd,
+  noindex = false,
   app = false,
   ogType = "website",
   ogImage: ogImagePath = "/og/cover.png",
@@ -40,25 +44,21 @@ const ogImage = new URL(`${base}${ogImagePath}`, site).href;
 
 const snapshot = stats().generated;
 
-// The date here used to be a literal ("2026-11-24") and went stale the moment
-// the snapshot moved. It now reads the snapshot the page is built from.
-const dataset = {
-  "@context": "https://schema.org",
-  "@type": "Dataset",
-  name: "Карта вакансий продуктовой и дата-аналитики России",
-  description,
-  url: canonical,
-  creator: { "@type": "Person", name: "Никита Бояркин", url: "https://nikitaboyarkin.github.io" },
-  isBasedOn: "https://hh.ru",
-  temporalCoverage: snapshot,
-  dateModified: snapshot,
-  spatialCoverage: "Россия",
-  license: "https://github.com/NikitaBoyarkin/vacancy-map",
-};
-
-// One block per schema object. A page that is a different kind of thing (a
-// posting, a catalogue) passes its own and drops the Dataset default.
-const blocks = Array.isArray(jsonLd) ? jsonLd : [jsonLd ?? dataset];
+// Dataset is the truth only for the map and /eda/: those two publish the
+// snapshot itself. Every other page is a different kind of thing (a posting,
+// an employer, a catalogue) and passes its own block. The date used to be a
+// literal here and went stale the moment the snapshot moved.
+const blocks = Array.isArray(jsonLd)
+  ? jsonLd
+  : [
+      jsonLd ??
+        dataset({
+          name: "Карта вакансий продуктовой и дата-аналитики России",
+          description,
+          url: canonical,
+          snapshot,
+        }),
+    ];
 ---
 
 <!doctype html>
@@ -69,6 +69,7 @@ const blocks = Array.isArray(jsonLd) ? jsonLd : [jsonLd ?? dataset];
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="icon" href={`${base}/favicon.svg`.replace(/\/{2,}/g, "/")} type="image/svg+xml" />
     <meta name="theme-color" content="#1400c3" />
     <meta name="color-scheme" content="dark light" />
@@ -139,7 +140,7 @@ const blocks = Array.isArray(jsonLd) ? jsonLd : [jsonLd ?? dataset];
         <footer class="site-footer">
           <div class="site-footer-inner">
             <span>
-              Данные hh.ru, снимок {snapshot}. Проект не аффилирован с hh.ru.
+              Данные hh.ru, снимок {snapshotDate(snapshot)}. Проект не аффилирован с hh.ru.
             </span>
             <span>
               <a href={`${base}about/`}>Метод и ограничения</a>

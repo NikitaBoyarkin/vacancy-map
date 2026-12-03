@@ -14,14 +14,21 @@
  */
 import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import {
   companyIndex,
   groupBy,
   rubMids,
   salaryStats,
+  uniqueSlugs,
   type Row,
 } from "../../lib/aggregates";
 import { money, snapshotDate, stats } from "../../lib/site";
+import { breadcrumbList, organization } from "../../lib/schema";
+import { companyCrumbs } from "../../lib/crumbs";
+
+/** Must match the roles `src/pages/role/[role].astro` builds. */
+const ROLES = ["продуктовый", "данные", "BI и веб", "системный", "другое"];
 
 export async function getStaticPaths() {
   const entries = await getCollection("vacancies");
@@ -139,15 +146,31 @@ function forkLabel(row: Row): string {
   return `${parts.join(" ")} ${currency}${hands}`;
 }
 
-const title = `${company} — вакансии аналитика, снимок ${snapshot}`;
+// ISO-дата в title читалась как служебная строка; в прозе — только человеческая.
+const title = `${company} — вакансии аналитика, снимок ${snapshotLabel}`;
 const description =
   median == null
     ? `Вакансии аналитики «${company}»: ${n} в снимке hh.ru от ${snapshotLabel}. Вилка указана у ${withSalary}; медиана не считается, вилок меньше трёх.`
     : `Вакансии аналитики «${company}»: ${n} в снимке hh.ru от ${snapshotLabel}, медиана вилки ${money(median)} по ${withSalary}. Роли, опыт и города.`;
+
+const roleSlugs = uniqueSlugs([...ROLES]);
+const roleHref = (role: string) => {
+  const roleSlug = roleSlugs.get(role);
+  return roleSlug ? `${base}role/${roleSlug}/` : null;
+};
+
+const crumbs = companyCrumbs(company, slug);
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const absolute = (path: string) => new URL(`${base}${path}`, site).href.replace(/([^:])\/{2,}/g, "$1/");
+const jsonLd = [
+  organization(company, absolute(`company/${slug}/`)),
+  breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
+];
 ---
 
-<Base title={title} description={description} path={`/company/${slug}/`}>
+<Base title={title} description={description} path={`/company/${slug}/`} ogType="article" {jsonLd}>
   <main class="page company">
+    <Breadcrumbs items={crumbs} />
     <a class="page-back" href={base}>
       <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
       К карте
@@ -161,6 +184,12 @@ const description =
           ? `Вилку указывают ${withSalary} из ${n}; медиана не считается — вилок меньше трёх.`
           : `Вилку указывают ${withSalary} из ${n}; медиана по ним — ${money(median)}.`
       }
+    </p>
+
+    <p>
+      <a class="button" href={`${base}?q=${encodeURIComponent(company)}`}>
+        Показать вакансии на карте <span aria-hidden="true">→</span>
+      </a>
     </p>
 
     <div class="card-grid">
@@ -203,7 +232,11 @@ const description =
                 {' · '}
                 {entry.data.city}
                 {' · '}
-                {entry.data.role}
+                {roleHref(entry.data.role) ? (
+                  <a href={roleHref(entry.data.role) as string}>{entry.data.role}</a>
+                ) : (
+                  entry.data.role
+                )}
                 {' · '}
                 {forkLabel(entry.data)}
               </span>
@@ -230,7 +263,13 @@ const description =
               <tbody>
                 {mix.groups.map((group) => (
                   <tr>
-                    <td>{group.key}</td>
+                    <td>
+                      {mix.key === "role" && roleHref(group.key) ? (
+                        <a href={roleHref(group.key) as string}>{group.key}</a>
+                      ) : (
+                        group.key
+                      )}
+                    </td>
                     <td>{group.n}</td>
                     <td>{group.withSalary}</td>
                     <td>{moneyLabel(group.median)}</td>

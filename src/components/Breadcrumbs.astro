@@ -1,0 +1,36 @@
+---
+/**
+ * Визуальные крошки. Один элемент не рисуется: «Карта» на каждой странице —
+ * шум, а не навигация. Последний элемент — `<span aria-current="page">`.
+ * `href` в данных без `base`, префикс ставится здесь.
+ */
+import type { Crumb } from "../lib/crumbs";
+
+interface Props {
+  items: Crumb[];
+}
+
+const { items } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+{
+  items.length > 1 && (
+    <nav class="breadcrumbs" aria-label="Хлебные крошки">
+      <ol>
+        {items.map((item, index) => {
+          const last = index === items.length - 1;
+          return (
+            <li>
+              {last || !item.href ? (
+                <span aria-current={last ? "page" : undefined}>{item.name}</span>
+              ) : (
+                <a href={`${base}${item.href}`}>{item.name}</a>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  )
+}

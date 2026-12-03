@@ -16,6 +16,7 @@
  */
 import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import {
   companyIndex,
   groupBy,
@@ -26,6 +27,8 @@ import {
   type Row,
 } from "../../lib/aggregates";
 import { money, percent, snapshotDate, stats } from "../../lib/site";
+import { breadcrumbList, collectionPage } from "../../lib/schema";
+import { roleCrumbs } from "../../lib/crumbs";
 
 export async function getStaticPaths() {
   const roles = ["продуктовый", "данные", "BI и веб", "системный", "другое"] as const;
@@ -105,10 +108,35 @@ const description =
   median == null
     ? `${n} вакансий роли «${role}» в снимке hh.ru от ${snapshotLabel}: вилка в рублях указана у ${withSalary}, медиана не считается — вилок меньше трёх. Опыт, города и работодатели.`
     : `${n} вакансий роли «${role}» в снимке hh.ru от ${snapshotLabel}: медиана вилки ${money(median)} по ${withSalary} вакансиям, p25–p75 — ${money(quart?.p25)}–${money(quart?.p75)}. Опыт, города и работодатели.`;
+
+// Полный индекс, а не только топ-5: ссылка на компанию в «свежих» обязана вести
+// на существующую страницу, а туда могут попасть работодатели вне топа.
+const companySlugs = new Map(companyIndex(rows, 60).map((item) => [item.company, item.slug]));
+const companyHref = (name: string) => {
+  const companySlug = companySlugs.get(name.trim() || "Без компании");
+  return companySlug ? `${base}company/${companySlug}/` : null;
+};
+
+const crumbs = roleCrumbs(role, slug);
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const absolute = (path: string) => new URL(`${base}${path}`, site).href.replace(/([^:])\/{2,}/g, "$1/");
+const jsonLd = [
+  collectionPage({
+    name: title,
+    description,
+    url: absolute(`role/${slug}/`),
+    items: fresh.map((entry) => ({
+      name: entry.data.title,
+      url: absolute(`vacancy/${entry.data.id}/`),
+    })),
+  }),
+  breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
+];
 ---
 
-<Base title={title} description={description} path={`/role/${slug}/`}>
+<Base title={title} description={description} path={`/role/${slug}/`} ogType="article" {jsonLd}>
   <main class="page">
+    <Breadcrumbs items={crumbs} />
     <a class="page-back" href={base}>
       <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
       К карте
@@ -286,7 +314,13 @@ const description =
               <tbody>
                 {employers.map((employer) => (
                   <tr>
-                    <td>{employer.company}</td>
+                    <td>
+                      {companyHref(employer.company) ? (
+                        <a href={companyHref(employer.company) as string}>{employer.company}</a>
+                      ) : (
+                        employer.company
+                      )}
+                    </td>
                     <td>{employer.n}</td>
                     <td>{employer.withSalary}</td>
                     <td>{Math.round(employer.share * 100)}%</td>
@@ -318,7 +352,13 @@ const description =
                     {snapshotDate(entry.data.published)}
                   </time>
                   {' · '}
-                  {entry.data.company || "компания не указана"}
+                  {companyHref(entry.data.company) ? (
+                    <a href={companyHref(entry.data.company) as string}>
+                      {entry.data.company}
+                    </a>
+                  ) : (
+                    entry.data.company || "компания не указана"
+                  )}
                   {' · '}
                   {entry.data.city}
                   {' · '}

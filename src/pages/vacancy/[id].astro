@@ -11,7 +11,13 @@ import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import VacancyNote from "../../components/VacancyNote.astro";
 import type { Related } from "../../components/VacancyNote.astro";
-import { cellFor, type Row } from "../../lib/aggregates";
+import { cellFor, companyIndex, uniqueSlugs, type Row } from "../../lib/aggregates";
+import { snapshotDate } from "../../lib/site";
+import { breadcrumbList, jobPosting } from "../../lib/schema";
+import { vacancyCrumbs } from "../../lib/crumbs";
+
+/** Must match the roles `src/pages/role/[role].astro` builds. */
+const ROLES = ["продуктовый", "данные", "BI и веб", "системный", "другое"];
 
 export async function getStaticPaths() {
   const entries = await getCollection("vacancies");
@@ -33,6 +39,13 @@ export async function getStaticPaths() {
     published: entry.data.published,
   }));
 
+  // Один индекс на весь билд: ссылка на компанию обязана вести на существующий
+  // адрес, а страница есть только при n >= 3 (`companyIndex`).
+  const companySlugs = new Map(
+    companyIndex(rows, 60).map((item) => [item.company.trim() || "Без компании", item.slug]),
+  );
+  const roleSlugs = uniqueSlugs(ROLES);
+
   return rows.map((row) => {
     const related: Related[] = [];
     const take = (candidates: typeof rows) => {
@@ -49,11 +62,23 @@ export async function getStaticPaths() {
     // Медиана ступени считается один раз на билд, а не на каждый рендер.
     const cell = cellFor(rows, { role: row.role, experience: row.experience });
 
-    return { params: { id: String(row.id) }, props: { entry: row.entry, related, cell } };
+    const companySlug = companySlugs.get(row.company.trim() || "Без компании");
+    const roleSlug = roleSlugs.get(row.role);
+
+    return {
+      params: { id: String(row.id) },
+      props: {
+        entry: row.entry,
+        related,
+        cell,
+        companyHref: companySlug ? `/company/${companySlug}/` : null,
+        roleHref: roleSlug ? `/role/${roleSlug}/` : null,
+      },
+    };
   });
 }
 
-const { entry, related, cell } = Astro.props;
+const { entry, related, cell, companyHref, roleHref } = Astro.props;
 const data = entry.data;
 const { Content } = await render(entry);
 
@@ -67,7 +92,22 @@ const salary =
 const title = `${data.title} — ${data.company || "компания не указана"}, ${data.city}`;
 const description =
   `Вакансия «${data.title}» в ${data.company || "неизвестной компании"}, ${data.city}: ` +
-  `${salary}, опыт ${data.experience}. Данные hh.ru, снимок ${data.snapshot}.`;
+  `${salary}, опыт ${data.experience}. Данные hh.ru, снимок ${snapshotDate(data.snapshot)}.`;
+
+// Крошка компании берётся из той же записи, что рендерит страницу, и только
+// если страница компании существует. Без неё крошка остаётся текстом.
+const crumbs = vacancyCrumbs(
+  data.title,
+  companyHref ? { name: data.company, href: companyHref } : null,
+);
+
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const absolute = (path: string) => new URL(`${base}${path}`, site).href.replace(/([^:])\/{2,}/g, "$1/");
+
+const jsonLd = [
+  jobPosting(data, absolute(`vacancy/${data.id}/`), description),
+  breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
+];
 ---
 
 <Base
@@ -76,8 +116,10 @@ const description =
   path={`/vacancy/${data.id}/`}
   ogImage={`/og/vacancy/${data.id}.png`}
   ogImageAlt={title}
+  ogType="article"
+  {jsonLd}
 >
-  <VacancyNote {data} {related} {cell} backHref={`${base}#v=${data.id}`}>
+  <VacancyNote {data} {related} {cell} {companyHref} {roleHref} {crumbs} backHref={`${base}#v=${data.id}`}>
     <Content />
   </VacancyNote>
 

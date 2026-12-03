@@ -6,6 +6,8 @@
  */
 import type { CollectionEntry } from "astro:content";
 import type { Cell } from "../lib/aggregates";
+import type { Crumb } from "../lib/crumbs";
+import Breadcrumbs from "./Breadcrumbs.astro";
 
 export type Related = { id: number; title: string; company: string; city: string };
 
@@ -15,8 +17,13 @@ interface Props {
   backHref: string;
   /** Ячейка роль×опыт (или ступень fallback), посчитанная в `getStaticPaths`. */
   cell: Cell | null;
+  /** Ссылка на страницу компании; `null`, если её нет (n < 3). */
+  companyHref?: string | null;
+  /** Ссылка на страницу роли. */
+  roleHref?: string | null;
+  crumbs: Crumb[];
 }
-const { data, related, backHref, cell } = Astro.props;
+const { data, related, backHref, cell, companyHref = null, roleHref = null, crumbs } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
 const nf = new Intl.NumberFormat("ru-RU");
@@ -55,10 +62,16 @@ const verdict = (() => {
     : { tone: "warn" as const, text: `вилка на ${share}% ниже медианы` };
 })();
 
-const facts: [string, string][] = [
-  ["Компания", data.company || "не указана"],
-  ["Город", data.city],
-  ["Роль", data.role],
+/** Строка факта либо ссылка: ссылка ставится только на существующую страницу. */
+type FactValue = string | { text: string; href: string };
+
+const facts: [string, FactValue][] = [
+  [
+    "Компания",
+    companyHref ? { text: data.company, href: companyHref } : data.company || "не указана",
+  ],
+  ["Город", { text: data.city, href: `${base}?city=${encodeURIComponent(data.city)}` }],
+  ["Роль", roleHref ? { text: data.role, href: roleHref } : data.role],
   ["Опыт", data.experience],
   ["Формат", data.workplace],
   ["Грейд по названию", data.grade ?? "не выведен"],
@@ -69,15 +82,27 @@ const facts: [string, string][] = [
 ---
 
 <main class="page vacancy">
+  <Breadcrumbs items={crumbs} />
   <a class="page-back" href={backHref}>
     <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
     К карте
   </a>
 
-  <p class="vacancy-company">{data.company || "Компания не указана"}</p>
+  <p class="vacancy-company">
+    {
+      companyHref ? (
+        <a href={companyHref}>{data.company || "Компания не указана"}</a>
+      ) : (
+        data.company || "Компания не указана"
+      )
+    }
+  </p>
   <h1>{data.title}</h1>
   <p class="page-lead">
-    {data.city} · {data.workplace} · опыт {data.experience} · {data.role}
+    <a href={`${base}?city=${encodeURIComponent(data.city)}`}>{data.city}</a>
+    {' · '}
+    {data.workplace} · опыт {data.experience} ·{' '}
+    {roleHref ? <a href={roleHref}>{data.role}</a> : data.role}
   </p>
 
   <div class="vacancy-facts">
@@ -85,7 +110,7 @@ const facts: [string, string][] = [
       facts.map(([label, value]) => (
         <div class="vacancy-fact">
           <span>{label}</span>
-          <b>{value}</b>
+          <b>{typeof value === "string" ? value : <a href={value.href}>{value.text}</a>}</b>
         </div>
       ))
     }

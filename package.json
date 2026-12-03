@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "prebuild": "bun run scripts/vacancy-notes.ts",
+    "prebuild": "bun run scripts/vacancy-notes.ts --prune --rebuild",
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
