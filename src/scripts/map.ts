@@ -302,7 +302,14 @@ async function boot() {
     openFromHash();
   } catch (error) {
     console.error(error);
-    $("status").textContent = "Не удалось загрузить данные карты";
+    const status = $("status");
+    status.textContent = "Не удалось загрузить данные карты";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "text-button";
+    retry.textContent = "Обновить";
+    retry.addEventListener("click", () => location.reload());
+    status.append(retry);
   }
 }
 
@@ -453,19 +460,41 @@ function renderSlices() {
   }
 }
 
-// Фон уходит в inert, иначе Tab гуляет под aria-modal.
-const shell = () => document.querySelectorAll(".topbar, .workspace");
-
+// Нативный <dialog> сам держит top-layer, inert фона и Escape.
 function openSlices() {
-  $("slices").hidden = false;
-  shell().forEach((el) => (el.inert = true));
-  $("slices-close").focus();
+  $("slices").showModal();
 }
 
 function closeSlices() {
-  $("slices").hidden = true;
-  shell().forEach((el) => (el.inert = false));
+  $("slices").close();
   $("slices-open").focus();
+}
+
+function resetFilters() {
+  state.exp.clear();
+  state.roles.clear();
+  state.formats.clear();
+  state.salaryOnly = false;
+  state.shortlistOnly = false;
+  state.query = "";
+  state.city = "";
+  state.salaryMin = 0;
+  state.salaryMax = SALARY_TOP;
+  state.sort = "relevance";
+  state.group = "none";
+  $("salary-only").checked = false;
+  $("shortlist-only").checked = false;
+  $("search").value = "";
+  $("city").value = "";
+  $("salary-min").value = "0";
+  $("salary-max").value = String(SALARY_TOP);
+  $("sort").value = "relevance";
+  $("group").value = "none";
+  updateSalaryLabel();
+  document.querySelectorAll(".chip").forEach((chip) => chip.setAttribute("aria-pressed", "false"));
+  applyFilters();
+  syncQuery();
+  fitWorld(true);
 }
 
 function applyFilters() {
@@ -602,6 +631,16 @@ function renderList() {
     empty.textContent = state.query.trim()
       ? "Ничего не нашлось. Ищем по названию, компании, городу, роли, опыту и формату — попробуйте короче."
       : "Под эти фильтры не подошла ни одна вакансия.";
+    // У пустого состояния должен быть шаг дальше; на мобиле панель с
+    // собственным «Сбросить» закрыта, поэтому кнопка нужна здесь.
+    if (hasActiveFilters(state, state.query.trim())) {
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "text-button";
+      clear.textContent = "Сбросить фильтры";
+      clear.addEventListener("click", resetFilters);
+      empty.append(" ", clear);
+    }
     list.append(empty);
   }
 
@@ -1131,32 +1170,7 @@ function bindUi() {
     syncQuery();
   });
 
-  $("reset").addEventListener("click", () => {
-    state.exp.clear();
-    state.roles.clear();
-    state.formats.clear();
-    state.salaryOnly = false;
-    state.shortlistOnly = false;
-    state.query = "";
-    state.city = "";
-    state.salaryMin = 0;
-    state.salaryMax = SALARY_TOP;
-    state.sort = "relevance";
-    state.group = "none";
-    $("salary-only").checked = false;
-    $("shortlist-only").checked = false;
-    $("search").value = "";
-    $("city").value = "";
-    $("salary-min").value = "0";
-    $("salary-max").value = String(SALARY_TOP);
-    $("sort").value = "relevance";
-    $("group").value = "none";
-    updateSalaryLabel();
-    document.querySelectorAll(".chip").forEach((chip) => chip.setAttribute("aria-pressed", "false"));
-    applyFilters();
-    syncQuery();
-    fitWorld(true);
-  });
+  $("reset").addEventListener("click", resetFilters);
 
   $("clear-city").addEventListener("click", () => {
     state.city = "";
@@ -1212,7 +1226,7 @@ function bindUi() {
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      if (!$("slices").hidden) {
+      if ($("slices").open) {
         closeSlices();
         return;
       }
@@ -1265,8 +1279,11 @@ function bindUi() {
   /* перетаскивание с инерцией */
   let drag = null;
   let inertia = 0;
+  // Слой подложки поднимается только на время жеста и выбега.
+  const setPanning = (on) => $("basemap").classList.toggle("panning", on);
   canvas.addEventListener("pointerdown", (event) => {
     canvas.setPointerCapture(event.pointerId);
+    setPanning(true);
     drag = {
       id: event.pointerId,
       x: event.clientX,
@@ -1304,6 +1321,7 @@ function bindUi() {
     const { moved, vx, vy } = drag;
     drag = null;
     if (!moved) {
+      setPanning(false);
       hitAt(event);
       return;
     }
@@ -1321,12 +1339,14 @@ function bindUi() {
       if (Math.abs(velocityX) < 4 && Math.abs(velocityY) < 4) {
         clampCamera();
         requestDraw();
+        setPanning(false);
         return;
       }
       requestDraw();
       inertia = requestAnimationFrame(glide);
     };
     if (Math.abs(vx) > 40 || Math.abs(vy) > 40) inertia = requestAnimationFrame(glide);
+    else setPanning(false);
   };
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);

@@ -1,9 +1,8 @@
 /* Reusable UI recipes — a card whose title link covers the whole card, a level
- * badge, a chip with a hue dot, a table with edge fades, and a reveal-on-scroll
- * transition.
+ * badge, a chip with a hue dot, and a table with edge fades.
  *
  * Ported from the interview-prep app: `global.css:894` (card), `:753` (chip),
- * `:1239` (badge), `:2337` (table fades), `:287` (reveal). Every colour is a
+ * `:1239` (badge), `:2337` (table fades). Every colour is a
  * token; no literal hex lives in this file.
  *
  * Names are prefixed (`.card-link`, `.chip-dot`, `.badge-level`) so they do not
@@ -217,57 +216,10 @@
       right center / 14px 100% no-repeat scroll;
 }
 
-/* ------------------------------------------------------------------ reveal */
-
-.reveal:not(button) {
-  opacity: 0;
-  transform: translateY(20px);
-  transition:
-    opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* `none`, not `translateY(0)`: an identity matrix is still a transform, and a
-   transform makes the element a containing block for `position: fixed`
-   descendants. */
-.reveal.visible:not(button) {
-  opacity: 1;
-  transform: none;
-}
-
-/* Scripting off means no IntersectionObserver, so `.visible` never arrives and
-   the content would stay invisible. */
-@media (scripting: none) {
-  .reveal:not(button) {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.reveal-delay-1 {
-  transition-delay: 0.1s;
-}
-.reveal-delay-2 {
-  transition-delay: 0.2s;
-}
-.reveal-delay-3 {
-  transition-delay: 0.3s;
-}
-.reveal-delay-4 {
-  transition-delay: 0.4s;
-}
-
 /* ------------------------------------------------------ reduced motion --- */
 
-/* Content must arrive, not merely stop moving: the reveal lands in its final
-   state and the hover nudges are dropped. */
+/* Hover nudges are dropped, the layout stays. */
 @media (prefers-reduced-motion: reduce) {
-  .reveal:not(button) {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-
   .card-link,
   .card-link-go,
   .chip-dot {
@@ -326,10 +278,5 @@
   .table-scroll {
     border: 1px solid CanvasText;
     background: none;
-  }
-
-  .reveal:not(button) {
-    opacity: 1;
-    transform: none;
   }
 }
