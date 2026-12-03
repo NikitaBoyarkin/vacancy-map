@@ -20,6 +20,14 @@ import {
 } from "../lib/filters";
 import { groupPoints, isGroupKey, isSortKey, sortPoints } from "../lib/sort";
 import { highlightRanges, prepare, rank } from "../lib/search";
+import {
+  MAX_COMPARE,
+  MIN_COMPARE,
+  buildCohorts,
+  compareTable,
+  salarySpan,
+  toCsv,
+} from "../lib/compare";
 
 const $ = (id) => document.getElementById(id);
 const fmt = new Intl.NumberFormat("ru-RU");
@@ -65,6 +73,9 @@ const state = {
   group: "none",
   markers: [],
   animation: 0,
+  /** Маркер под курсором на карте и вакансия, подсвеченная из списка. */
+  hover: null,
+  cardHover: null,
 };
 
 const canvas = $("map");
@@ -355,6 +366,7 @@ function persist() {
     /* приватный режим: шортлист живёт до перезагрузки */
   }
   $("shortlist-count").textContent = state.saved.size;
+  updateCompareButton();
 }
 
 function buildCitySelect() {
@@ -571,6 +583,12 @@ function vacancyCard(point) {
   card.dataset.id = String(point.id);
   card.setAttribute("aria-current", String(state.selected === point));
   card.addEventListener("click", () => select(point, true));
+  card.addEventListener("pointerenter", () => setCardHover(point));
+  card.addEventListener("pointerleave", () => clearCardHover(point));
+  // Фокус с клавиатуры подсвечивает так же, как курсор: список листают
+  // стрелками, и связь с картой не должна пропадать без мыши.
+  card.addEventListener("focus", () => setCardHover(point));
+  card.addEventListener("blur", () => clearCardHover(point));
 
   const title = document.createElement("span");
   title.className = "card-title";
@@ -650,6 +668,132 @@ function renderList() {
   $("more").hidden = !truncated;
 }
 
+/* ---------- подсказка на карте и связка со списком ---------- */
+
+// Курсор над канвасом. Хранится, чтобы после пересборки маркеров (зум,
+// панорама) hover можно было пересчитать по новым координатам.
+let pointer = null;
+let isPanning = false;
+let hoverKey = "";
+let tipSource = "pointer";
+let hotCard = null;
+
+function markerKey(marker) {
+  if (!marker) return "";
+  if (marker.type === "point") return `p:${marker.point.id}`;
+  if (marker.type === "city") return `c:${marker.city.name}`;
+  return `k:${Math.round(marker.x)}:${Math.round(marker.y)}`;
+}
+
+function markCard(id) {
+  if (hotCard) hotCard.classList.remove("is-map-hover");
+  hotCard = null;
+  if (id == null) return;
+  hotCard = $("list").querySelector(`[data-id="${id}"]`);
+  hotCard?.classList.add("is-map-hover");
+}
+
+function tipPay(point) {
+  return point.from || point.to || point.mid ? salarySpan(point) : "вилка не указана";
+}
+
+function fillTip(title, meta, pay) {
+  $("tip-title").textContent = title;
+  $("tip-meta").textContent = meta;
+  const payNode = $("tip-pay");
+  payNode.textContent = pay;
+  payNode.hidden = !pay;
+}
+
+function placeTip(px, py) {
+  const tip = $("map-tip");
+  tip.hidden = false;
+  const box = tip.getBoundingClientRect();
+  let left = px + 16;
+  let top = py + 16;
+  // У края карты подсказка переезжает на другую сторону курсора, а не
+  // обрезается вьюпортом.
+  if (left + box.width > width - 8) left = px - box.width - 16;
+  if (top + box.height > height - 8) top = py - box.height - 16;
+  tip.style.left = `${Math.round(Math.max(8, left))}px`;
+  tip.style.top = `${Math.round(Math.max(8, top))}px`;
+}
+
+function showTip(marker, px, py) {
+  tipSource = "pointer";
+  if (marker.type === "point") {
+    const point = marker.point;
+    fillTip(point.name, `${point.company || "—"} · ${state.cities[point.city][0]}`, tipPay(point));
+  } else if (marker.type === "city") {
+    fillTip(
+      marker.city.name,
+      `${fmt.format(marker.city.count)} вакансий`,
+      `медиана ${money(marker.city.median)}`
+    );
+  } else {
+    const points = marker.points || [];
+    const mids = points
+      .map((item) => item.mid)
+      .filter(Boolean)
+      .sort((a, b) => a - b);
+    const median = mids.length ? mids[Math.floor(mids.length / 2)] : null;
+    const cityName = points.length ? state.cities[points[0].city][0] : "";
+    fillTip(
+      `${fmt.format(points.length)} вакансий`,
+      `${cityName} · клик приблизит`,
+      median ? `медиана ${money(median)}` : ""
+    );
+  }
+  placeTip(px, py);
+}
+
+function showPointTip(point) {
+  tipSource = "card";
+  fillTip(
+    point.name,
+    `${point.company || "—"} · ${state.cities[point.city][0]}`,
+    tipPay(point)
+  );
+  placeTip(sx(point.world.x), sy(point.world.y));
+}
+
+function hideTip() {
+  $("map-tip").hidden = true;
+}
+
+function applyHover(marker, px, py) {
+  const key = markerKey(marker);
+  if (key !== hoverKey) {
+    hoverKey = key;
+    state.hover = marker;
+    requestDraw();
+    markCard(marker?.type === "point" ? marker.point.id : state.cardHover?.id ?? null);
+  }
+  if (isPanning) return;
+  if (marker) showTip(marker, px, py);
+  else if (state.cardHover) showPointTip(state.cardHover);
+  else hideTip();
+}
+
+/* Наведение на карточку списка подсвечивает точку на карте: список и карта —
+ * два вида одного множества, и курсор должен это показывать. */
+function setCardHover(point) {
+  if (state.cardHover === point) return;
+  state.cardHover = point;
+  requestDraw();
+  markCard(point.id);
+  if (!state.hover) showPointTip(point);
+}
+
+function clearCardHover(point) {
+  if (state.cardHover !== point) return;
+  state.cardHover = null;
+  requestDraw();
+  markCard(state.hover?.type === "point" ? state.hover.point.id : null);
+  if (state.hover) showTip(state.hover, state.hover.x, state.hover.y);
+  else hideTip();
+}
+
 /* ---------- отрисовка ---------- */
 
 let frame = 0;
@@ -692,6 +836,7 @@ function aggregateCities() {
         ? bucket.salaries.sort((a, b) => a - b)[Math.floor(bucket.salaries.length / 2)]
         : city[4];
       return {
+        index: bucket.index,
         name: city[0],
         count: bucket.count,
         median,
@@ -700,6 +845,27 @@ function aggregateCities() {
       };
     })
     .sort((a, b) => a.count - b.count);
+}
+
+/** Кольцо вокруг маркера под курсором или подсвеченного из списка. */
+function drawHotRing(x, y, radius) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = `rgb(${ink.stops[2].join(",")})`;
+  ctx.stroke();
+}
+
+function isHotPoint(point) {
+  return (
+    (state.hover?.type === "point" && state.hover.point === point) ||
+    state.cardHover === point
+  );
+}
+
+function isHotCity(city) {
+  if (state.hover?.type === "city" && state.hover.city.name === city.name) return true;
+  return Boolean(state.cardHover && state.cardHover.city === city.index);
 }
 
 function drawCities() {
@@ -721,6 +887,13 @@ function drawCities() {
     ctx.lineWidth = 1.2;
     ctx.strokeStyle = ink.stroke;
     ctx.stroke();
+    if (isHotCity(city)) {
+      ctx.beginPath();
+      ctx.arc(x, y, city.screen.r + 4, 0, Math.PI * 2);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = `rgb(${ink.stops[2].join(",")})`;
+      ctx.stroke();
+    }
     state.markers.push({ x, y, r: Math.max(city.screen.r, 7), type: "city", city });
   }
 
@@ -798,6 +971,7 @@ function drawPoints() {
       ctx.lineWidth = active ? 2.5 : 1.4;
       ctx.strokeStyle = active ? `rgb(${ink.stops[2].join(",")})` : ink.stroke;
       ctx.stroke();
+      if (!active && isHotPoint(point)) drawHotRing(x, y, 8);
       state.markers.push({ x, y, r: active ? 10 : 6, type: "point", point });
     }
     return;
@@ -832,6 +1006,7 @@ function drawPoints() {
       ctx.lineWidth = 1.4;
       ctx.strokeStyle = ink.stroke;
       ctx.stroke();
+      if (isHotPoint(point)) drawHotRing(bin.x, bin.y, 8);
       state.markers.push({ x: bin.x, y: bin.y, r: 7, type: "point", point });
       continue;
     }
@@ -848,7 +1023,9 @@ function drawPoints() {
     ctx.textBaseline = "middle";
     ctx.fillStyle = ink.halo;
     ctx.fillText(String(bin.points.length), bin.x, bin.y + 0.5);
-    state.markers.push({ x: bin.x, y: bin.y, r: radius + 2, type: "cluster", points: bin.points });
+    const cluster = { x: bin.x, y: bin.y, r: radius + 2, type: "cluster", points: bin.points };
+    if (hoverKey === markerKey(cluster)) drawHotRing(bin.x, bin.y, radius + 4);
+    state.markers.push(cluster);
   }
 
   if (state.selected) {
@@ -924,6 +1101,12 @@ function draw() {
     drawRings();
     drawPoints();
   }
+  // Маркеры пересобраны — сверяем hover с новыми координатами: после зума
+  // или панорамы старый маркер указывал бы уже не туда.
+  if (!isPanning) {
+    if (pointer) applyHover(hitTest(pointer.x, pointer.y), pointer.x, pointer.y);
+    else if (state.cardHover && tipSource === "card") showPointTip(state.cardHover);
+  }
 }
 
 /* ---------- выбор вакансии ---------- */
@@ -952,6 +1135,9 @@ function select(point, recenter) {
   }
   history.replaceState(null, "", `#v=${point.id}`);
   renderList();
+  // Выбор на карте должен найти карточку в списке, а не оставить читателя
+  // гадать, где она: `nearest` не дёргает панель, если карточка уже видна.
+  $("list").querySelector(`[data-id="${point.id}"]`)?.scrollIntoView({ block: "nearest" });
   requestDraw();
   if (mobile.matches) setPanel(false);
 }
@@ -1036,6 +1222,169 @@ function restoreFromUrl() {
     applyFilters();
     zoomToCity(city, false);
   }
+}
+
+/* ---------- сравнение отложенных ---------- */
+
+const compare = { ids: [], rows: [], lines: [] };
+
+function toCompareRow(point) {
+  return {
+    id: point.id,
+    name: point.name,
+    company: point.company || "",
+    city: state.cities[point.city][0],
+    role: state.roleNames[point.role] ?? "другое",
+    experience: state.experienceMeta[point.exp] ?? "",
+    workplace: point.workplace,
+    from: point.from || null,
+    to: point.to || null,
+    mid: point.mid || null,
+    published: point.published || "",
+    url: point.url || "",
+  };
+}
+
+function updateCompareButton() {
+  const button = $("compare-open");
+  if (!button) return;
+  $("compare-count").textContent = String(state.saved.size);
+  button.disabled = state.saved.size < MIN_COMPARE;
+  button.title = button.disabled ? "Отложите минимум две вакансии" : "Сравнить отложенные";
+  if ($("compare").open) renderCompare();
+}
+
+function openCompare() {
+  // По умолчанию отмечены все отложенные, но не больше лимита столбцов.
+  compare.ids = [...state.saved].slice(0, MAX_COMPARE);
+  renderCompare();
+  $("compare").showModal();
+}
+
+function closeCompare() {
+  $("compare").close();
+}
+
+function renderCompare() {
+  const rows = state.points.filter((point) => state.saved.has(point.id)).map(toCompareRow);
+  const pick = $("compare-pick");
+  const wrap = $("compare-table-wrap");
+  const csv = $("compare-csv");
+  pick.textContent = "";
+  wrap.textContent = "";
+  csv.disabled = true;
+  compare.rows = [];
+  compare.lines = [];
+
+  if (!rows.length) {
+    const empty = document.createElement("p");
+    empty.className = "compare-empty";
+    empty.textContent =
+      "Отложенных вакансий нет. Откройте вакансию на карте и нажмите «Отложить» — сравнение собирается из отложенных.";
+    wrap.append(empty);
+    return;
+  }
+
+  const atLimit = compare.ids.length >= MAX_COMPARE;
+  for (const row of rows) {
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = compare.ids.includes(row.id);
+    box.disabled = !box.checked && atLimit;
+    box.addEventListener("change", () => {
+      if (box.checked && compare.ids.length >= MAX_COMPARE) {
+        box.checked = false;
+        return;
+      }
+      compare.ids = box.checked
+        ? [...compare.ids, row.id]
+        : compare.ids.filter((id) => id !== row.id);
+      renderCompare();
+    });
+    const text = document.createElement("span");
+    text.textContent = `${row.company || "—"} · ${row.name}`;
+    label.append(box, text);
+    pick.append(label);
+  }
+
+  const chosen = rows.filter((row) => compare.ids.includes(row.id));
+  if (chosen.length < MIN_COMPARE) {
+    const hint = document.createElement("p");
+    hint.className = "compare-empty";
+    hint.textContent = `Отметьте минимум ${MIN_COMPARE} вакансии — до ${MAX_COMPARE} в одной таблице.`;
+    wrap.append(hint);
+    return;
+  }
+
+  // Когорта считается по всему снимку, а не по фильтрам карты: перцентиль
+  // должен отвечать «относительно рынка», а не «относительно текущей выборки».
+  const lines = compareTable(chosen, buildCohorts(state.points.map(toCompareRow)));
+  compare.rows = chosen;
+  compare.lines = lines;
+  wrap.append(buildCompareTable(chosen, lines));
+  csv.disabled = false;
+}
+
+function buildCompareTable(rows, lines) {
+  const table = document.createElement("table");
+  table.className = "compare-table";
+
+  const headRow = document.createElement("tr");
+  const corner = document.createElement("th");
+  corner.scope = "col";
+  corner.textContent = "Метрика";
+  headRow.append(corner);
+  for (const row of rows) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = row.company || row.name;
+    headRow.append(th);
+  }
+  const head = document.createElement("thead");
+  head.append(headRow);
+  table.append(head);
+
+  const body = document.createElement("tbody");
+  for (const line of lines) {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.textContent = line.label;
+    tr.append(th);
+    for (const cell of line.cells) {
+      const td = document.createElement("td");
+      if (cell.href) {
+        const link = document.createElement("a");
+        link.href = cell.href;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = cell.text;
+        td.append(link);
+      } else {
+        td.textContent = cell.text;
+      }
+      if (cell.tone) td.dataset.tone = cell.tone;
+      tr.append(td);
+    }
+    body.append(tr);
+  }
+  table.append(body);
+  return table;
+}
+
+function exportCompareCsv() {
+  if (!compare.rows.length) return;
+  // BOM нужен Excel на Windows: без него кириллица открывается кракозябрами.
+  const blob = new Blob([`﻿${toCsv(compare.rows, compare.lines)}`], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "vacancy-compare.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 /* ---------- события ---------- */
@@ -1216,6 +1565,13 @@ function bindUi() {
     if (event.target === $("slices")) closeSlices();
   });
 
+  $("compare-open").addEventListener("click", openCompare);
+  $("compare-close").addEventListener("click", closeCompare);
+  $("compare").addEventListener("click", (event) => {
+    if (event.target === $("compare")) closeCompare();
+  });
+  $("compare-csv").addEventListener("click", exportCompareCsv);
+
   // Theme switching lives in `src/scripts/theme.ts`; the button ships in the
   // site nav on every page. This file only repaints its canvas on `data-theme`.
 
@@ -1226,6 +1582,10 @@ function bindUi() {
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      if ($("compare").open) {
+        closeCompare();
+        return;
+      }
       if ($("slices").open) {
         closeSlices();
         return;
@@ -1259,7 +1619,22 @@ function bindUi() {
     } else if (event.key === "-") {
       zoomAt(1 / 1.3);
       event.preventDefault();
+    } else if (event.key === "Home") {
+      fitWorld(true);
+      event.preventDefault();
+    } else if (event.key === "Enter") {
+      const marker = state.hover ?? centeredMarker();
+      if (marker) {
+        activate(marker);
+        event.preventDefault();
+      }
     }
+  });
+
+  /* двойной клик — зум к точке под курсором */
+  canvas.addEventListener("dblclick", (event) => {
+    const rect = canvas.getBoundingClientRect();
+    zoomAt(2.2, event.clientX - rect.left, event.clientY - rect.top);
   });
 
   mobile.addEventListener("change", () => setPanel(false));
@@ -1280,7 +1655,11 @@ function bindUi() {
   let drag = null;
   let inertia = 0;
   // Слой подложки поднимается только на время жеста и выбега.
-  const setPanning = (on) => $("basemap").classList.toggle("panning", on);
+  const setPanning = (on) => {
+    isPanning = on;
+    $("basemap").classList.toggle("panning", on);
+    if (on) hideTip();
+  };
   canvas.addEventListener("pointerdown", (event) => {
     canvas.setPointerCapture(event.pointerId);
     setPanning(true);
@@ -1353,6 +1732,8 @@ function bindUi() {
 
   canvas.addEventListener("pointerleave", () => {
     canvas.style.cursor = "";
+    pointer = null;
+    applyHover(null, 0, 0);
   });
 
   // Смена темы меняет и подложку (CSS-переменные в SVG), и цвета канваса.
@@ -1377,17 +1758,27 @@ function hitTest(px, py) {
 
 function hoverAt(event) {
   const rect = canvas.getBoundingClientRect();
-  const marker = hitTest(event.clientX - rect.left, event.clientY - rect.top);
+  pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  const marker = hitTest(pointer.x, pointer.y);
   canvas.style.cursor = marker ? "pointer" : "";
+  applyHover(marker, pointer.x, pointer.y);
 }
 
-function hitAt(event) {
-  const rect = canvas.getBoundingClientRect();
-  const marker = hitTest(event.clientX - rect.left, event.clientY - rect.top);
-  if (!marker) {
-    if (state.selected) clearSelection();
-    return;
+/** Маркер ближе всех к центру карты — для Enter без наведения. */
+function centeredMarker() {
+  let best = null;
+  let bestDistance = Infinity;
+  for (const marker of state.markers) {
+    const distance = Math.hypot(marker.x - width / 2, marker.y - height / 2);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = marker;
+    }
   }
+  return bestDistance <= 140 ? best : null;
+}
+
+function activate(marker) {
   if (marker.type === "point") {
     select(marker.point, false);
   } else if (marker.type === "cluster") {
@@ -1395,6 +1786,18 @@ function hitAt(event) {
   } else if (marker.type === "city") {
     zoomToCity(marker.city.name);
   }
+}
+
+function hitAt(event) {
+  const rect = canvas.getBoundingClientRect();
+  const px = event.clientX - rect.left;
+  const py = event.clientY - rect.top;
+  const marker = hitTest(px, py);
+  if (!marker) {
+    if (state.selected) clearSelection();
+    return;
+  }
+  activate(marker);
 }
 
 readInk();

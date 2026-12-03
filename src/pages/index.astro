@@ -141,6 +141,11 @@ const chips = {
           <span class="mini-count" id="shortlist-count">0</span>
         </label>
 
+        <button class="secondary compare-button" id="compare-open" type="button" disabled>
+          Сравнить отложенные
+          <span class="mini-count" id="compare-count">0</span>
+        </button>
+
         <label class="field">
           <span>Город</span>
           <select id="city">
@@ -187,6 +192,12 @@ const chips = {
     <div class="map-area" id="map-area">
       <div class="basemap" id="basemap"></div>
       <canvas id="map" tabindex="0" aria-label="Карта вакансий: города и точки-вакансии"></canvas>
+
+      <div class="map-tip" id="map-tip" hidden aria-hidden="true">
+        <span class="map-tip-title" id="tip-title"></span>
+        <span class="map-tip-meta" id="tip-meta"></span>
+        <span class="map-tip-pay" id="tip-pay"></span>
+      </div>
 
       <p class="status" id="status" role="status" aria-live="polite">Загружаем карту…</p>
 
@@ -282,6 +293,26 @@ const chips = {
         <h3>Снимки рынка</h3>
         <div class="bars" id="history-chart"></div>
       </section>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="compare" aria-labelledby="compare-title">
+    <div class="modal-card compare-card">
+      <button class="close" id="compare-close" type="button" aria-label="Закрыть">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+      </button>
+      <h2 id="compare-title">Сравнение отложенных</h2>
+      <p class="modal-sub">
+        Отметьте 2–4 вакансии. Перцентиль — место медианы внутри её роли и опыта
+        по всему снимку, а не внутри текущих фильтров карты.
+      </p>
+
+      <div class="compare-pick" id="compare-pick"></div>
+      <div class="compare-table-wrap" id="compare-table-wrap"></div>
+
+      <div class="compare-actions">
+        <button class="secondary" id="compare-csv" type="button" disabled>Скачать CSV</button>
+      </div>
     </div>
   </dialog>
   </main>

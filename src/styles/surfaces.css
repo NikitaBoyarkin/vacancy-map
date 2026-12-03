@@ -272,3 +272,122 @@
   color: var(--text-muted);
 }
 
+
+/* ---------- сравнение отложенных ---------- */
+
+.compare-button {
+  width: 100%;
+  margin-top: var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.compare-button:disabled {
+  opacity: 0.5;
+}
+
+.compare-card {
+  width: min(760px, 100%);
+}
+
+.compare-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--space-4);
+}
+
+.compare-pick label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 6px 10px;
+  font-size: 0.76rem;
+  background: var(--background-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+}
+
+.compare-pick span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.compare-pick input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--data-mid);
+}
+
+.compare-pick label:has(input:disabled) {
+  opacity: 0.45;
+}
+
+.compare-table-wrap {
+  margin-top: var(--space-5);
+  overflow-x: auto;
+}
+
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-table th,
+.compare-table td {
+  padding: 7px 10px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.compare-table thead th {
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.compare-table tbody th {
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.compare-table td[data-tone="good"] {
+  color: var(--data-cool);
+}
+
+.compare-table td[data-tone="bad"] {
+  color: var(--text-muted);
+}
+
+.compare-table a {
+  color: var(--text-accent);
+}
+
+.compare-empty {
+  margin-top: var(--space-4);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.compare-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-5);
+}
+
+.compare-actions .secondary {
+  margin-top: 0;
+}
+
+.compare-actions .secondary:disabled {
+  opacity: 0.5;
+}
