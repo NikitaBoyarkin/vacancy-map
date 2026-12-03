@@ -1,6 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
-import { money, salaryCoverage, snapshotDate, stats } from "../lib/site";
+import { flowBase, money, salaryCoverage, snapshotDate, stats } from "../lib/site";
 
 const title = "Метод и ограничения — карта вакансий аналитиков";
 const description =
@@ -28,7 +28,7 @@ const snapshotLabel = snapshotDate(snapshot.generated);
     </p>
 
     <div class="card-grid">
-      <div class="card-cell"><b>{snapshot.total}</b><span>вакансий в снимке {snapshot.generated}</span></div>
+      <div class="card-cell"><b>{snapshot.total}</b><span>вакансий в снимке {snapshotLabel}</span></div>
       <div class="card-cell"><b>{snapshot.cities}</b><span>городов</span></div>
       <div class="card-cell"><b>{coverage.share}%</b><span>указывают вилку</span></div>
       <div class="card-cell"><b>{money(snapshot.median_salary)}</b><span>медианная вилка, до НДФЛ</span></div>
@@ -118,14 +118,14 @@ const snapshotLabel = snapshotDate(snapshot.generated);
       </li>
       <li>
         <strong>Возраст считается не по нашим строкам,</strong> а по счётчикам hh. Поэтому доли в
-        графе возраста относятся к 557 открытым вакансиям, а не к {snapshot.total} точкам.
+        графе возраста относятся к {flowBase()} открытым вакансиям, а не к {snapshot.total} точкам.
       </li>
     </ul>
 
     <h2>Провенанс</h2>
     <ul>
       <li>
-        Вакансии: <a href="https://hh.ru" rel="noopener">hh.ru</a>, страницы поиска, 29 ноября 2026.
+        Вакансии: <a href="https://hh.ru" rel="noopener">hh.ru</a>, страницы поиска, снимок {snapshotLabel}.
         Ссылка на каждую вакансию ведёт на hh.
       </li>
       <li>

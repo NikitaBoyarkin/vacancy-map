@@ -23,6 +23,8 @@ import { highlightRanges, prepare, rank } from "../lib/search";
 
 const $ = (id) => document.getElementById(id);
 const fmt = new Intl.NumberFormat("ru-RU");
+// Подпись даты рендерит сервер (`snapshotDate`); клиент её только читает.
+const snapshotLabel = document.querySelector("[data-snapshot-label]")?.getAttribute("data-snapshot-label") ?? "";
 const money = (value) => (value ? fmt.format(Math.round(value)) + " ₽" : "вилка не указана");
 const mobile = matchMedia("(max-width: 860px)");
 // BASE_URL has no trailing slash on a project page ("/vacancy-map").
@@ -367,7 +369,7 @@ function fillStats() {
   $("s-median").textContent = money(s.median_salary);
   $("s-remote").textContent = s.remote_share + "%";
   $("s-moscow").textContent = s.moscow_share + "%";
-  $("s-note").textContent = `Данные за ${s.generated}. Вилку указывают ${s.with_salary} из ${s.total} вакансий — медиана считается только по ним.`;
+  $("s-note").textContent = `Данные за ${snapshotLabel || s.generated}. Вилку указывают ${s.with_salary} из ${s.total} вакансий — медиана считается только по ним.`;
   // Легенда стоит на домене цветовой шкалы (80к–320к), а не на максимуме
   // видимых городов: иначе подпись обещает диапазон, которого нет.
   persist();
@@ -401,7 +403,7 @@ function renderSlices() {
   if (!dynamics) return;
 
   $("slices-sub").textContent =
-    `Снимок ${dynamics.generated}. Возраст считается по всем открытым вакансиям hh по тем же запросам, ` +
+    `Снимок ${snapshotLabel || dynamics.generated}. Возраст считается по всем открытым вакансиям hh по тем же запросам, ` +
     `что и карта; медианы — по ${state.stats.with_salary} вакансиям, где указана вилка.`;
 
   const flow = dynamics.flow || [];

@@ -39,6 +39,22 @@ export function stats(): Stats {
   return cached;
 }
 
+let cachedFlowBase: number | undefined;
+
+/** Знаменатель возрастного среза: `flowBase` из `dynamics.json`; 0, если поля нет. */
+export function flowBase(): number {
+  cachedFlowBase ??= (() => {
+    try {
+      const file = path.join(process.cwd(), "public/assets/dynamics.json");
+      const data = JSON.parse(fs.readFileSync(file, "utf-8")) as { flowBase?: number };
+      return typeof data.flowBase === "number" ? data.flowBase : 0;
+    } catch {
+      return 0;
+    }
+  })();
+  return cachedFlowBase;
+}
+
 const MONTHS = [
   "января",
   "февраля",

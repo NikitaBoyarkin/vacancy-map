@@ -42,7 +42,8 @@ const market = cell && cell.n >= 3 ? cell : null;
 const marketMedian = market?.median ?? null;
 const rub = (value: number) => `${nf.format(Math.round(value))} ₽`;
 
-/** «На уровне» — полоса ±2%: иначе любое округление читается как разрыв. */
+/** «На уровне» — полоса ±2%: иначе любое округление читается как разрыв.
+ *  Вердикт говорит о вилке вакансии, а не о читателе: страница не знает, кто её открыл. */
 const NEAR_PCT = 2;
 const verdict = (() => {
   if (!market || market.median == null || data.mid == null || data.currency !== "RUR") return null;
@@ -50,8 +51,8 @@ const verdict = (() => {
   if (Math.abs(pct) < NEAR_PCT) return { tone: "flat" as const, text: "вилка на уровне медианы" };
   const share = Math.round(Math.abs(pct));
   return pct > 0
-    ? { tone: "good" as const, text: `ваша вилка на ${share}% выше медианы` }
-    : { tone: "warn" as const, text: `ваша вилка на ${share}% ниже медианы` };
+    ? { tone: "good" as const, text: `вилка на ${share}% выше медианы` }
+    : { tone: "warn" as const, text: `вилка на ${share}% ниже медианы` };
 })();
 
 const facts: [string, string][] = [

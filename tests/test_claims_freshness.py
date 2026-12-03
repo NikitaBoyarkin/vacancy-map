@@ -1,8 +1,9 @@
 """Цифры снимка в страницах и README обязаны быть текущими, а не прошлыми.
 
-Источник истины — public/assets/stats.json. Прошлый срез обещал 579 и 585
-вакансий и дату 24 ноября: если такая цифра снова появится в тексте, страница
-врёт о снимке.
+Источник истины — public/assets/stats.json. Устаревшие значения не
+перечисляются руками: они вычисляются из `dynamics.json.history` — всё, кроме
+последнего среза, прошлое. Иначе тест сам начинает дрейфовать вместе со
+снимком (раньше он держал 579/585 и «24 ноября»).
 
 std, не pytest: у проекта нет зависимостей, а ставить pytest на машину без
 сети нельзя. Запуск: python3 -m unittest discover tests
@@ -15,29 +16,42 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 STATS = ROOT / "public" / "assets" / "stats.json"
+DYNAMICS = ROOT / "public" / "assets" / "dynamics.json"
 
 CLAIM_FILES = tuple(sorted((ROOT / "src" / "pages").rglob("*.astro"))) + (ROOT / "README.md",)
 
-# Значения прошлых срезов, которые не должны вернуться в текст.
-STALE_TOTALS = (579, 585)
-STALE_DATE = "24 ноября"
+# Тот же формат, что `snapshotDate()` в src/lib/site.ts.
+MONTHS = (
+    "января", "февраля", "марта", "апреля", "мая", "июня",
+    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+)
+
+
+def snapshot_date(iso):
+    year, month, day = iso.split("-")
+    return f"{int(day)} {MONTHS[int(month) - 1]} {year}"
 
 
 class ClaimsFreshnessTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.stats = json.loads(STATS.read_text(encoding="utf-8"))
+        cls.history = json.loads(DYNAMICS.read_text(encoding="utf-8")).get("history", [])
+        past = cls.history[:-1]
+        cls.stale_totals = tuple(count for _, count in past)
+        cls.stale_iso = tuple(iso for iso, _ in past)
+        cls.stale_dates = tuple(snapshot_date(iso) for iso in cls.stale_iso)
 
     def test_stats_is_the_current_snapshot(self):
         self.assertIn("total", self.stats)
         self.assertIn("generated", self.stats)
-        self.assertNotIn(self.stats["total"], STALE_TOTALS)
-        self.assertNotEqual(self.stats["generated"], "2026-11-24")
+        self.assertNotIn(self.stats["total"], self.stale_totals)
+        self.assertNotIn(self.stats["generated"], self.stale_iso)
 
     def test_claims_have_no_stale_totals(self):
         for path in CLAIM_FILES:
             text = path.read_text(encoding="utf-8")
-            for total in STALE_TOTALS:
+            for total in self.stale_totals:
                 with self.subTest(file=path.name, total=total):
                     self.assertIsNone(
                         re.search(rf"(?<!\d){total}(?!\d)", text),
@@ -46,12 +60,14 @@ class ClaimsFreshnessTest(unittest.TestCase):
 
     def test_claims_have_no_stale_date(self):
         for path in CLAIM_FILES:
-            with self.subTest(file=path.name):
-                self.assertNotIn(
-                    STALE_DATE,
-                    path.read_text(encoding="utf-8"),
-                    f"{path.name}: устаревшая дата снимка",
-                )
+            text = path.read_text(encoding="utf-8")
+            for date in self.stale_dates:
+                with self.subTest(file=path.name, date=date):
+                    self.assertNotIn(
+                        date,
+                        text,
+                        f"{path.name}: устаревшая дата снимка {date}",
+                    )
 
 
 # Страницы читают числа из `stats.json` через `src/lib/site.ts`. Если число
@@ -74,6 +90,10 @@ SNAPSHOT_LITERALS = (
 
 
 class SnapshotIsTheSourceTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.flow_base = json.loads(DYNAMICS.read_text(encoding="utf-8")).get("flowBase")
+
     def test_pages_import_the_snapshot_helper(self):
         for path in READS_SNAPSHOT:
             with self.subTest(file=path.name):
@@ -94,6 +114,16 @@ class SnapshotIsTheSourceTest(unittest.TestCase):
                         re.search(pattern, text),
                         f"{path.name}: число снимка вписано в разметку ({pattern})",
                     )
+
+    def test_flow_base_is_read_not_written(self):
+        # Знаменатель возрастного среза принадлежит снимку, а не разметке.
+        if not self.flow_base:
+            self.skipTest("dynamics.json без flowBase")
+        text = (ROOT / "src" / "pages" / "about.astro").read_text(encoding="utf-8")
+        self.assertIsNone(
+            re.search(rf"(?<!\d){self.flow_base}(?!\d)", text),
+            "about.astro: flowBase вписан в разметку",
+        )
 
 
 if __name__ == "__main__":
