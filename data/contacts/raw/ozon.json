@@ -1,0 +1,19 @@
+{
+  "company": "Ozon",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/ozonteam",
+      "label": "Ozon Team — канал о работе и карьере в Ozon",
+      "evidence": "https://t.me/s/ozonteam"
+    },
+    {
+      "type": "careers",
+      "value": "https://hh.ru/employer/2180",
+      "label": "Профиль работодателя Ozon на hh.ru (~5900 вакансий)",
+      "evidence": "https://hh.ru/employer/2180"
+    }
+  ],
+  "notes": "Канал @ozonteam подтверждён: 200, описание «канал о работе и карьере в Ozon», ~160 упоминаний бренда. Профиль hh.ru отдал 200 и ссылается на тот же канал. Официальные job.ozon.ru и career.ozon.ru из этой сети не открываются (000 / редирект-петля), поэтому в файл не попали; почты HR в открытых источниках не нашёл."
+}

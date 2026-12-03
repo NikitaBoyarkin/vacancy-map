@@ -1,0 +1,25 @@
+{
+  "company": "Россельхозбанк",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/RSHB_CAREER",
+      "label": "Карьерный канал «Карьера в РСХБ»",
+      "evidence": "https://t.me/RSHB_CAREER"
+    },
+    {
+      "type": "email",
+      "value": "career@rshb.ru",
+      "label": "Резюме (из описания карьерного канала)",
+      "evidence": "https://t.me/RSHB_CAREER"
+    },
+    {
+      "type": "telegram",
+      "value": "https://t.me/annie2eln",
+      "label": "Контакт по сотрудничеству (из описания канала)",
+      "evidence": "https://t.me/RSHB_CAREER"
+    }
+  ],
+  "notes": "rshb.ru/about/job не открылся из окружения (таймаут), контакты взяты из описания официального карьерного канала. Отдельные адреса кураторов стажировок в файл не вынесены — это персональные почты."
+}

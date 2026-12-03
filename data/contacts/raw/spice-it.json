@@ -1,0 +1,11 @@
+{
+  "company": "Spice IT",
+  "checked": "2026-12-04",
+  "contacts": [
+    {"type": "careers", "value": "https://spiceit.ru/vacancy/", "label": "Раздел вакансий агентства", "evidence": "https://spiceit.ru/vacancy/"},
+    {"type": "email", "value": "hello@spice-agency.ru", "label": "Общая почта агентства (отдельный HR-адрес не опубликован)", "evidence": "https://spiceit.ru/vacancy/"},
+    {"type": "telegram", "value": "https://t.me/justspiceit", "label": "Telegram-канал Spice IT — посты с вакансиями", "evidence": "https://t.me/s/justspiceit"},
+    {"type": "linkedin", "value": "https://www.linkedin.com/company/justspiceit", "label": "LinkedIn компании", "evidence": "https://spiceit.ru/vacancy/"}
+  ],
+  "notes": "Домен — spiceit.ru (не spice-it.ru). На разделе вакансий нашлись hello@spice-agency.ru, t.me/justspiceit и linkedin.com/company/justspiceit; Telegram живой (200, в ленте есть вакансии). Отдельного hr@ нет."
+}

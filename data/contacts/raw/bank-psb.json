@@ -1,0 +1,19 @@
+{
+  "company": "Банк ПСБ",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/psb_team",
+      "label": "Встречаемся в ПСБ — карьерный канал банка",
+      "evidence": "https://t.me/psb_team"
+    },
+    {
+      "type": "careers",
+      "value": "https://job.psbank.ru/",
+      "label": "Карьерный сайт ПСБ (вакансии и стажировки); ссылка подтверждена в канале @psb_team",
+      "evidence": "https://t.me/psb_team"
+    }
+  ],
+  "notes": "Канал @psb_team открылся (200), в постах есть прямые ссылки на job.psbank.ru и job.psbank.ru/vacancies/traineeship. Сам job.psbank.ru из сети проверки не открылся (таймаут). Для ИТ-вакансий поиск также указывает itpsb.ru/vacancies — не проверено."
+}

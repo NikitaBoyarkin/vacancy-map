@@ -1,0 +1,25 @@
+{
+  "company": "RWB (Wildberries & Russ)",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/rwb_career",
+      "label": "«Мы в RWB» — вакансии, истории сотрудников, жизнь команды",
+      "evidence": "https://t.me/s/rwb_career"
+    },
+    {
+      "type": "telegram",
+      "value": "https://t.me/tech_rwb",
+      "label": "RWB Тех — технический канал разработки, анонсы вакансий",
+      "evidence": "https://t.me/s/tech_rwb"
+    },
+    {
+      "type": "careers",
+      "value": "https://hh.ru/employer/87021",
+      "label": "Профиль работодателя RWB на hh.ru (~3400 вакансий, 51 в аналитике)",
+      "evidence": "https://hh.ru/employer/87021"
+    }
+  ],
+  "notes": "Оба канала подтверждены: @rwb_career — «Мы в RWB», @tech_rwb — «RWB Тех» (разработка). Профиль hh.ru отдал 200 и содержит контактный Telegram-инвайт. career.rwb.ru из этой сети не открывается (000), поэтому карьерный сайт заменён на hh-профиль. Публичной HR-почты не нашёл."
+}

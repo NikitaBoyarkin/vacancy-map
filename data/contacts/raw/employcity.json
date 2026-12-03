@@ -1,0 +1,10 @@
+{
+  "company": "Employcity",
+  "checked": "2026-12-04",
+  "contacts": [
+    {"type": "email", "value": "info@employ.city", "label": "Общая почта агентства", "evidence": "https://employ.city/contacts"},
+    {"type": "linkedin", "value": "https://www.linkedin.com/company/employ-city", "label": "Страница компании в LinkedIn", "evidence": "https://www.linkedin.com/company/employ-city"},
+    {"type": "careers", "value": "https://employ.city/vacancies", "label": "Вакансии агентства", "evidence": "https://employ.city/vacancies"}
+  ],
+  "notes": "Это кадровое агентство (IT/Digital), а не прямой работодатель. Отдельного Telegram-канала не нашёл: на сайте и в LinkedIn только почта info@employ.city и форма с выбором «Телеграм»."
+}

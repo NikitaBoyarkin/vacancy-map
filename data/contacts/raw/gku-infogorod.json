@@ -1,0 +1,19 @@
+{
+  "company": "ГКУ Инфогород",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "careers",
+      "value": "https://hh.ru/employer/2427329",
+      "label": "Профиль работодателя на hh.ru — основной канал найма",
+      "evidence": "https://hh.ru/employer/2427329"
+    },
+    {
+      "type": "email",
+      "value": "ig@it.mos.ru",
+      "label": "Общая почта ГКУ (HR-адрес не публикуется)",
+      "evidence": "https://ig.mos.ru/contacts/info/"
+    }
+  ],
+  "notes": "Собственного карьерного сайта и Telegram-канала нет: ig.mos.ru ведёт только на контакты и электронную приёмную, набор идёт через hh.ru. ig@it.mos.ru — общая приёмная, не HR."
+}

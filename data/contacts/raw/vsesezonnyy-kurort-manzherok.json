@@ -1,0 +1,9 @@
+{
+  "company": "Всесезонный курорт Манжерок",
+  "checked": "2026-12-04",
+  "contacts": [
+    {"type": "careers", "value": "https://xn--80akcrghjp.xn--p1ai/about/career", "label": "Страница «Работа и вакансии» на манжерок.рф", "evidence": "https://xn--80akcrghjp.xn--p1ai/about/career"},
+    {"type": "email", "value": "rabota@mglk.ru", "label": "Почта по вопросам трудоустройства", "evidence": "https://xn--80akcrghjp.xn--p1ai/about/career"}
+  ],
+  "notes": "Сайт — манжерок.рф (punycode xn--80akcrghjp.xn--p1ai), manzherok.ru оказался парковочной заглушкой. На карьерной странице (200) указаны rabota@mglk.ru и телефон набора; Telegram t.me/manzherok_resort — новостной канал курорта, вакансий в ленте нет, поэтому не включён."
+}

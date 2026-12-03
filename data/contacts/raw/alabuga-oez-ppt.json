@@ -1,0 +1,9 @@
+{
+  "company": "Алабуга, ОЭЗ ППТ",
+  "checked": "2026-12-04",
+  "contacts": [
+    {"type": "telegram", "value": "https://t.me/rabota_alabuga", "label": "Канал «Алабуга | Композиты | Вакансии»", "evidence": "https://t.me/s/rabota_alabuga"},
+    {"type": "careers", "value": "https://career-oez.ru/", "label": "Карьерный сайт (redirect с career.alabuga.ru)", "evidence": "https://career-oez.ru/"}
+  ],
+  "notes": "alabuga.ru и career.alabuga.ru с этой сети не открываются (таймаут), карьерный сайт подтверждён через редирект на career-oez.ru. Вакансийный Telegram @rabota_alabuga живой: 200, заголовок «Алабуга | Композиты | Вакансии», в ленте вакансии. Отдельного hr@ на доступных страницах не видно."
+}

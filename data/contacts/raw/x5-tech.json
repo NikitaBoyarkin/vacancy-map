@@ -1,0 +1,25 @@
+{
+  "company": "X5 Tech",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/x5_tech",
+      "label": "X5 Tech — горячие вакансии, митапы, команды",
+      "evidence": "https://t.me/s/x5_tech"
+    },
+    {
+      "type": "careers",
+      "value": "https://x5.tech/",
+      "label": "x5.tech — карьерный сайт X5 Tech",
+      "evidence": "https://x5.tech/"
+    },
+    {
+      "type": "email",
+      "value": "x5tech@x5.ru",
+      "label": "Почта для кандидатов, указанная на x5.tech",
+      "evidence": "https://x5.tech/"
+    }
+  ],
+  "notes": "Сайт x5.tech открылся: на нём указаны почта x5tech@x5.ru и Telegram @x5_tech; канал подтверждён (200, «Всё о технологиях в ритейле»). Отдельного канала только с вакансиями нет — вакансии идут внутри @x5_tech, плюс есть @insiderx5 про жизнь внутри X5."
+}

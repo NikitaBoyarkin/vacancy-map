@@ -1,0 +1,19 @@
+{
+  "company": "Ecom.tech",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/ecomtech_channel",
+      "label": "Официальный канал ecom.tech (в т.ч. дайджесты вакансий)",
+      "evidence": "https://t.me/ecomtech_channel"
+    },
+    {
+      "type": "careers",
+      "value": "https://career.habr.com/companies/ecom-tech",
+      "label": "Профиль компании на Хабр Карьере (контакты рекрутёров)",
+      "evidence": "https://career.habr.com/companies/ecom-tech"
+    }
+  ],
+  "notes": "ecom.tech отдаёт 403, карьерный сайт не подтверждён. В канале @ecomtech_channel публикуются дайджесты вакансий и стажировок; профиль на Хабр Карьере содержит список рекрутёров."
+}

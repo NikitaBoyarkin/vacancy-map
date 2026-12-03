@@ -582,6 +582,19 @@ mark {
   color: var(--text-muted);
 }
 
+/* Бейдж «HR»: у компании есть публичный контакт. Меньше чипа фильтра —
+   это признак, а не переключатель. */
+.card-hr {
+  padding: 0 0.3rem;
+  margin-left: 0.1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--data-cool);
+}
+
 /* Заголовок группы в списке. Sticky — потому что каталог единственный
    скроллер: без него имя группы уезжает вместе с её карточками. */
 .list-group {

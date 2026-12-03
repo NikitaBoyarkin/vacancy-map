@@ -8,6 +8,8 @@ import type { CollectionEntry } from "astro:content";
 import type { Cell } from "../lib/aggregates";
 import type { Crumb } from "../lib/crumbs";
 import Breadcrumbs from "./Breadcrumbs.astro";
+import contactsFile from "../data/contacts.json";
+import { checkedLabel, companyContacts, sortContacts, CONTACT_LABEL } from "../lib/contacts";
 
 export type Related = { id: number; title: string; company: string; city: string };
 
@@ -79,6 +81,13 @@ const facts: [string, FactValue][] = [
   ["Опубликована", data.published],
   ["Снимок", data.snapshot],
 ];
+
+/** Контакты — у компании, не у вакансии: 250 работодателей снимка имеют одну
+ *  вакансию. `null` здесь значит «не исследовали», пустой список — «искали,
+ *  публичного HR нет». Второе честнее показать, чем промолчать. */
+const companyRecord = companyContacts(contactsFile, data.company);
+const contactList = companyRecord ? sortContacts(companyRecord.contacts) : [];
+const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
 ---
 
 <main class="page vacancy">
@@ -141,6 +150,41 @@ const facts: [string, FactValue][] = [
   </p>
 
   <slot />
+
+  <section class="vacancy-contacts" aria-label="Контакты работодателя">
+    <h2>Контакты работодателя</h2>
+    {
+      contactList.length > 0 ? (
+        <>
+          <p class="vacancy-contacts-note">
+            Публичные HR-контакты компании{checkedOn ? `, проверены ${checkedOn}` : ""}. Пишите по ним
+            про любую её вакансию, не только эту.
+          </p>
+          <ul>
+            {contactList.map((contact) => (
+              <li class={`contact is-${contact.type}`}>
+                <b>{CONTACT_LABEL[contact.type]}</b>
+                <a href={contact.value} target="_blank" rel="noopener nofollow">
+                  {contact.label}
+                </a>
+                {contact.evidence !== contact.value && (
+                  <a class="contact-evidence" href={contact.evidence} target="_blank" rel="noopener nofollow">
+                    источник
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p class="vacancy-contacts-note">
+          {companyRecord
+            ? `Публичного HR-контакта у компании нет — искали${checkedOn ? ` ${checkedOn}` : ""} и не нашли. Это обычное дело для небольших работодателей: отклик через hh остаётся рабочим путём.`
+            : "Контакты этой компании ещё не собирали. Сбор идёт по работодателям с тремя и более вакансиями."}
+        </p>
+      )
+    }
+  </section>
 
   {
     related.length > 0 && (
@@ -263,5 +307,48 @@ const facts: [string, FactValue][] = [
   .vacancy-related span {
     color: var(--text-muted);
     font-size: 0.82rem;
+  }
+  .vacancy-contacts {
+    margin: 1.6rem 0 1.4rem;
+  }
+  .vacancy-contacts h2 {
+    font-size: 1.05rem;
+    margin: 0 0 0.4rem;
+  }
+  .vacancy-contacts-note {
+    margin: 0 0 0.6rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    max-width: 60ch;
+  }
+  .vacancy-contacts ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .contact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.6rem;
+    padding: 0.55rem 0.8rem;
+    background: var(--card-background);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+  }
+  .contact b {
+    font-size: 0.74rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .contact a {
+    font-weight: 500;
+  }
+  .contact-evidence {
+    color: var(--text-muted);
+    font-size: 0.8rem;
   }
 </style>

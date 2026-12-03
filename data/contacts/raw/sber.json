@@ -1,0 +1,19 @@
+{
+  "company": "СБЕР",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/careersber",
+      "label": "Карьера в Сбере! — официальный карьерный канал",
+      "evidence": "https://t.me/s/careersber"
+    },
+    {
+      "type": "careers",
+      "value": "https://rabota.sber.ru/professionally/",
+      "label": "rabota.sber.ru — вакансии для профессионалов и руководителей",
+      "evidence": "https://rabota.sber.ru/professionally/"
+    }
+  ],
+  "notes": "Канал @careersber подтверждён: 200, описание «На связи команда Сбера», свежие вакансии. Карьерный сайт rabota.sber.ru/professionally открылся и сам ссылается на @careersber. Публичной HR-почты на страницах не нашёл; хэндлы вида @sber_career и @sberbank_career — не существуют либо не имеют отношения к Сберу."
+}

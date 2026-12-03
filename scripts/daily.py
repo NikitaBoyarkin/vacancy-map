@@ -89,6 +89,10 @@ def main():
         log(f"страниц в снимке: {pages}")
 
         run([sys.executable, "data/build_web.py"])
+        # Контакты живут отдельно от снимка: их собирают research-агенты, но
+        # в файл для сборки они попадают здесь, иначе `src/data/contacts.json`
+        # расходится с `data/contacts/raw/`.
+        run([sys.executable, "scripts/build_contacts.py"])
         status["steps"].append({"step": "data"})
 
         # Astro копирует public/assets и рендерит страницы в docs/; prebuild
@@ -98,7 +102,7 @@ def main():
 
         # Коммитим только данные: рабочая копия может содержать недоделанный
         # код, и планировщик не должен тащить его в репозиторий.
-        run([GIT, "add", "-A", "--", "docs", "data", "public/assets", "src/content/vacancies"])
+        run([GIT, "add", "-A", "--", "docs", "data", "public/assets", "src/content/vacancies", "src/data"])
         staged = run([GIT, "diff", "--cached", "--name-only"]).stdout.strip()
         if not staged:
             log("данные не изменились — коммит не нужен")

@@ -1,0 +1,25 @@
+{
+  "company": "Гриндата",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/greendata_store",
+      "label": "GreenData — официальный канал компании (новости продукта, не HR)",
+      "evidence": "https://t.me/greendata_store"
+    },
+    {
+      "type": "email",
+      "value": "info@greendata.ru",
+      "label": "Общий e-mail компании (указан в профиле Хабр Карьера)",
+      "evidence": "https://career.habr.com/companies/greendata"
+    },
+    {
+      "type": "careers",
+      "value": "https://career.habr.com/companies/greendata",
+      "label": "Профиль работодателя и вакансии на Хабр Карьере",
+      "evidence": "https://career.habr.com/companies/greendata"
+    }
+  ],
+  "notes": "greendata.ru и hh.ru/employer/1993100 не открылись из сети проверки (таймаут). Канал @greendata_store открылся (200) — это новостной канал, не HR. Профиль Хабр Карьеры открылся (200), содержит info@greendata.ru и раздел вакансий компании."
+}

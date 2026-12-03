@@ -1,0 +1,19 @@
+{
+  "company": "YADRO",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "careers",
+      "value": "https://careers.yadro.com/",
+      "label": "Карьерный сайт",
+      "evidence": "https://careers.yadro.com/"
+    },
+    {
+      "type": "careers",
+      "value": "https://careers.yadro.com/vacancies",
+      "label": "Список вакансий",
+      "evidence": "https://careers.yadro.com/"
+    }
+  ],
+  "notes": "Отдельного официального Telegram-канала вакансий не нашёл: вакансии YADRO репостят сторонние каналы (getmatch, job_react). Email career@yadro.com встречается только в сторонних постах, на своём сайте не подтверждён."
+}

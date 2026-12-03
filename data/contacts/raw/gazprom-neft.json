@@ -1,0 +1,19 @@
+{
+  "company": "Газпром нефть",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/vkomande_gazpromneft",
+      "label": "Карьерный канал «В команде | Газпром нефть»",
+      "evidence": "https://t.me/vkomande_gazpromneft"
+    },
+    {
+      "type": "email",
+      "value": "Internship@gazprom-neft.ru",
+      "label": "Стажировки и сотрудничество (из описания канала)",
+      "evidence": "https://t.me/vkomande_gazpromneft"
+    }
+  ],
+  "notes": "career.gazprom-neft.ru отдаёт 403 роботу, поэтому сайт не подтверждён. Общий канал @gazpromneft_official не включён — он не карьерный."
+}

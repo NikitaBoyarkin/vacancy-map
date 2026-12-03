@@ -1,0 +1,10 @@
+{
+  "company": "«UZUM TECHNOLOGIES»",
+  "checked": "2026-12-04",
+  "contacts": [
+    {"type": "telegram", "value": "https://t.me/uzumteam", "label": "Канал Uzum Team — вакансии и найм", "evidence": "https://t.me/uzumteam"},
+    {"type": "careers", "value": "https://people.uzum.com/career/ru", "label": "Карьерный сайт Uzum People", "evidence": "https://people.uzum.com/career/ru"},
+    {"type": "linkedin", "value": "https://www.linkedin.com/company/uzum-uz/", "label": "Страница компании в LinkedIn", "evidence": "https://people.uzum.com/career/ru"}
+  ],
+  "notes": "Нашёл официальный HR-канал @uzumteam (публикует вакансии на русском и узбекском) и карьерный сайт people.uzum.com. Прямой HR-почты на сайте нет, только инвайт-ссылка в приватный Telegram-чат и LinkedIn."
+}

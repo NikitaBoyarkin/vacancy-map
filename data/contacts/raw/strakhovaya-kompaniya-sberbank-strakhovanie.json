@@ -1,0 +1,19 @@
+{
+  "company": "Страховая компания Сбербанк страхование",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "careers",
+      "value": "https://sberbankins.ru/career/",
+      "label": "Раздел «Вакансии» на официальном сайте компании",
+      "evidence": "https://sberbankins.ru/career/"
+    },
+    {
+      "type": "email",
+      "value": "ks@sberins.ru",
+      "label": "E-mail с карьерной страницы (вопросы по вакансиям)",
+      "evidence": "https://sberbankins.ru/career/"
+    }
+  ],
+  "notes": "Страница sberbankins.ru/career/ открылась (200, заголовок «Вакансии Сбербанк страхование»), на ней указан e-mail ks@sberins.ru. Собственного HR-канала в Telegram у компании не найдено; вакансии группы публикует общий канал @careersber («Карьера в Сбере!»), но в проверенной выдаче постов именно по Сбербанк страхование не было."
+}

@@ -1,0 +1,19 @@
+{
+  "company": "Красное & Белое, розничная сеть",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "careers",
+      "value": "https://krasnoeibeloe.ru/job/",
+      "label": "Раздел вакансий",
+      "evidence": "https://krasnoeibeloe.ru/job/"
+    },
+    {
+      "type": "careers",
+      "value": "https://krasnoeibeloe.ru/job/office/",
+      "label": "Офисные и IT-вакансии",
+      "evidence": "https://krasnoeibeloe.ru/job/"
+    }
+  ],
+  "notes": "HR-почты и кадрового Telegram не нашёл: @krasnoeibeloe — маркетинговый канал сети, не HR. Вакансии офиса (в т.ч. IT и аналитика) вынесены в /job/office/."
+}

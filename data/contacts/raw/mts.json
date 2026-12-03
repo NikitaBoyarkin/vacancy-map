@@ -1,0 +1,19 @@
+{
+  "company": "МТС",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/it_is_mts",
+      "label": "Это МТС | Карьера — карьерный канал Группы МТС",
+      "evidence": "https://t.me/it_is_mts"
+    },
+    {
+      "type": "telegram",
+      "value": "https://t.me/mtsbankcareer",
+      "label": "МТС Банк | Карьера — канал вакансий (МТС Банк, экосистема МТС)",
+      "evidence": "https://t.me/mtsbankcareer"
+    }
+  ],
+  "notes": "Официальный карьерный сайт job.mts.ru (и раздел /vacancies) не открылся из сети проверки (таймаут), поэтому в контакты не включён. Каналы @it_is_mts и @mtsbankcareer открылись (200), в @mtsbankcareer есть посты с вакансиями и ссылками на job.mtsbank.ru. @mtsfintech_it_recruitment существует, но постов нет."
+}

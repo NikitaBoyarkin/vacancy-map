@@ -1,0 +1,19 @@
+{
+  "company": "Правительство Москвы",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "careers",
+      "value": "https://talent.mos.ru/",
+      "label": "Карьерный портал кадровой службы Правительства Москвы; ссылка подтверждена в канале @ugskpm",
+      "evidence": "https://t.me/ugskpm"
+    },
+    {
+      "type": "telegram",
+      "value": "https://t.me/ugskpm",
+      "label": "Работа в Команде Москвы — официальный карьерный канал",
+      "evidence": "https://t.me/ugskpm"
+    }
+  ],
+  "notes": "Канал @ugskpm открылся (200), в постах прямая ссылка на talent.mos.ru. Сам talent.mos.ru из сети проверки не открылся (таймаут). Отдельных публичных HR-контактов (e-mail рекрутёра) не найдено."
+}

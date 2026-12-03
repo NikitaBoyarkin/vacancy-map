@@ -1,0 +1,19 @@
+{
+  "company": "Лента, федеральная розничная сеть",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "careers",
+      "value": "https://career.lenta.com/",
+      "label": "Карьерный сайт Ленты",
+      "evidence": "https://career.lenta.com/"
+    },
+    {
+      "type": "other",
+      "value": "https://t.me/Lenta_rabota_bot",
+      "label": "Бот подбора вакансий (@Lenta_rabota_bot)",
+      "evidence": "https://career.lenta.com/"
+    }
+  ],
+  "notes": "На career.lenta.com указаны бот @Lenta_rabota_bot и телефон 8 800 770-00-30. Канал @lenta в Telegram — новостной агрегатор, не ритейлер; lentajob.ru не резолвится."
+}

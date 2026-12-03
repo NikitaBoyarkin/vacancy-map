@@ -28,6 +28,7 @@ import {
   salarySpan,
   toCsv,
 } from "../lib/compare";
+import { companiesWithContacts } from "../lib/contacts";
 
 const $ = (id) => document.getElementById(id);
 const fmt = new Intl.NumberFormat("ru-RU");
@@ -38,6 +39,9 @@ const mobile = matchMedia("(max-width: 860px)");
 // BASE_URL has no trailing slash on a project page ("/vacancy-map").
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const asset = (name) => `${base}assets/${name}`;
+// Компании, у которых есть публичный HR-контакт: бейдж в карточке. Отдельный
+// набор, а не поле точки — контакт принадлежит компании, а точек у Ozon 33.
+let contactCompanies = new Set<string>();
 
 
 const SAVED_KEY = "vacancy-map.saved.v1";
@@ -251,12 +255,17 @@ function zoomToCity(name, animate = true) {
 
 async function boot() {
   try {
-    const [meta, data, stats, dynamics] = await Promise.all([
+    const [meta, data, stats, dynamics, contacts] = await Promise.all([
       fetch(asset("map-meta.json")).then((r) => r.json()),
       fetch(asset("vacancies.json")).then((r) => r.json()),
       fetch(asset("stats.json")).then((r) => r.json()),
       fetch(asset("dynamics.json")).then((r) => r.json()),
+      // Необязательный файл: карта без контактов остаётся картой.
+      fetch(asset("contacts.json"))
+        .then((r) => (r.ok ? r.json() : { companies: {} }))
+        .catch(() => ({ companies: {} })),
     ]);
+    contactCompanies = companiesWithContacts(contacts);
     state.meta = meta;
     state.stats = stats;
     state.dynamics = dynamics;
@@ -600,6 +609,13 @@ function vacancyCard(point) {
   sub.append(" · ");
   appendMarked(sub, state.cities[point.city][0], state.tokens);
   if (state.saved.has(point.id)) sub.append(" · отложено");
+  if (contactCompanies.has(point.company)) {
+    const hr = document.createElement("span");
+    hr.className = "card-hr";
+    hr.textContent = "HR";
+    hr.title = "У компании есть публичный HR-контакт";
+    sub.append(" ", hr);
+  }
 
   const pay = document.createElement("span");
   pay.className = "card-pay" + (point.mid ? "" : " muted");

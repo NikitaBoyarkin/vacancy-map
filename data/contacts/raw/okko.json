@@ -1,0 +1,19 @@
+{
+  "company": "Okko",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/OkkoTeam",
+      "label": "Карьерный канал Okko Team (анонсы вакансий)",
+      "evidence": "https://t.me/OkkoTeam"
+    },
+    {
+      "type": "careers",
+      "value": "https://hh.ru/employer/1375441",
+      "label": "Вакансии Okko на hh.ru",
+      "evidence": "https://hh.ru/employer/1375441"
+    }
+  ],
+  "notes": "Карьерные хосты careers.okko.tv и about.okko.tv/hr не резолвились из окружения. hr-okko@okko.tv встречался в описаниях вакансий, но подтвердить на живой странице не удалось — не включён."
+}

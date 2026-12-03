@@ -1,0 +1,761 @@
+{
+ "generated": "2026-12-04",
+ "companies": {
+  "А7-Агент": {
+   "checked": "2026-12-04",
+   "notes": "На главной странице только info@ и sales.team@a7-agent.ru, карьерного раздела и Telegram нет. hr@a7-agent.ru встречается в поисковой выдаче, но живьём не подтвердился; стажёрский лендинг tiger-a7.ru при проверке не отвечал, hh.ru отдаёт 403.",
+   "contacts": [
+    {
+     "type": "email",
+     "value": "info@a7-agent.ru",
+     "label": "Общая почта компании (отдельный HR-адрес не опубликован)",
+     "evidence": "https://a7-agent.ru/"
+    }
+   ]
+  },
+  "Алабуга, ОЭЗ ППТ": {
+   "checked": "2026-12-04",
+   "notes": "alabuga.ru и career.alabuga.ru с этой сети не открываются (таймаут), карьерный сайт подтверждён через редирект на career-oez.ru. Вакансийный Telegram @rabota_alabuga живой: 200, заголовок «Алабуга | Композиты | Вакансии», в ленте вакансии. Отдельного hr@ на доступных страницах не видно.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/rabota_alabuga",
+     "label": "Канал «Алабуга | Композиты | Вакансии»",
+     "evidence": "https://t.me/s/rabota_alabuga"
+    },
+    {
+     "type": "careers",
+     "value": "https://career-oez.ru/",
+     "label": "Карьерный сайт (redirect с career.alabuga.ru)",
+     "evidence": "https://career-oez.ru/"
+    }
+   ]
+  },
+  "Альфа-Банк": {
+   "checked": "2026-12-04",
+   "notes": "Канал @alfabank_career подтверждён: 200, описание «Рассказываем о карьере в Альфа-Банке», внутри ссылка на подборку вакансий alfa.me/sR4Qig. Сайт job.alfabank.ru из этой сети не открывается (000, SSL/сетевой блок), поэтому в контакты не включён. @alfa_career и @job_alfabank не существуют; @alfa_bank_career — неофициальный агрегатор.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/alfabank_career",
+     "label": "Карьера в Альфа-Банке — официальный карьерный канал",
+     "evidence": "https://t.me/s/alfabank_career"
+    }
+   ]
+  },
+  "АО «ОТП Банк» (JSC «OTP Bank»)": {
+   "checked": "2026-12-04",
+   "notes": "Карьерный раздел otpbank.ru закрыт JS-челленджем ServicePipe, страницу вакансий открыть не удалось. Найдены и проверены три официальных Telegram-канала, включая карьерный @otplifestyle.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/otplifestyle",
+     "label": "Карьера в ОТП Банке — официальный HR-канал",
+     "evidence": "https://t.me/otplifestyle"
+    },
+    {
+     "type": "telegram",
+     "value": "https://t.me/otp_tech",
+     "label": "ОТП Тех — IT-канал банка",
+     "evidence": "https://t.me/otp_tech"
+    },
+    {
+     "type": "telegram",
+     "value": "https://t.me/OTPyoung",
+     "label": "ОТПравная точка — канал для стажёров",
+     "evidence": "https://t.me/OTPyoung"
+    }
+   ]
+  },
+  "Банк ПСБ": {
+   "checked": "2026-12-04",
+   "notes": "Канал @psb_team открылся (200), в постах есть прямые ссылки на job.psbank.ru и job.psbank.ru/vacancies/traineeship. Сам job.psbank.ru из сети проверки не открылся (таймаут). Для ИТ-вакансий поиск также указывает itpsb.ru/vacancies — не проверено.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/psb_team",
+     "label": "Встречаемся в ПСБ — карьерный канал банка",
+     "evidence": "https://t.me/psb_team"
+    },
+    {
+     "type": "careers",
+     "value": "https://job.psbank.ru/",
+     "label": "Карьерный сайт ПСБ (вакансии и стажировки); ссылка подтверждена в канале @psb_team",
+     "evidence": "https://t.me/psb_team"
+    }
+   ]
+  },
+  "Bell Integrator": {
+   "checked": "2026-12-04",
+   "notes": "Самый полный набор из семи: карьерный Telegram-канал указан прямо на официальной странице контактов, hr@bellintegrator.ru подтверждён карточкой на Хабр Карьере. На Хабр Карьере есть имена рекрутёров (Karina Nikulshina, Anna Demina), но без публичных личных контактов.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/bellintegrator_career",
+     "label": "Карьерный канал «Карьера в Bell Integrator»",
+     "evidence": "https://bellintegrator.ru/information/contact"
+    },
+    {
+     "type": "email",
+     "value": "hr@bellintegrator.ru",
+     "label": "HR-почта",
+     "evidence": "https://career.habr.com/companies/bellintegrator"
+    },
+    {
+     "type": "careers",
+     "value": "https://bellintegrator.ru/information/careers",
+     "label": "Карьерный сайт",
+     "evidence": "https://bellintegrator.ru/information/careers"
+    }
+   ]
+  },
+  "БУРГЕР КИНГ РОССИЯ": {
+   "checked": "2026-12-04",
+   "notes": "Официальный карьерный сайт burgerkingrus.ru/rabota и hh.ru/employer/625332 не отвечали при проверке; отдельного HR-канала в Telegram не нашёл — @burgerkingrf это бренд-канал, вакансии идут через hh и dreamjob.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/burgerkingrf",
+     "label": "Официальный канал компании (не HR-канал)",
+     "evidence": "https://t.me/burgerkingrf"
+    },
+    {
+     "type": "careers",
+     "value": "https://dreamjob.ru/employers/53284/career",
+     "label": "Карьерная страница работодателя (Dream Job)",
+     "evidence": "https://dreamjob.ru/employers/53284/career"
+    }
+   ]
+  },
+  "Ecom.tech": {
+   "checked": "2026-12-04",
+   "notes": "ecom.tech отдаёт 403, карьерный сайт не подтверждён. В канале @ecomtech_channel публикуются дайджесты вакансий и стажировок; профиль на Хабр Карьере содержит список рекрутёров.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/ecomtech_channel",
+     "label": "Официальный канал ecom.tech (в т.ч. дайджесты вакансий)",
+     "evidence": "https://t.me/ecomtech_channel"
+    },
+    {
+     "type": "careers",
+     "value": "https://career.habr.com/companies/ecom-tech",
+     "label": "Профиль компании на Хабр Карьере (контакты рекрутёров)",
+     "evidence": "https://career.habr.com/companies/ecom-tech"
+    }
+   ]
+  },
+  "Employcity": {
+   "checked": "2026-12-04",
+   "notes": "Это кадровое агентство (IT/Digital), а не прямой работодатель. Отдельного Telegram-канала не нашёл: на сайте и в LinkedIn только почта info@employ.city и форма с выбором «Телеграм».",
+   "contacts": [
+    {
+     "type": "email",
+     "value": "info@employ.city",
+     "label": "Общая почта агентства",
+     "evidence": "https://employ.city/contacts"
+    },
+    {
+     "type": "linkedin",
+     "value": "https://www.linkedin.com/company/employ-city",
+     "label": "Страница компании в LinkedIn",
+     "evidence": "https://www.linkedin.com/company/employ-city"
+    },
+    {
+     "type": "careers",
+     "value": "https://employ.city/vacancies",
+     "label": "Вакансии агентства",
+     "evidence": "https://employ.city/vacancies"
+    }
+   ]
+  },
+  "Газпром нефть": {
+   "checked": "2026-12-04",
+   "notes": "career.gazprom-neft.ru отдаёт 403 роботу, поэтому сайт не подтверждён. Общий канал @gazpromneft_official не включён — он не карьерный.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/vkomande_gazpromneft",
+     "label": "Карьерный канал «В команде | Газпром нефть»",
+     "evidence": "https://t.me/vkomande_gazpromneft"
+    },
+    {
+     "type": "email",
+     "value": "Internship@gazprom-neft.ru",
+     "label": "Стажировки и сотрудничество (из описания канала)",
+     "evidence": "https://t.me/vkomande_gazpromneft"
+    }
+   ]
+  },
+  "ГКУ Инфогород": {
+   "checked": "2026-12-04",
+   "notes": "Собственного карьерного сайта и Telegram-канала нет: ig.mos.ru ведёт только на контакты и электронную приёмную, набор идёт через hh.ru. ig@it.mos.ru — общая приёмная, не HR.",
+   "contacts": [
+    {
+     "type": "careers",
+     "value": "https://hh.ru/employer/2427329",
+     "label": "Профиль работодателя на hh.ru — основной канал найма",
+     "evidence": "https://hh.ru/employer/2427329"
+    },
+    {
+     "type": "email",
+     "value": "ig@it.mos.ru",
+     "label": "Общая почта ГКУ (HR-адрес не публикуется)",
+     "evidence": "https://ig.mos.ru/contacts/info/"
+    }
+   ]
+  },
+  "Гриндата": {
+   "checked": "2026-12-04",
+   "notes": "greendata.ru и hh.ru/employer/1993100 не открылись из сети проверки (таймаут). Канал @greendata_store открылся (200) — это новостной канал, не HR. Профиль Хабр Карьеры открылся (200), содержит info@greendata.ru и раздел вакансий компании.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/greendata_store",
+     "label": "GreenData — официальный канал компании (новости продукта, не HR)",
+     "evidence": "https://t.me/greendata_store"
+    },
+    {
+     "type": "email",
+     "value": "info@greendata.ru",
+     "label": "Общий e-mail компании (указан в профиле Хабр Карьера)",
+     "evidence": "https://career.habr.com/companies/greendata"
+    },
+    {
+     "type": "careers",
+     "value": "https://career.habr.com/companies/greendata",
+     "label": "Профиль работодателя и вакансии на Хабр Карьере",
+     "evidence": "https://career.habr.com/companies/greendata"
+    }
+   ]
+  },
+  "ИЦ АЙ-ТЕКО": {
+   "checked": "2026-12-04",
+   "notes": "iteco-inno.com не резолвился из окружения. Telegram @iciteco_official — новостной канал без вакансий, поэтому не включён. HR-адрес подтверждён на живой странице Хабр Карьеры.",
+   "contacts": [
+    {
+     "type": "email",
+     "value": "ic-hr@iteco-inno.ru",
+     "label": "HR-почта для резюме (указана на Хабр Карьере)",
+     "evidence": "https://career.habr.com/companies/iteco"
+    },
+    {
+     "type": "careers",
+     "value": "https://career.habr.com/companies/iteco",
+     "label": "Профиль компании на Хабр Карьере с контактами HR",
+     "evidence": "https://career.habr.com/companies/iteco"
+    }
+   ]
+  },
+  "Иви": {
+   "checked": "2026-12-04",
+   "notes": "Канал @ivi_team открылся (200) и содержит ссылки на вакансии corp.ivi.ru (BI-аналитик, старший продуктовый аналитик). Страница вакансии corp.ivi.ru открылась (200) с hr@ivi.ru. В профиле Хабр Карьеры также указан resume@ivi.ru — не включён, чтобы не дублировать.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/ivi_team",
+     "label": "Иви team — карьерный канал с вакансиями (в т.ч. BI-аналитик, продуктовый аналитик)",
+     "evidence": "https://t.me/ivi_team"
+    },
+    {
+     "type": "careers",
+     "value": "https://corp.ivi.ru/vacancy/data-analyst-bi-analitik/",
+     "label": "Карьерный сайт corp.ivi.ru — страница вакансии BI-аналитик",
+     "evidence": "https://corp.ivi.ru/vacancy/data-analyst-bi-analitik/"
+    },
+    {
+     "type": "email",
+     "value": "hr@ivi.ru",
+     "label": "HR-почта (указана на странице вакансии)",
+     "evidence": "https://corp.ivi.ru/vacancy/data-analyst-bi-analitik/"
+    }
+   ]
+  },
+  "Китайская Строительная Компания": {
+   "checked": "2026-12-04",
+   "notes": "Официальный сайт российского подразделения — cscecru.ru (ООО «КитайСтрой»); с этой сети он не отвечает по таймауту, страница контактов подтверждена через текстовый прокси (info@cscecru.net, +7 495 982-36-22). Карьерного раздела, Telegram и LinkedIn не найдено; вакансии встречаются только на сторонних агрегаторах.",
+   "contacts": [
+    {
+     "type": "email",
+     "value": "info@cscecru.net",
+     "label": "Общая почта ООО «КитайСтрой» (HR-адрес не опубликован)",
+     "evidence": "https://cscecru.ru/контакты/"
+    }
+   ]
+  },
+  "Красное & Белое, розничная сеть": {
+   "checked": "2026-12-04",
+   "notes": "HR-почты и кадрового Telegram не нашёл: @krasnoeibeloe — маркетинговый канал сети, не HR. Вакансии офиса (в т.ч. IT и аналитика) вынесены в /job/office/.",
+   "contacts": [
+    {
+     "type": "careers",
+     "value": "https://krasnoeibeloe.ru/job/",
+     "label": "Раздел вакансий",
+     "evidence": "https://krasnoeibeloe.ru/job/"
+    },
+    {
+     "type": "careers",
+     "value": "https://krasnoeibeloe.ru/job/office/",
+     "label": "Офисные и IT-вакансии",
+     "evidence": "https://krasnoeibeloe.ru/job/"
+    }
+   ]
+  },
+  "Лента, федеральная розничная сеть": {
+   "checked": "2026-12-04",
+   "notes": "На career.lenta.com указаны бот @Lenta_rabota_bot и телефон 8 800 770-00-30. Канал @lenta в Telegram — новостной агрегатор, не ритейлер; lentajob.ru не резолвится.",
+   "contacts": [
+    {
+     "type": "careers",
+     "value": "https://career.lenta.com/",
+     "label": "Карьерный сайт Ленты",
+     "evidence": "https://career.lenta.com/"
+    },
+    {
+     "type": "other",
+     "value": "https://t.me/Lenta_rabota_bot",
+     "label": "Бот подбора вакансий (@Lenta_rabota_bot)",
+     "evidence": "https://career.lenta.com/"
+    }
+   ]
+  },
+  "МАГНИТ, Розничная сеть": {
+   "checked": "2026-12-04",
+   "notes": "rabota.magnit.ru открылся и подтверждён как карьерный портал сети. Канал @magnittech (19 постов, описание «нанимаем в команду», ведёт на magnit.tech) — единственный живой официальный канал с вакансиями, но он про IT-контур, а не про розницу. Общей HR-почты нет: на сайте только телефоны центров подбора по направлениям.",
+   "contacts": [
+    {
+     "type": "careers",
+     "value": "https://rabota.magnit.ru/",
+     "label": "rabota.magnit.ru — карьерный портал сети «Магнит»",
+     "evidence": "https://rabota.magnit.ru/"
+    },
+    {
+     "type": "telegram",
+     "value": "https://t.me/magnittech",
+     "label": "MAGNIT TECH career — IT- и аналитические вакансии группы «Магнит»",
+     "evidence": "https://t.me/s/magnittech"
+    }
+   ]
+  },
+  "Монетка, Торговая сеть": {
+   "checked": "2026-12-04",
+   "notes": "Официальный карьерный сайт career.monetka.ru и VK-группа vk.com/shop_monetka не открылись из сети проверки (таймаут). Отдельного HR-канала в Telegram нет: проверенные хэндлы (monetka_career, monetka_rabota, monetka_hr и др.) — пустые заглушки. Подтверждён профиль работодателя на Хабр Карьере со ссылкой на monetka.ru.",
+   "contacts": [
+    {
+     "type": "careers",
+     "value": "https://career.habr.com/companies/monetka",
+     "label": "Профиль работодателя и вакансии на Хабр Карьере",
+     "evidence": "https://career.habr.com/companies/monetka"
+    }
+   ]
+  },
+  "МТС": {
+   "checked": "2026-12-04",
+   "notes": "Официальный карьерный сайт job.mts.ru (и раздел /vacancies) не открылся из сети проверки (таймаут), поэтому в контакты не включён. Каналы @it_is_mts и @mtsbankcareer открылись (200), в @mtsbankcareer есть посты с вакансиями и ссылками на job.mtsbank.ru. @mtsfintech_it_recruitment существует, но постов нет.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/it_is_mts",
+     "label": "Это МТС | Карьера — карьерный канал Группы МТС",
+     "evidence": "https://t.me/it_is_mts"
+    },
+    {
+     "type": "telegram",
+     "value": "https://t.me/mtsbankcareer",
+     "label": "МТС Банк | Карьера — канал вакансий (МТС Банк, экосистема МТС)",
+     "evidence": "https://t.me/mtsbankcareer"
+    }
+   ]
+  },
+  "Okko": {
+   "checked": "2026-12-04",
+   "notes": "Карьерные хосты careers.okko.tv и about.okko.tv/hr не резолвились из окружения. hr-okko@okko.tv встречался в описаниях вакансий, но подтвердить на живой странице не удалось — не включён.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/OkkoTeam",
+     "label": "Карьерный канал Okko Team (анонсы вакансий)",
+     "evidence": "https://t.me/OkkoTeam"
+    },
+    {
+     "type": "careers",
+     "value": "https://hh.ru/employer/1375441",
+     "label": "Вакансии Okko на hh.ru",
+     "evidence": "https://hh.ru/employer/1375441"
+    }
+   ]
+  },
+  "Ozon": {
+   "checked": "2026-12-04",
+   "notes": "Канал @ozonteam подтверждён: 200, описание «канал о работе и карьере в Ozon», ~160 упоминаний бренда. Профиль hh.ru отдал 200 и ссылается на тот же канал. Официальные job.ozon.ru и career.ozon.ru из этой сети не открываются (000 / редирект-петля), поэтому в файл не попали; почты HR в открытых источниках не нашёл.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/ozonteam",
+     "label": "Ozon Team — канал о работе и карьере в Ozon",
+     "evidence": "https://t.me/s/ozonteam"
+    },
+    {
+     "type": "careers",
+     "value": "https://hh.ru/employer/2180",
+     "label": "Профиль работодателя Ozon на hh.ru (~5900 вакансий)",
+     "evidence": "https://hh.ru/employer/2180"
+    }
+   ]
+  },
+  "Правительство Москвы": {
+   "checked": "2026-12-04",
+   "notes": "Канал @ugskpm открылся (200), в постах прямая ссылка на talent.mos.ru. Сам talent.mos.ru из сети проверки не открылся (таймаут). Отдельных публичных HR-контактов (e-mail рекрутёра) не найдено.",
+   "contacts": [
+    {
+     "type": "careers",
+     "value": "https://talent.mos.ru/",
+     "label": "Карьерный портал кадровой службы Правительства Москвы; ссылка подтверждена в канале @ugskpm",
+     "evidence": "https://t.me/ugskpm"
+    },
+    {
+     "type": "telegram",
+     "value": "https://t.me/ugskpm",
+     "label": "Работа в Команде Москвы — официальный карьерный канал",
+     "evidence": "https://t.me/ugskpm"
+    }
+   ]
+  },
+  "RedLab": {
+   "checked": "2026-12-04",
+   "notes": "Искал карьерный сайт, HR-почту и Telegram. Сайт redlab.dev не отвечал из моей сети (TLS reset), поэтому hr@redlab.dev и адрес карьерной страницы подтверждены карточкой на Хабр Карьере; Telegram-канал @redlab_dev открывается и принадлежит RedLab.",
+   "contacts": [
+    {
+     "type": "email",
+     "value": "hr@redlab.dev",
+     "label": "HR-почта (указана на карточке работодателя)",
+     "evidence": "https://career.habr.com/companies/redlab"
+    },
+    {
+     "type": "telegram",
+     "value": "https://t.me/redlab_dev",
+     "label": "Канал компании RedLab",
+     "evidence": "https://t.me/redlab_dev"
+    },
+    {
+     "type": "careers",
+     "value": "https://redlab.dev/career/",
+     "label": "Карьерный сайт",
+     "evidence": "https://career.habr.com/companies/redlab"
+    }
+   ]
+  },
+  "Россельхозбанк": {
+   "checked": "2026-12-04",
+   "notes": "rshb.ru/about/job не открылся из окружения (таймаут), контакты взяты из описания официального карьерного канала. Отдельные адреса кураторов стажировок в файл не вынесены — это персональные почты.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/RSHB_CAREER",
+     "label": "Карьерный канал «Карьера в РСХБ»",
+     "evidence": "https://t.me/RSHB_CAREER"
+    },
+    {
+     "type": "email",
+     "value": "career@rshb.ru",
+     "label": "Резюме (из описания карьерного канала)",
+     "evidence": "https://t.me/RSHB_CAREER"
+    },
+    {
+     "type": "telegram",
+     "value": "https://t.me/annie2eln",
+     "label": "Контакт по сотрудничеству (из описания канала)",
+     "evidence": "https://t.me/RSHB_CAREER"
+    }
+   ]
+  },
+  "RWB (Wildberries & Russ)": {
+   "checked": "2026-12-04",
+   "notes": "Оба канала подтверждены: @rwb_career — «Мы в RWB», @tech_rwb — «RWB Тех» (разработка). Профиль hh.ru отдал 200 и содержит контактный Telegram-инвайт. career.rwb.ru из этой сети не открывается (000), поэтому карьерный сайт заменён на hh-профиль. Публичной HR-почты не нашёл.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/rwb_career",
+     "label": "«Мы в RWB» — вакансии, истории сотрудников, жизнь команды",
+     "evidence": "https://t.me/s/rwb_career"
+    },
+    {
+     "type": "telegram",
+     "value": "https://t.me/tech_rwb",
+     "label": "RWB Тех — технический канал разработки, анонсы вакансий",
+     "evidence": "https://t.me/s/tech_rwb"
+    },
+    {
+     "type": "careers",
+     "value": "https://hh.ru/employer/87021",
+     "label": "Профиль работодателя RWB на hh.ru (~3400 вакансий, 51 в аналитике)",
+     "evidence": "https://hh.ru/employer/87021"
+    }
+   ]
+  },
+  "S7 Group": {
+   "checked": "2026-12-04",
+   "notes": "s7.ru/about/vacancies/ не отвечал из моей сети, поэтому опирался на страницу S7 TechLab на Хабр Карьере: там hr_team@s7.ru, телефон +7 (495) 228-12-34 и имя Alina Nesterova (Head of recruitment and HR brand) без личного контакта.",
+   "contacts": [
+    {
+     "type": "email",
+     "value": "hr_team@s7.ru",
+     "label": "HR-команда S7 TechLab",
+     "evidence": "https://career.habr.com/companies/s7techlab/vacancies"
+    },
+    {
+     "type": "careers",
+     "value": "https://career.habr.com/companies/s7techlab/vacancies",
+     "label": "Вакансии S7 TechLab (ИТ-подразделение S7)",
+     "evidence": "https://career.habr.com/companies/s7techlab/vacancies"
+    },
+    {
+     "type": "telegram",
+     "value": "https://t.me/s7airlines",
+     "label": "Корпоративный канал S7 (не HR)",
+     "evidence": "https://career.habr.com/companies/s7techlab/vacancies"
+    }
+   ]
+  },
+  "СБЕР": {
+   "checked": "2026-12-04",
+   "notes": "Канал @careersber подтверждён: 200, описание «На связи команда Сбера», свежие вакансии. Карьерный сайт rabota.sber.ru/professionally открылся и сам ссылается на @careersber. Публичной HR-почты на страницах не нашёл; хэндлы вида @sber_career и @sberbank_career — не существуют либо не имеют отношения к Сберу.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/careersber",
+     "label": "Карьера в Сбере! — официальный карьерный канал",
+     "evidence": "https://t.me/s/careersber"
+    },
+    {
+     "type": "careers",
+     "value": "https://rabota.sber.ru/professionally/",
+     "label": "rabota.sber.ru — вакансии для профессионалов и руководителей",
+     "evidence": "https://rabota.sber.ru/professionally/"
+    }
+   ]
+  },
+  "Sintec Group": {
+   "checked": "2026-12-04",
+   "notes": "Карьерная страница содержит hr@oos.ru (юрлицо «Юнайтед Петрокемикалс») и ссылку на канал. Омонимы отброшены: sintec.uk.com — другая британская компания, @sintecgroup — «Юг-Ойл-Трейд».",
+   "contacts": [
+    {
+     "type": "careers",
+     "value": "https://sintecgroup.ru/career/vacancy/",
+     "label": "Карьера в Sintec Group",
+     "evidence": "https://sintecgroup.ru/career/vacancy/"
+    },
+    {
+     "type": "email",
+     "value": "hr@oos.ru",
+     "label": "HR-почта (указана на карьерной странице)",
+     "evidence": "https://sintecgroup.ru/career/vacancy/"
+    },
+    {
+     "type": "telegram",
+     "value": "https://t.me/SINTEC_Group",
+     "label": "Официальный канал SINTEC GROUP",
+     "evidence": "https://t.me/SINTEC_Group"
+    }
+   ]
+  },
+  "СК «Росгосстрах Жизнь»": {
+   "checked": "2026-12-04",
+   "notes": "Отдельного карьерного поддомена нет, вакансии — в разделе /vacancy на rgsl.ru. HR-почта не публикуется, официальный канал @rgs_life — маркетинговый, не HR.",
+   "contacts": [
+    {
+     "type": "careers",
+     "value": "https://rgsl.ru/vacancy",
+     "label": "Раздел вакансий на сайте компании",
+     "evidence": "https://rgsl.ru/"
+    }
+   ]
+  },
+  "Spice IT": {
+   "checked": "2026-12-04",
+   "notes": "Домен — spiceit.ru (не spice-it.ru). На разделе вакансий нашлись hello@spice-agency.ru, t.me/justspiceit и linkedin.com/company/justspiceit; Telegram живой (200, в ленте есть вакансии). Отдельного hr@ нет.",
+   "contacts": [
+    {
+     "type": "careers",
+     "value": "https://spiceit.ru/vacancy/",
+     "label": "Раздел вакансий агентства",
+     "evidence": "https://spiceit.ru/vacancy/"
+    },
+    {
+     "type": "email",
+     "value": "hello@spice-agency.ru",
+     "label": "Общая почта агентства (отдельный HR-адрес не опубликован)",
+     "evidence": "https://spiceit.ru/vacancy/"
+    },
+    {
+     "type": "telegram",
+     "value": "https://t.me/justspiceit",
+     "label": "Telegram-канал Spice IT — посты с вакансиями",
+     "evidence": "https://t.me/s/justspiceit"
+    },
+    {
+     "type": "linkedin",
+     "value": "https://www.linkedin.com/company/justspiceit",
+     "label": "LinkedIn компании",
+     "evidence": "https://spiceit.ru/vacancy/"
+    }
+   ]
+  },
+  "Страховая компания Сбербанк страхование": {
+   "checked": "2026-12-04",
+   "notes": "Страница sberbankins.ru/career/ открылась (200, заголовок «Вакансии Сбербанк страхование»), на ней указан e-mail ks@sberins.ru. Собственного HR-канала в Telegram у компании не найдено; вакансии группы публикует общий канал @careersber («Карьера в Сбере!»), но в проверенной выдаче постов именно по Сбербанк страхование не было.",
+   "contacts": [
+    {
+     "type": "careers",
+     "value": "https://sberbankins.ru/career/",
+     "label": "Раздел «Вакансии» на официальном сайте компании",
+     "evidence": "https://sberbankins.ru/career/"
+    },
+    {
+     "type": "email",
+     "value": "ks@sberins.ru",
+     "label": "E-mail с карьерной страницы (вопросы по вакансиям)",
+     "evidence": "https://sberbankins.ru/career/"
+    }
+   ]
+  },
+  "Тензор": {
+   "checked": "2026-12-04",
+   "notes": "tensor.ru/vacancies не открылся (таймаут). hr@tensor.ru подтверждён на странице контактов Saby; отдельного HR-Telegram, кроме общего @tensor_channel, не нашлось.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/tensor_channel",
+     "label": "Канал о работе в Тензоре, все вакансии — hh.ru/employer/67611",
+     "evidence": "https://t.me/tensor_channel"
+    },
+    {
+     "type": "email",
+     "value": "hr@tensor.ru",
+     "label": "HR-почта для резюме",
+     "evidence": "https://saby.ru/accounting/salary_and_employees/contacts"
+    }
+   ]
+  },
+  "«UZUM TECHNOLOGIES»": {
+   "checked": "2026-12-04",
+   "notes": "Нашёл официальный HR-канал @uzumteam (публикует вакансии на русском и узбекском) и карьерный сайт people.uzum.com. Прямой HR-почты на сайте нет, только инвайт-ссылка в приватный Telegram-чат и LinkedIn.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/uzumteam",
+     "label": "Канал Uzum Team — вакансии и найм",
+     "evidence": "https://t.me/uzumteam"
+    },
+    {
+     "type": "careers",
+     "value": "https://people.uzum.com/career/ru",
+     "label": "Карьерный сайт Uzum People",
+     "evidence": "https://people.uzum.com/career/ru"
+    },
+    {
+     "type": "linkedin",
+     "value": "https://www.linkedin.com/company/uzum-uz/",
+     "label": "Страница компании в LinkedIn",
+     "evidence": "https://people.uzum.com/career/ru"
+    }
+   ]
+  },
+  "VK": {
+   "checked": "2026-12-04",
+   "notes": "Карьерный сайт team.vk.company открылся и сам ведёт на Telegram t.me/vkjobs; канал подтверждён (200, описание «делаем ВКонтакте, ОК, Дзен, Почту, VK Play и ещё более 200 проектов»). Почты HR на главной нет. Хэндлы @vk_career / @team_vk / @vkcareer не существуют.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/vkjobs",
+     "label": "VK Team — дропы вакансий по 200+ проектам",
+     "evidence": "https://t.me/s/vkjobs"
+    },
+    {
+     "type": "careers",
+     "value": "https://team.vk.company/",
+     "label": "team.vk.company — карьерный сайт VK",
+     "evidence": "https://team.vk.company/"
+    }
+   ]
+  },
+  "Всесезонный курорт Манжерок": {
+   "checked": "2026-12-04",
+   "notes": "Сайт — манжерок.рф (punycode xn--80akcrghjp.xn--p1ai), manzherok.ru оказался парковочной заглушкой. На карьерной странице (200) указаны rabota@mglk.ru и телефон набора; Telegram t.me/manzherok_resort — новостной канал курорта, вакансий в ленте нет, поэтому не включён.",
+   "contacts": [
+    {
+     "type": "careers",
+     "value": "https://xn--80akcrghjp.xn--p1ai/about/career",
+     "label": "Страница «Работа и вакансии» на манжерок.рф",
+     "evidence": "https://xn--80akcrghjp.xn--p1ai/about/career"
+    },
+    {
+     "type": "email",
+     "value": "rabota@mglk.ru",
+     "label": "Почта по вопросам трудоустройства",
+     "evidence": "https://xn--80akcrghjp.xn--p1ai/about/career"
+    }
+   ]
+  },
+  "X5 Tech": {
+   "checked": "2026-12-04",
+   "notes": "Сайт x5.tech открылся: на нём указаны почта x5tech@x5.ru и Telegram @x5_tech; канал подтверждён (200, «Всё о технологиях в ритейле»). Отдельного канала только с вакансиями нет — вакансии идут внутри @x5_tech, плюс есть @insiderx5 про жизнь внутри X5.",
+   "contacts": [
+    {
+     "type": "telegram",
+     "value": "https://t.me/x5_tech",
+     "label": "X5 Tech — горячие вакансии, митапы, команды",
+     "evidence": "https://t.me/s/x5_tech"
+    },
+    {
+     "type": "careers",
+     "value": "https://x5.tech/",
+     "label": "x5.tech — карьерный сайт X5 Tech",
+     "evidence": "https://x5.tech/"
+    },
+    {
+     "type": "email",
+     "value": "x5tech@x5.ru",
+     "label": "Почта для кандидатов, указанная на x5.tech",
+     "evidence": "https://x5.tech/"
+    }
+   ]
+  },
+  "Xsolla": {
+   "checked": "2026-12-04",
+   "notes": "Официального карьерного Telegram-канала нет, вакансии живут на Lever. Рекрутёрские email на сайте не публикуются.",
+   "contacts": [
+    {
+     "type": "careers",
+     "value": "https://xsolla.com/careers",
+     "label": "Карьерный сайт",
+     "evidence": "https://xsolla.com/careers"
+    },
+    {
+     "type": "other",
+     "value": "https://jobs.lever.co/xsolla",
+     "label": "Job board (Lever ATS)",
+     "evidence": "https://jobs.lever.co/xsolla"
+    }
+   ]
+  },
+  "YADRO": {
+   "checked": "2026-12-04",
+   "notes": "Отдельного официального Telegram-канала вакансий не нашёл: вакансии YADRO репостят сторонние каналы (getmatch, job_react). Email career@yadro.com встречается только в сторонних постах, на своём сайте не подтверждён.",
+   "contacts": [
+    {
+     "type": "careers",
+     "value": "https://careers.yadro.com/",
+     "label": "Карьерный сайт",
+     "evidence": "https://careers.yadro.com/"
+    },
+    {
+     "type": "careers",
+     "value": "https://careers.yadro.com/vacancies",
+     "label": "Список вакансий",
+     "evidence": "https://careers.yadro.com/"
+    }
+   ]
+  }
+ }
+}

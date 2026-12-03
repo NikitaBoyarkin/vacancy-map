@@ -1,0 +1,19 @@
+{
+  "company": "VK",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/vkjobs",
+      "label": "VK Team — дропы вакансий по 200+ проектам",
+      "evidence": "https://t.me/s/vkjobs"
+    },
+    {
+      "type": "careers",
+      "value": "https://team.vk.company/",
+      "label": "team.vk.company — карьерный сайт VK",
+      "evidence": "https://team.vk.company/"
+    }
+  ],
+  "notes": "Карьерный сайт team.vk.company открылся и сам ведёт на Telegram t.me/vkjobs; канал подтверждён (200, описание «делаем ВКонтакте, ОК, Дзен, Почту, VK Play и ещё более 200 проектов»). Почты HR на главной нет. Хэндлы @vk_career / @team_vk / @vkcareer не существуют."
+}

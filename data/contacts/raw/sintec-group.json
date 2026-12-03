@@ -1,0 +1,25 @@
+{
+  "company": "Sintec Group",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "careers",
+      "value": "https://sintecgroup.ru/career/vacancy/",
+      "label": "Карьера в Sintec Group",
+      "evidence": "https://sintecgroup.ru/career/vacancy/"
+    },
+    {
+      "type": "email",
+      "value": "hr@oos.ru",
+      "label": "HR-почта (указана на карьерной странице)",
+      "evidence": "https://sintecgroup.ru/career/vacancy/"
+    },
+    {
+      "type": "telegram",
+      "value": "https://t.me/SINTEC_Group",
+      "label": "Официальный канал SINTEC GROUP",
+      "evidence": "https://t.me/SINTEC_Group"
+    }
+  ],
+  "notes": "Карьерная страница содержит hr@oos.ru (юрлицо «Юнайтед Петрокемикалс») и ссылку на канал. Омонимы отброшены: sintec.uk.com — другая британская компания, @sintecgroup — «Юг-Ойл-Трейд»."
+}

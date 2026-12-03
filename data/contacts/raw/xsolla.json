@@ -1,0 +1,19 @@
+{
+  "company": "Xsolla",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "careers",
+      "value": "https://xsolla.com/careers",
+      "label": "Карьерный сайт",
+      "evidence": "https://xsolla.com/careers"
+    },
+    {
+      "type": "other",
+      "value": "https://jobs.lever.co/xsolla",
+      "label": "Job board (Lever ATS)",
+      "evidence": "https://jobs.lever.co/xsolla"
+    }
+  ],
+  "notes": "Официального карьерного Telegram-канала нет, вакансии живут на Lever. Рекрутёрские email на сайте не публикуются."
+}

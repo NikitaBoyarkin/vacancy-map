@@ -1,0 +1,10 @@
+{
+  "company": "RedLab",
+  "checked": "2026-12-04",
+  "contacts": [
+    {"type": "email", "value": "hr@redlab.dev", "label": "HR-почта (указана на карточке работодателя)", "evidence": "https://career.habr.com/companies/redlab"},
+    {"type": "telegram", "value": "https://t.me/redlab_dev", "label": "Канал компании RedLab", "evidence": "https://t.me/redlab_dev"},
+    {"type": "careers", "value": "https://redlab.dev/career/", "label": "Карьерный сайт", "evidence": "https://career.habr.com/companies/redlab"}
+  ],
+  "notes": "Искал карьерный сайт, HR-почту и Telegram. Сайт redlab.dev не отвечал из моей сети (TLS reset), поэтому hr@redlab.dev и адрес карьерной страницы подтверждены карточкой на Хабр Карьере; Telegram-канал @redlab_dev открывается и принадлежит RedLab."
+}

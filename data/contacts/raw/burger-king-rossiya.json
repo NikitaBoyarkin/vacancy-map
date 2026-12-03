@@ -1,0 +1,9 @@
+{
+  "company": "БУРГЕР КИНГ РОССИЯ",
+  "checked": "2026-12-04",
+  "contacts": [
+    {"type": "telegram", "value": "https://t.me/burgerkingrf", "label": "Официальный канал компании (не HR-канал)", "evidence": "https://t.me/burgerkingrf"},
+    {"type": "careers", "value": "https://dreamjob.ru/employers/53284/career", "label": "Карьерная страница работодателя (Dream Job)", "evidence": "https://dreamjob.ru/employers/53284/career"}
+  ],
+  "notes": "Официальный карьерный сайт burgerkingrus.ru/rabota и hh.ru/employer/625332 не отвечали при проверке; отдельного HR-канала в Telegram не нашёл — @burgerkingrf это бренд-канал, вакансии идут через hh и dreamjob."
+}

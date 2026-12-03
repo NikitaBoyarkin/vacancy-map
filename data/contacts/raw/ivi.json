@@ -1,0 +1,25 @@
+{
+  "company": "Иви",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/ivi_team",
+      "label": "Иви team — карьерный канал с вакансиями (в т.ч. BI-аналитик, продуктовый аналитик)",
+      "evidence": "https://t.me/ivi_team"
+    },
+    {
+      "type": "careers",
+      "value": "https://corp.ivi.ru/vacancy/data-analyst-bi-analitik/",
+      "label": "Карьерный сайт corp.ivi.ru — страница вакансии BI-аналитик",
+      "evidence": "https://corp.ivi.ru/vacancy/data-analyst-bi-analitik/"
+    },
+    {
+      "type": "email",
+      "value": "hr@ivi.ru",
+      "label": "HR-почта (указана на странице вакансии)",
+      "evidence": "https://corp.ivi.ru/vacancy/data-analyst-bi-analitik/"
+    }
+  ],
+  "notes": "Канал @ivi_team открылся (200) и содержит ссылки на вакансии corp.ivi.ru (BI-аналитик, старший продуктовый аналитик). Страница вакансии corp.ivi.ru открылась (200) с hr@ivi.ru. В профиле Хабр Карьеры также указан resume@ivi.ru — не включён, чтобы не дублировать."
+}

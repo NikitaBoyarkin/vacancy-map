@@ -1,0 +1,13 @@
+{
+  "company": "Альфа-Банк",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/alfabank_career",
+      "label": "Карьера в Альфа-Банке — официальный карьерный канал",
+      "evidence": "https://t.me/s/alfabank_career"
+    }
+  ],
+  "notes": "Канал @alfabank_career подтверждён: 200, описание «Рассказываем о карьере в Альфа-Банке», внутри ссылка на подборку вакансий alfa.me/sR4Qig. Сайт job.alfabank.ru из этой сети не открывается (000, SSL/сетевой блок), поэтому в контакты не включён. @alfa_career и @job_alfabank не существуют; @alfa_bank_career — неофициальный агрегатор."
+}

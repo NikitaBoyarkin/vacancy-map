@@ -1,0 +1,10 @@
+{
+  "company": "Bell Integrator",
+  "checked": "2026-12-04",
+  "contacts": [
+    {"type": "telegram", "value": "https://t.me/bellintegrator_career", "label": "Карьерный канал «Карьера в Bell Integrator»", "evidence": "https://bellintegrator.ru/information/contact"},
+    {"type": "email", "value": "hr@bellintegrator.ru", "label": "HR-почта", "evidence": "https://career.habr.com/companies/bellintegrator"},
+    {"type": "careers", "value": "https://bellintegrator.ru/information/careers", "label": "Карьерный сайт", "evidence": "https://bellintegrator.ru/information/careers"}
+  ],
+  "notes": "Самый полный набор из семи: карьерный Telegram-канал указан прямо на официальной странице контактов, hr@bellintegrator.ru подтверждён карточкой на Хабр Карьере. На Хабр Карьере есть имена рекрутёров (Karina Nikulshina, Anna Demina), но без публичных личных контактов."
+}

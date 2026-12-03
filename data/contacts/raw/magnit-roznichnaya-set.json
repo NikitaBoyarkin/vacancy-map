@@ -1,0 +1,19 @@
+{
+  "company": "МАГНИТ, Розничная сеть",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "careers",
+      "value": "https://rabota.magnit.ru/",
+      "label": "rabota.magnit.ru — карьерный портал сети «Магнит»",
+      "evidence": "https://rabota.magnit.ru/"
+    },
+    {
+      "type": "telegram",
+      "value": "https://t.me/magnittech",
+      "label": "MAGNIT TECH career — IT- и аналитические вакансии группы «Магнит»",
+      "evidence": "https://t.me/s/magnittech"
+    }
+  ],
+  "notes": "rabota.magnit.ru открылся и подтверждён как карьерный портал сети. Канал @magnittech (19 постов, описание «нанимаем в команду», ведёт на magnit.tech) — единственный живой официальный канал с вакансиями, но он про IT-контур, а не про розницу. Общей HR-почты нет: на сайте только телефоны центров подбора по направлениям."
+}

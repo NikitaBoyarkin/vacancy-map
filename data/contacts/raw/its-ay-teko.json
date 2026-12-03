@@ -1,0 +1,19 @@
+{
+  "company": "ИЦ АЙ-ТЕКО",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "email",
+      "value": "ic-hr@iteco-inno.ru",
+      "label": "HR-почта для резюме (указана на Хабр Карьере)",
+      "evidence": "https://career.habr.com/companies/iteco"
+    },
+    {
+      "type": "careers",
+      "value": "https://career.habr.com/companies/iteco",
+      "label": "Профиль компании на Хабр Карьере с контактами HR",
+      "evidence": "https://career.habr.com/companies/iteco"
+    }
+  ],
+  "notes": "iteco-inno.com не резолвился из окружения. Telegram @iciteco_official — новостной канал без вакансий, поэтому не включён. HR-адрес подтверждён на живой странице Хабр Карьеры."
+}

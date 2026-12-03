@@ -1,0 +1,25 @@
+{
+  "company": "АО «ОТП Банк» (JSC «OTP Bank»)",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/otplifestyle",
+      "label": "Карьера в ОТП Банке — официальный HR-канал",
+      "evidence": "https://t.me/otplifestyle"
+    },
+    {
+      "type": "telegram",
+      "value": "https://t.me/otp_tech",
+      "label": "ОТП Тех — IT-канал банка",
+      "evidence": "https://t.me/otp_tech"
+    },
+    {
+      "type": "telegram",
+      "value": "https://t.me/OTPyoung",
+      "label": "ОТПравная точка — канал для стажёров",
+      "evidence": "https://t.me/OTPyoung"
+    }
+  ],
+  "notes": "Карьерный раздел otpbank.ru закрыт JS-челленджем ServicePipe, страницу вакансий открыть не удалось. Найдены и проверены три официальных Telegram-канала, включая карьерный @otplifestyle."
+}

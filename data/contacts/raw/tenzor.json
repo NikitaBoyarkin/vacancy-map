@@ -1,0 +1,19 @@
+{
+  "company": "Тензор",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "telegram",
+      "value": "https://t.me/tensor_channel",
+      "label": "Канал о работе в Тензоре, все вакансии — hh.ru/employer/67611",
+      "evidence": "https://t.me/tensor_channel"
+    },
+    {
+      "type": "email",
+      "value": "hr@tensor.ru",
+      "label": "HR-почта для резюме",
+      "evidence": "https://saby.ru/accounting/salary_and_employees/contacts"
+    }
+  ],
+  "notes": "tensor.ru/vacancies не открылся (таймаут). hr@tensor.ru подтверждён на странице контактов Saby; отдельного HR-Telegram, кроме общего @tensor_channel, не нашлось."
+}

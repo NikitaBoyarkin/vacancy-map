@@ -1,0 +1,10 @@
+{
+  "company": "S7 Group",
+  "checked": "2026-12-04",
+  "contacts": [
+    {"type": "email", "value": "hr_team@s7.ru", "label": "HR-команда S7 TechLab", "evidence": "https://career.habr.com/companies/s7techlab/vacancies"},
+    {"type": "careers", "value": "https://career.habr.com/companies/s7techlab/vacancies", "label": "Вакансии S7 TechLab (ИТ-подразделение S7)", "evidence": "https://career.habr.com/companies/s7techlab/vacancies"},
+    {"type": "telegram", "value": "https://t.me/s7airlines", "label": "Корпоративный канал S7 (не HR)", "evidence": "https://career.habr.com/companies/s7techlab/vacancies"}
+  ],
+  "notes": "s7.ru/about/vacancies/ не отвечал из моей сети, поэтому опирался на страницу S7 TechLab на Хабр Карьере: там hr_team@s7.ru, телефон +7 (495) 228-12-34 и имя Alina Nesterova (Head of recruitment and HR brand) без личного контакта."
+}

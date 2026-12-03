@@ -1,0 +1,13 @@
+{
+  "company": "Монетка, Торговая сеть",
+  "checked": "2026-12-04",
+  "contacts": [
+    {
+      "type": "careers",
+      "value": "https://career.habr.com/companies/monetka",
+      "label": "Профиль работодателя и вакансии на Хабр Карьере",
+      "evidence": "https://career.habr.com/companies/monetka"
+    }
+  ],
+  "notes": "Официальный карьерный сайт career.monetka.ru и VK-группа vk.com/shop_monetka не открылись из сети проверки (таймаут). Отдельного HR-канала в Telegram нет: проверенные хэндлы (monetka_career, monetka_rabota, monetka_hr и др.) — пустые заглушки. Подтверждён профиль работодателя на Хабр Карьере со ссылкой на monetka.ru."
+}
