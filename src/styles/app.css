@@ -260,8 +260,17 @@ mark {
 }
 
 .panel-toggle {
-  display: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 var(--space-3);
+  background: var(--background-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font-size: 0.82rem;
 }
+
 
 /* Theme toggle — one glyph per theme, CSS on the `data-theme` attribute the
    pre-paint script already writes, so no JavaScript runs for the icon. */
@@ -306,19 +315,24 @@ mark {
   position: relative;
   flex: 1;
   display: grid;
-  grid-template-columns: var(--sidebar-w) 1fr;
+  grid-template-columns: auto 1fr;
   min-height: 0;
 }
 
 .catalog {
-  display: flex;
+  display: none;
   flex-direction: column;
+  width: var(--sidebar-w);
   min-height: 0;
   overflow-y: auto;
   background: var(--background-secondary);
   border-right: 1px solid var(--border-color);
   scrollbar-width: thin;
   scrollbar-color: var(--border-color) transparent;
+}
+
+.catalog.open {
+  display: flex;
 }
 
 .block {
@@ -621,6 +635,7 @@ mark {
 
 .map-area {
   position: relative;
+  grid-column: 2;
   overflow: hidden;
   background: var(--map-sea);
 }
@@ -688,8 +703,7 @@ mark {
   gap: 6px;
 }
 
-.tools button,
-.icon-button {
+.tools button {
   display: grid;
   place-items: center;
   width: 34px;
@@ -700,15 +714,14 @@ mark {
   color: var(--text-normal);
 }
 
-.tools button:hover,
-.icon-button:hover {
+.tools button:hover {
   color: var(--text-accent);
   border-color: var(--text-accent);
 }
 
 .legend {
   position: absolute;
-  left: var(--space-4);
+  right: var(--space-4);
   bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
   max-width: 264px;
   padding: 10px 12px;
@@ -928,18 +941,6 @@ mark {
     display: none;
   }
 
-  .panel-toggle {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 36px;
-    padding: 0 var(--space-3);
-    background: var(--background-tertiary);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    font-size: 0.82rem;
-  }
-
   .search {
     max-width: none;
   }
@@ -952,7 +953,12 @@ mark {
     grid-template-columns: 1fr;
   }
 
+  .map-area {
+    grid-column: 1;
+  }
+
   .catalog {
+    display: flex;
     position: absolute;
     z-index: var(--z-panel);
     inset: 0 auto 0 0;
@@ -994,6 +1000,7 @@ mark {
 
   .legend {
     left: var(--space-2);
+    right: auto;
     bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
     max-width: 200px;
   }
@@ -1008,8 +1015,7 @@ mark {
 @media (pointer: coarse) {
   .chip,
   .theme-toggle,
-  .tools button,
-  .icon-button {
+  .tools button {
     min-height: 44px;
     min-width: 44px;
   }
