@@ -155,6 +155,19 @@
   padding: var(--space-10) var(--space-5) var(--space-12);
 }
 
+/* Доска `/company/` на всю ширину окна: колонки делят экран, но шапка
+   остаётся читаемой колонкой — строка на 1600px читается хуже, чем на 46rem. */
+.page--wide {
+  max-width: none;
+  padding-inline: clamp(var(--space-5), 3vw, var(--space-10));
+}
+
+.page--wide h1,
+.page--wide .page-lead,
+.page--wide .company-links {
+  max-width: 46rem;
+}
+
 .page-back {
   display: inline-flex;
   align-items: center;

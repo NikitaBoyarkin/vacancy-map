@@ -1,0 +1,239 @@
+/**
+ * Доска работодателей `/company/`: группировки и сортировки индекса компаний.
+ * Чистые функции без DOM и без `fs` — порядок и границы групп проверяются
+ * bun-тестом, а не глазами в браузере.
+ *
+ * Три правила дороже остальных:
+ *   - границы групп фиксированы и подписаны ими же (`3–5`, `100–150 тыс.`):
+ *     компания попадает в группу по числу, а не по ранжиру, иначе соседние
+ *     группы перетекают друг в друга при каждой замене снимка;
+ *   - медиана `null` (вилок меньше трёх) уезжает в конец в обе стороны
+ *     сортировки — тот же принцип, что у вилки в `sort.ts`;
+ *   - группировка не спорит с сортировкой: группы режут уже отсортированный
+ *     список и сохраняют порядок внутри себя.
+ */
+
+import type { CompanyEntry } from "./aggregates";
+
+/** Реэкспорт: страница импортирует тип из этого модуля, чтобы не тянуть агрегаты. */
+export type { CompanyEntry };
+
+export type CompanyGroupKey = "size" | "median" | "coverage" | "letter" | "none";
+
+export type CompanySortKey =
+  | "vacancies-desc"
+  | "vacancies-asc"
+  | "median-desc"
+  | "median-asc"
+  | "coverage-desc"
+  | "name";
+
+export const COMPANY_GROUPS: readonly { value: CompanyGroupKey; label: string }[] = [
+  { value: "size", label: "По числу вакансий" },
+  { value: "median", label: "По медиане вилки" },
+  { value: "coverage", label: "По доле с вилкой" },
+  { value: "letter", label: "По первой букве" },
+  { value: "none", label: "Без группировки" },
+];
+
+export const COMPANY_SORTS: readonly { value: CompanySortKey; label: string }[] = [
+  { value: "vacancies-desc", label: "Вакансий: больше" },
+  { value: "vacancies-asc", label: "Вакансий: меньше" },
+  { value: "median-desc", label: "Медиана: больше" },
+  { value: "median-asc", label: "Медиана: меньше" },
+  { value: "coverage-desc", label: "Доля с вилкой: больше" },
+  { value: "name", label: "Название: А→Я" },
+];
+
+const GROUP_KEYS = COMPANY_GROUPS.map((row) => row.value);
+const SORT_KEYS = COMPANY_SORTS.map((row) => row.value);
+
+export function isCompanyGroup(value: string): value is CompanyGroupKey {
+  return (GROUP_KEYS as string[]).includes(value);
+}
+
+export function isCompanySort(value: string): value is CompanySortKey {
+  return (SORT_KEYS as string[]).includes(value);
+}
+
+/**
+ * Русские формы слова: 1 компания, 2 компании, 5 компаний, 11 компаний,
+ * 21 компания. Число 11–14 — всегда «компаний», поэтому проверка идёт по
+ * остатку от 100 раньше, чем по остатку от 10.
+ */
+function plural(count: number, one: string, few: string, many: string): string {
+  const mod100 = Math.abs(count) % 100;
+  const mod10 = Math.abs(count) % 10;
+  if (mod100 >= 11 && mod100 <= 14) return many;
+  if (mod10 === 1) return one;
+  if (mod10 >= 2 && mod10 <= 4) return few;
+  return many;
+}
+
+export function companiesWord(count: number): string {
+  return plural(count, "компания", "компании", "компаний");
+}
+
+export function vacanciesWord(count: number): string {
+  return plural(count, "вакансия", "вакансии", "вакансий");
+}
+
+/** Название компании без учёта регистра и «ё» — как в фильтре таблицы. */
+function byName(a: CompanyEntry, b: CompanyEntry): number {
+  return a.company.localeCompare(b.company, "ru") || a.slug.localeCompare(b.slug);
+}
+
+/** Пустое число (нет медианы) в конце в обе стороны. */
+function compareNullable(av: number | null, bv: number | null, dir: 1 | -1): number {
+  if (av === null && bv === null) return 0;
+  if (av === null) return 1;
+  if (bv === null) return -1;
+  return (av - bv) * dir;
+}
+
+/** Доля вакансий с вилкой: 0..1, деления на ноль нет — компании без вакансий не доходят. */
+function coverageOf(entry: CompanyEntry): number {
+  return entry.n > 0 ? entry.withSalary / entry.n : 0;
+}
+
+export function compareCompanies(
+  key: CompanySortKey,
+): (a: CompanyEntry, b: CompanyEntry) => number {
+  switch (key) {
+    case "vacancies-desc":
+      return (a, b) => b.n - a.n || byName(a, b);
+    case "vacancies-asc":
+      return (a, b) => a.n - b.n || byName(a, b);
+    case "median-desc":
+      return (a, b) => compareNullable(a.median, b.median, -1) || byName(a, b);
+    case "median-asc":
+      return (a, b) => compareNullable(a.median, b.median, 1) || byName(a, b);
+    case "coverage-desc":
+      return (a, b) => coverageOf(b) - coverageOf(a) || byName(a, b);
+    case "name":
+      return byName;
+  }
+}
+
+type Band = { id: string; label: string; upTo: number };
+
+/**
+ * Полосы снимка. `upTo` — верхняя граница включительно для числа вакансий и
+ * строгая для медианы и доли: 150 000 ₽ ещё «100–150 тыс.», а ровно 25%
+ * уже «25–50%».
+ */
+const SIZE_BANDS: readonly Band[] = [
+  { id: "size-3-5", label: "3–5 вакансий", upTo: 5 },
+  { id: "size-6-10", label: "6–10 вакансий", upTo: 10 },
+  { id: "size-11", label: "11 и больше", upTo: Number.POSITIVE_INFINITY },
+];
+
+const MEDIAN_BANDS: readonly Band[] = [
+  { id: "median-lt100", label: "до 100 тыс. ₽", upTo: 100_000 },
+  { id: "median-100-150", label: "100–150 тыс. ₽", upTo: 150_000 },
+  { id: "median-150-200", label: "150–200 тыс. ₽", upTo: 200_000 },
+  { id: "median-200", label: "200 тыс. ₽ и выше", upTo: Number.POSITIVE_INFINITY },
+];
+
+const COVERAGE_BANDS: readonly Band[] = [
+  { id: "coverage-lt25", label: "с вилкой до 25%", upTo: 0.25 },
+  { id: "coverage-25-50", label: "с вилкой 25–50%", upTo: 0.5 },
+  { id: "coverage-50-75", label: "с вилкой 50–75%", upTo: 0.75 },
+  { id: "coverage-75", label: "с вилкой 75% и выше", upTo: Number.POSITIVE_INFINITY },
+];
+
+export type GroupDescriptor = { id: string; label: string; order: number | string };
+
+function bandOf(
+  bands: readonly Band[],
+  value: number,
+  inclusive = false,
+): { band: Band; order: number } {
+  const index = bands.findIndex((band) => (inclusive ? value <= band.upTo : value < band.upTo));
+  const at = index === -1 ? bands.length - 1 : index;
+  return { band: bands[at], order: at };
+}
+
+/**
+ * Ключ, подпись и порядок группы для одной компании. `median` без медианы
+ * получает свою группу в конце, а не попадает в «до 100 тыс.» по нулю.
+ */
+export function describeCompanyGroup(
+  entry: CompanyEntry,
+  key: CompanyGroupKey,
+): GroupDescriptor {
+  switch (key) {
+    case "none":
+      return { id: "all", label: "", order: 0 };
+    case "size": {
+      const { band, order } = bandOf(SIZE_BANDS, entry.n, true);
+      return { id: band.id, label: band.label, order };
+    }
+    case "median": {
+      if (entry.median === null) {
+        return { id: "median-none", label: "вилок меньше трёх", order: 99 };
+      }
+      const { band, order } = bandOf(MEDIAN_BANDS, entry.median);
+      return { id: band.id, label: band.label, order };
+    }
+    case "coverage": {
+      const { band, order } = bandOf(COVERAGE_BANDS, coverageOf(entry));
+      return { id: band.id, label: band.label, order };
+    }
+    case "letter": {
+      const first = entry.company.trim().charAt(0).toLocaleUpperCase("ru");
+      const label = /^[A-ZА-ЯЁ]$/.test(first) ? first : "#";
+      // «#» — не буква: в алфавитном порядке она последняя.
+      return { id: label, label, order: label === "#" ? "яяя" : label };
+    }
+  }
+}
+
+export type CompanyBoardGroup = {
+  key: string;
+  label: string;
+  items: CompanyEntry[];
+  companies: number;
+  vacancies: number;
+  order: number | string;
+};
+
+/**
+ * Колонки доски: сортировка по всей выборке, затем нарезка на группы в
+ * порядке первого появления ключа. Группы упорядочены по полосе (для букв —
+ * по алфавиту), а не по размеру: «11 и больше» обязана стоять после `3–5`
+ * даже когда в ней меньше компаний. Вход не мутируется.
+ */
+export function companyBoard(
+  list: readonly CompanyEntry[],
+  group: CompanyGroupKey,
+  sort: CompanySortKey,
+): CompanyBoardGroup[] {
+  const sorted = [...list].sort(compareCompanies(sort));
+
+  const buckets = new Map<string, CompanyBoardGroup>();
+  for (const entry of sorted) {
+    const { id, label, order } = describeCompanyGroup(entry, group);
+    let bucket = buckets.get(id);
+    if (!bucket) {
+      bucket = { key: id, label, items: [], companies: 0, vacancies: 0, order };
+      buckets.set(id, bucket);
+    }
+    bucket.items.push(entry);
+    bucket.companies += 1;
+    bucket.vacancies += entry.n;
+  }
+
+  const groups = [...buckets.values()];
+  if (group === "letter") {
+    groups.sort((a, b) => String(a.order).localeCompare(String(b.order), "ru"));
+  } else {
+    groups.sort((a, b) => Number(a.order) - Number(b.order));
+  }
+  return groups;
+}
+
+/** «3 компании · 12 вакансий» — подпись колонки; склонение считается здесь. */
+export function boardCountLabel(companies: number, vacancies: number): string {
+  return `${companies} ${companiesWord(companies)} · ${vacancies} ${vacanciesWord(vacancies)}`;
+}

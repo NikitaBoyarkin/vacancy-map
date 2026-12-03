@@ -4,13 +4,23 @@
  * `/company/<slug>/` недостижим из навигации. Попадают только работодатели с
  * тремя и более вакансиями — ровно те, для которых сборка делает страницу.
  *
- * Фильтр и сортировка — прогрессивное улучшение: сервер отдаёт полный список
- * в порядке «по числу вакансий», скрипт только переставляет и прячет строки.
- * Число строк от этого не меняется.
+ * Доска: колонки — группы компаний, карточки — сами работодатели. Сервер
+ * отдаёт доску, сгруппированную по числу вакансий, и полный набор карточек;
+ * клиентский скрипт переставляет их между колонками при смене группировки или
+ * сортировки. Число карточек от этого не меняется, ссылки не пересобираются.
+ *
+ * Группировки и сортировки живут в `src/lib/company-board.ts` — чистые
+ * функции, порядок проверен bun-тестом, а не глазами в браузере.
  */
 import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import { companyIndex } from "../../lib/aggregates";
+import {
+  COMPANY_GROUPS,
+  COMPANY_SORTS,
+  boardCountLabel,
+  companyBoard,
+} from "../../lib/company-board";
 import { collectionPage } from "../../lib/schema";
 import { money, hasSnapshotPair, snapshotDate } from "../../lib/site";
 
@@ -22,9 +32,14 @@ const list = companyIndex(rows, 60);
 const snapshotLabel = snapshotDate();
 const hasPair = hasSnapshotPair();
 
+// Дефолт доски: по числу вакансий, внутри полосы — от большего к меньшему.
+const DEFAULT_GROUP = "size";
+const DEFAULT_SORT = "vacancies-desc";
+const groups = companyBoard(list, DEFAULT_GROUP, DEFAULT_SORT);
+
 const title = "Компании — кто нанимает аналитиков";
 const description =
-  "Работодатели рынка аналитиков: число вакансий, доля с вилкой, медиана. Снимок hh.ru.";
+  "Работодатели рынка аналитиков: доска по числу вакансий, медиане и доле с вилкой, группировки и сортировки. Снимок hh.ru.";
 
 const total = rows.length;
 
@@ -42,7 +57,7 @@ const jsonLd = collectionPage({
 ---
 
 <Base {title} {description} path="/company/" {jsonLd}>
-  <main class="page">
+  <main class="page page--wide">
     <a class="page-back" href={base}>К карте</a>
     <h1>Компании</h1>
     <p class="page-lead">
@@ -55,163 +70,238 @@ const jsonLd = collectionPage({
       {hasPair && <a href={`${base}changes/`}>Изменения</a>}
     </p>
 
-    <div class="index-tools">
-      <input
-        id="company-filter"
-        type="search"
-        placeholder="Название компании"
-        aria-label="Фильтр по названию компании"
-        autocomplete="off"
-      />
+    <div class="index-tools board-tools">
+      <label class="board-field">
+        <span>Группировка</span>
+        <select id="company-group">
+          {COMPANY_GROUPS.map((option) => (
+            <option value={option.value} selected={option.value === DEFAULT_GROUP}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label class="board-field">
+        <span>Сортировка</span>
+        <select id="company-sort">
+          {COMPANY_SORTS.map((option) => (
+            <option value={option.value} selected={option.value === DEFAULT_SORT}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label class="board-field board-field--grow">
+        <span>Поиск</span>
+        <input
+          id="company-filter"
+          type="search"
+          placeholder="Название компании"
+          aria-label="Фильтр по названию компании"
+          autocomplete="off"
+        />
+      </label>
       <span class="index-count" id="company-count" aria-live="polite">
         {list.length} из {list.length}
       </span>
     </div>
 
-    <table class="company-table" id="company-table">
-      <thead>
-        <tr>
-          <th scope="col" data-type="text">
-            <button class="sort" type="button">Работодатель</button>
-          </th>
-          <th scope="col" data-type="number" aria-sort="descending">
-            <button class="sort" type="button">Вакансий</button>
-          </th>
-          <th scope="col">С вилкой</th>
-          <th scope="col" data-type="number">
-            <button class="sort" type="button">Медиана</button>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {
-          list.map((item) => (
-            <tr>
-              <th scope="row" data-v={item.company}>
-                <a href={`${base}company/${item.slug}/`}>{item.company}</a>
-              </th>
-              <td data-v={item.n}>{item.n}</td>
-              <td data-v={item.withSalary}>{item.withSalary}</td>
-              <td data-v={item.median ?? ""}>
-                {item.median != null ? money(item.median) : "мало данных"}
-                <span class="n-col">n = {item.withSalary}</span>
-              </td>
-            </tr>
-          ))
-        }
-      </tbody>
-    </table>
+    <div class="board-cols" id="company-board">
+      {
+        groups.map((group) => (
+          <section class="board-col" data-key={group.key}>
+            {group.label && (
+              <header class="board-col-head">
+                <h2>{group.label}</h2>
+                <span class="board-col-count">
+                  {boardCountLabel(group.companies, group.vacancies)}
+                </span>
+              </header>
+            )}
+            <div class="board-col-body">
+              {group.items.map((item) => {
+                const coverage = Math.round((item.withSalary / item.n) * 100);
+                return (
+                  <a
+                    class="company-card"
+                    href={`${base}company/${item.slug}/`}
+                    data-company={item.company}
+                    data-slug={item.slug}
+                    data-n={item.n}
+                    data-salary={item.withSalary}
+                    data-median={item.median ?? ""}
+                  >
+                    <span class="company-card-top">
+                      <span class="company-name">{item.company}</span>
+                      <span class="company-n" aria-label={`${item.n} вакансий`}>
+                        {item.n}
+                      </span>
+                    </span>
+                    <span class="company-median">
+                      {item.median != null ? money(item.median) : "медиана не считается"}
+                      {item.withSalary > 0 && <span class="company-median-n">n = {item.withSalary}</span>}
+                    </span>
+                    <span
+                      class="company-cover"
+                      role="img"
+                      aria-label={`вилка у ${coverage}% вакансий`}
+                    >
+                      <span class="company-cover-fill" style={`width:${coverage}%`} />
+                    </span>
+                    <span class="company-cover-label">
+                      с вилкой {item.withSalary} из {item.n}
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        ))
+      }
+    </div>
 
     <p class="index-empty" id="company-empty" hidden>ничего не нашлось</p>
   </main>
 </Base>
 
 <script>
-  import { compareTableCells } from "../../lib/sort";
+  import {
+    boardCountLabel,
+    companyBoard,
+    isCompanyGroup,
+    isCompanySort,
+    type CompanyEntry,
+    type CompanyGroupKey,
+    type CompanySortKey,
+  } from "../../lib/company-board";
 
-  const table = document.querySelector<HTMLTableElement>("#company-table");
+  const board = document.querySelector<HTMLElement>("#company-board");
+  const groupSelect = document.querySelector<HTMLSelectElement>("#company-group");
+  const sortSelect = document.querySelector<HTMLSelectElement>("#company-sort");
   const input = document.querySelector<HTMLInputElement>("#company-filter");
   const count = document.querySelector<HTMLElement>("#company-count");
   const empty = document.querySelector<HTMLElement>("#company-empty");
 
-  if (table && input && count && empty) {
-    const body = table.tBodies[0];
-    const total = body.rows.length;
+  if (board && groupSelect && sortSelect && input && count && empty) {
+    const cards = [...board.querySelectorAll<HTMLElement>(".company-card")];
+    const total = cards.length;
+
+    // Карточка — единственный источник данных: скрипт не пересобирает разметку,
+    // а переставляет уже отрендеренные узлы, поэтому ссылки и подписи целы.
+    const byEntry = new Map<CompanyEntry, HTMLElement>();
+    const entries = cards.map((card) => {
+      const entry: CompanyEntry = {
+        slug: card.dataset.slug ?? "",
+        company: card.dataset.company ?? "",
+        n: Number(card.dataset.n ?? 0),
+        median: card.dataset.median ? Number(card.dataset.median) : null,
+        withSalary: Number(card.dataset.salary ?? 0),
+        share: 0,
+      };
+      byEntry.set(entry, card);
+      return entry;
+    });
 
     // «ё» и «е» — одно название с точки зрения поиска, а регистр не важен.
     const normalize = (value: string) => value.toLocaleLowerCase("ru").replace(/ё/g, "е");
 
     const applyFilter = () => {
       const query = normalize(input.value.trim());
-      let visible = 0;
-      for (const row of [...body.rows]) {
-        const name = normalize(row.cells[0]?.textContent ?? "");
+      const visible = new Set<HTMLElement>();
+      for (const card of cards) {
+        const name = normalize(card.dataset.company ?? "");
         const show = query === "" || name.includes(query);
-        row.hidden = !show;
-        if (show) visible += 1;
+        card.hidden = !show;
+        if (show) visible.add(card);
       }
-      count.textContent = `${visible} из ${total}`;
-      table.hidden = visible === 0;
-      empty.hidden = visible !== 0;
+
+      for (const column of board.querySelectorAll<HTMLElement>(".board-col")) {
+        const shown = [...column.querySelectorAll<HTMLElement>(".company-card")].filter(
+          (card) => !card.hidden,
+        );
+        column.hidden = shown.length === 0;
+        const label = column.querySelector<HTMLElement>(".board-col-count");
+        if (label) {
+          const vacancies = shown.reduce((sum, card) => sum + Number(card.dataset.n ?? 0), 0);
+          label.textContent = boardCountLabel(shown.length, vacancies);
+        }
+      }
+
+      count.textContent = `${visible.size} из ${total}`;
+      empty.hidden = visible.size !== 0;
     };
+
+    const render = () => {
+      const group = groupSelect.value as CompanyGroupKey;
+      const sort = sortSelect.value as CompanySortKey;
+      const fragment = document.createDocumentFragment();
+
+      for (const bucket of companyBoard(entries, group, sort)) {
+        const column = document.createElement("section");
+        column.className = "board-col";
+        column.dataset.key = bucket.key;
+
+        if (bucket.label) {
+          const head = document.createElement("header");
+          head.className = "board-col-head";
+          const heading = document.createElement("h2");
+          heading.textContent = bucket.label;
+          const label = document.createElement("span");
+          label.className = "board-col-count";
+          label.textContent = boardCountLabel(bucket.companies, bucket.vacancies);
+          head.append(heading, label);
+          column.append(head);
+        }
+
+        const body = document.createElement("div");
+        body.className = "board-col-body";
+        for (const entry of bucket.items) {
+          const card = byEntry.get(entry);
+          if (card) body.append(card);
+        }
+        column.append(body);
+        fragment.append(column);
+      }
+
+      board.replaceChildren(fragment);
+      applyFilter();
+    };
+
+    // Разрез живёт в адресе: ссылкой передаётся и вид доски. Дефолт в URL не
+    // пишется, иначе каждая ссылка на `/company/` обрастает `?g=size&s=…`.
+    const syncUrl = () => {
+      const url = new URL(location.href);
+      const group = groupSelect.value;
+      const sort = sortSelect.value;
+      if (group === "size") url.searchParams.delete("g");
+      else url.searchParams.set("g", group);
+      if (sort === "vacancies-desc") url.searchParams.delete("s");
+      else url.searchParams.set("s", sort);
+      history.replaceState(null, "", url);
+    };
+
+    const fromUrl = (name: string) => new URLSearchParams(location.search).get(name) ?? "";
+    const groupParam = fromUrl("g");
+    const sortParam = fromUrl("s");
+    if (isCompanyGroup(groupParam)) groupSelect.value = groupParam;
+    if (isCompanySort(sortParam)) sortSelect.value = sortParam;
+
+    // Первый render приводит серверную разметку к состоянию из адреса: без
+    // параметров он переставляет те же узлы в тот же порядок.
+    render();
+    if (groupParam || sortParam) syncUrl();
+
+    groupSelect.addEventListener("change", () => {
+      render();
+      syncUrl();
+    });
+    sortSelect.addEventListener("change", () => {
+      render();
+      syncUrl();
+    });
 
     input.addEventListener("input", applyFilter);
     // Safari очищает `type="search"` крестиком событием `search`, не `input`.
     input.addEventListener("search", applyFilter);
-
-    const head = [...table.querySelectorAll<HTMLTableCellElement>("thead th")];
-    head.forEach((th, index) => {
-      const button = th.querySelector<HTMLButtonElement>("button.sort");
-      if (!button) return;
-      button.addEventListener("click", () => {
-        const type = th.dataset.type === "number" ? "number" : "text";
-        const dir = th.getAttribute("aria-sort") === "ascending" ? -1 : 1;
-        head.forEach((other) => other.removeAttribute("aria-sort"));
-        th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
-
-        const sorted = [...body.rows].sort((a, b) =>
-          compareTableCells(
-            a.cells[index]?.dataset.v ?? "",
-            b.cells[index]?.dataset.v ?? "",
-            type,
-            dir,
-          ),
-        );
-        body.append(...sorted);
-      });
-    });
   }
 </script>
-
-<style>
-  .company-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.92rem;
-  }
-  .company-table th,
-  .company-table td {
-    padding: 0.5rem 0.7rem;
-    border-bottom: 1px solid var(--border-color);
-    text-align: left;
-    vertical-align: baseline;
-  }
-  .company-table thead th {
-    color: var(--text-muted);
-    font-weight: 500;
-    font-size: 0.78rem;
-    letter-spacing: 0.02em;
-  }
-  .company-table a {
-    color: inherit;
-  }
-  .company-table th[aria-sort] button.sort::after {
-    content: "";
-    display: inline-block;
-    width: 0.32em;
-    height: 0.32em;
-    border-right: 1px solid currentColor;
-    border-bottom: 1px solid currentColor;
-  }
-  .company-table th[aria-sort="ascending"] button.sort::after {
-    transform: rotate(-135deg);
-  }
-  .company-table th[aria-sort="descending"] button.sort::after {
-    transform: rotate(45deg);
-  }
-  .company-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
-    font-size: 0.85rem;
-  }
-  .index-empty {
-    color: var(--text-muted);
-    font-size: 0.92rem;
-  }
-  .n-col {
-    display: block;
-    color: var(--text-muted);
-    font-size: 0.76rem;
-  }
-</style>

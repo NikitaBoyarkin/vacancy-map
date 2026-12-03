@@ -1,0 +1,178 @@
+/**
+ * Доска `/company/`: границы групп и порядок. Это единственная часть фичи,
+ * которую нельзя увидеть без клика: группировка молча меняет то, на что
+ * читатель смотрит первым, а сортировка — что он читает первым внутри группы.
+ */
+import { describe, expect, test } from "bun:test";
+import type { CompanyEntry } from "../src/lib/aggregates";
+import {
+  boardCountLabel,
+  companiesWord,
+  companyBoard,
+  compareCompanies,
+  describeCompanyGroup,
+  isCompanyGroup,
+  isCompanySort,
+  vacanciesWord,
+} from "../src/lib/company-board";
+
+const entry = (over: Partial<CompanyEntry>): CompanyEntry => ({
+  slug: "company",
+  company: "Компания",
+  n: 3,
+  median: null,
+  withSalary: 0,
+  share: 0,
+  ...over,
+});
+
+const names = (list: CompanyEntry[]) => list.map((row) => row.company);
+
+describe("границы групп", () => {
+  test("число вакансий: 3–5, 6–10, 11+", () => {
+    const ids = (n: number) => describeCompanyGroup(entry({ n }), "size").id;
+    expect([ids(3), ids(5)]).toEqual(["size-3-5", "size-3-5"]);
+    expect([ids(6), ids(10)]).toEqual(["size-6-10", "size-6-10"]);
+    expect([ids(11), ids(40)]).toEqual(["size-11", "size-11"]);
+  });
+
+  test("медиана: 100, 150 и 200 тыс. — верхняя граница в старшую полосу", () => {
+    const ids = (median: number | null) => describeCompanyGroup(entry({ median }), "median");
+    expect(ids(99_999).id).toBe("median-lt100");
+    expect(ids(100_000).id).toBe("median-100-150");
+    expect(ids(150_000).id).toBe("median-150-200");
+    expect(ids(200_000).id).toBe("median-200");
+  });
+
+  test("нет медианы — своя группа в конце, а не «до 100 тыс.»", () => {
+    const group = describeCompanyGroup(entry({ median: null }), "median");
+    expect(group.id).toBe("median-none");
+    expect(group.order).toBe(99);
+  });
+
+  test("доля с вилкой: ровно 25% — уже вторая полоса", () => {
+    const ids = (n: number, withSalary: number) =>
+      describeCompanyGroup(entry({ n, withSalary }), "coverage").id;
+    expect(ids(4, 0)).toBe("coverage-lt25");
+    expect(ids(4, 1)).toBe("coverage-25-50");
+    expect(ids(4, 2)).toBe("coverage-50-75");
+    expect(ids(4, 3)).toBe("coverage-75");
+  });
+
+  test("по букве; не-буква уходит в «#» последней", () => {
+    expect(describeCompanyGroup(entry({ company: " яндекс" }), "letter").label).toBe("Я");
+    const hash = describeCompanyGroup(entry({ company: "1С" }), "letter");
+    expect(hash.label).toBe("#");
+    expect(String(hash.order > describeCompanyGroup(entry({ company: "Яндекс" }), "letter").order)).toBe("true");
+  });
+
+  test("без группировки — одна колонка без заголовка", () => {
+    const groups = companyBoard([entry({}), entry({ company: "Вторая" })], "none", "name");
+    expect(groups.length).toBe(1);
+    expect(groups[0].label).toBe("");
+    expect(groups[0].items.length).toBe(2);
+  });
+});
+
+describe("сортировки", () => {
+  const rows = [
+    entry({ company: "Яндекс", slug: "yandex", n: 10, median: 200_000, withSalary: 8 }),
+    entry({ company: "Альфа", slug: "alfa", n: 4, median: 120_000, withSalary: 4 }),
+    entry({ company: "ВК", slug: "vk", n: 4, median: null, withSalary: 1 }),
+  ];
+
+  test("вакансии: больше и меньше, при равенстве — имя", () => {
+    expect(names([...rows].sort(compareCompanies("vacancies-desc")))).toEqual([
+      "Яндекс",
+      "Альфа",
+      "ВК",
+    ]);
+    expect(names([...rows].sort(compareCompanies("vacancies-asc")))).toEqual([
+      "Альфа",
+      "ВК",
+      "Яндекс",
+    ]);
+  });
+
+  test("медиана: пустая в конце в обе стороны", () => {
+    expect(names([...rows].sort(compareCompanies("median-desc")))).toEqual([
+      "Яндекс",
+      "Альфа",
+      "ВК",
+    ]);
+    expect(names([...rows].sort(compareCompanies("median-asc")))).toEqual([
+      "Альфа",
+      "Яндекс",
+      "ВК",
+    ]);
+  });
+
+  test("доля с вилкой: 100% выше 80% и 25%", () => {
+    expect(names([...rows].sort(compareCompanies("coverage-desc")))).toEqual([
+      "Альфа",
+      "Яндекс",
+      "ВК",
+    ]);
+  });
+
+  test("имя — по ru-локали", () => {
+    expect(names([...rows].sort(compareCompanies("name")))).toEqual(["Альфа", "ВК", "Яндекс"]);
+  });
+});
+
+describe("колонки доски", () => {
+  test("группы в порядке полосы, а не по размеру, порядок внутри сохранён", () => {
+    const groups = companyBoard(
+      [
+        entry({ company: "Большая", n: 20, median: 250_000 }),
+        entry({ company: "Средняя", n: 7, median: 120_000 }),
+        entry({ company: "Малая", n: 3, median: 90_000 }),
+      ],
+      "size",
+      "vacancies-desc",
+    );
+    expect(groups.map((group) => group.key)).toEqual(["size-3-5", "size-6-10", "size-11"]);
+    expect(groups[2].items.map((row) => row.company)).toEqual(["Большая"]);
+    expect(groups.reduce((sum, group) => sum + group.vacancies, 0)).toBe(30);
+  });
+
+  test("буквы — по алфавиту, «#» последняя", () => {
+    const groups = companyBoard(
+      [
+        entry({ company: "1С" }),
+        entry({ company: "Яндекс" }),
+        entry({ company: "Альфа" }),
+      ],
+      "letter",
+      "name",
+    );
+    expect(groups.map((group) => group.label)).toEqual(["А", "Я", "#"]);
+  });
+});
+
+describe("подписи", () => {
+  test("склонение компаний и вакансий", () => {
+    expect([1, 2, 5, 11, 21].map(companiesWord)).toEqual([
+      "компания",
+      "компании",
+      "компаний",
+      "компаний",
+      "компания",
+    ]);
+    expect([2, 5, 21].map(vacanciesWord)).toEqual(["вакансии", "вакансий", "вакансия"]);
+    expect(boardCountLabel(2, 5)).toBe("2 компании · 5 вакансий");
+  });
+
+  test("вход не мутируется", () => {
+    const list = [entry({ company: "Б" }), entry({ company: "А" })];
+    companyBoard(list, "size", "name");
+    expect(names(list)).toEqual(["Б", "А"]);
+  });
+
+  test("мусорные ключи отсекаются", () => {
+    expect(isCompanyGroup("size")).toBe(true);
+    expect(isCompanyGroup("bogus")).toBe(false);
+    expect(isCompanySort("median-desc")).toBe(true);
+    expect(isCompanySort("bogus")).toBe(false);
+  });
+});
