@@ -140,6 +140,19 @@
   --card-padding: var(--space-4);
   --card-radius: var(--radius-lg);
 
+  /* Motion — one duration scale and three curves for every transition in the
+     app, so a new component inherits the feel instead of inventing a fourth
+     number. The curves are stronger than the built-ins: `ease-out` has to start
+     fast, because the first 50ms of a hover or a press is the whole
+     impression. `ease-in` is never used — it delays the first frame, which is
+     exactly the frame the user is watching. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 280ms;
+
   /* Top bar height — every sticky/fixed offset below reads this one token. */
   --topbar-h: calc(60px + env(safe-area-inset-top));
   /* Site nav strip above it. No safe-area term: the topbar already owns that
@@ -253,11 +266,16 @@
   color-scheme: dark;
 }
 
+/* Duration alone is not enough: a `0.01ms` animation keeps re-firing, and
+   `infinite` turns a 100 kHz repaint into the "reduced" experience. Stopping
+   after one iteration is what actually removes the motion. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

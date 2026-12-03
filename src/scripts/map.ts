@@ -930,7 +930,7 @@ function draw() {
 
 function select(point, recenter) {
   state.selected = point;
-  $("detail").hidden = false;
+  $("detail").classList.add("open");
   $("d-company").textContent = point.company || "Компания не указана";
   $("d-name").textContent = point.name;
   $("d-grade").textContent = state.experienceMeta[point.exp] || "";
@@ -958,7 +958,7 @@ function select(point, recenter) {
 
 function clearSelection() {
   state.selected = null;
-  $("detail").hidden = true;
+  $("detail").classList.remove("open");
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   renderList();
   requestDraw();
@@ -1043,7 +1043,7 @@ function restoreFromUrl() {
 function setPanel(open) {
   $("catalog").classList.toggle("open", open);
   $("panel-toggle").setAttribute("aria-expanded", String(open));
-  $("scrim").hidden = !open;
+  $("scrim").classList.toggle("open", open);
 }
 
 function bindUi() {

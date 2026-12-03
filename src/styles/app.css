@@ -108,11 +108,21 @@ a {
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
 }
 
 .button:hover {
   border-color: var(--text-accent);
   color: var(--text-accent);
+}
+
+/* 0.97 on a small control; a full-width card uses 0.995 for the same travel. */
+.button:active {
+  transform: scale(0.97);
 }
 
 .button-accent {
@@ -188,6 +198,9 @@ a {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   color: var(--text-muted);
+  transition:
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
 }
 
 .search:focus-within {
@@ -262,11 +275,19 @@ mark {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   color: var(--text-muted);
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
 }
 
 .theme-toggle:hover {
   color: var(--text-accent);
   border-color: var(--text-accent);
+}
+
+.theme-toggle:active {
+  transform: scale(0.94);
 }
 
 .theme-toggle .glyph {
@@ -349,7 +370,11 @@ mark {
   background: var(--background-tertiary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-full);
-  transition: color 0.12s, border-color 0.12s, background 0.12s;
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
 }
 
 .chip:hover {
@@ -357,11 +382,17 @@ mark {
   border-color: var(--text-accent);
 }
 
+.chip:active {
+  transform: scale(0.96);
+}
+
+/* Fill + ring, never weight: a weight change re-measures the text and the whole
+   wrapping row jumps on click. */
 .chip[aria-pressed="true"] {
   color: var(--accent-ink);
   background: var(--data-cool);
   border-color: var(--data-cool);
-  font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent-ink) 22%, transparent);
 }
 
 .check {
@@ -415,10 +446,17 @@ mark {
   color: var(--text-muted);
   text-decoration: underline;
   text-underline-offset: 3px;
+  transition:
+    color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
 }
 
 .text-button:hover {
   color: var(--text-accent);
+}
+
+.text-button:active {
+  transform: scale(0.96);
 }
 
 /* ---------- summary ---------- */
@@ -564,10 +602,19 @@ mark {
   background: var(--background-tertiary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
 }
 
 .secondary:hover {
   border-color: var(--text-accent);
+}
+
+.secondary:active {
+  transform: scale(0.97);
 }
 
 /* ---------- map ---------- */
@@ -706,6 +753,22 @@ mark {
   border: 1px solid var(--border-color);
   border-radius: var(--card-radius);
   box-shadow: 0 24px 60px var(--shadow-color);
+  /* `visibility` rides the transition: it drops the card from the a11y tree
+     while closed and flips at the end of the fade, not before it. */
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    visibility var(--dur-fast) var(--ease-out);
+}
+
+/* 6px, not a slide: selecting is frequent, so the gesture has to keep up. */
+.detail.open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
 }
 
 .detail-top {
@@ -800,11 +863,27 @@ mark {
   border: 0;
   color: var(--text-muted);
   border-radius: var(--radius-sm);
+  transition:
+    color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+/* 28px glyph box, 44px touch target: an 8px transparent ring, no layout shift. */
+.close::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: var(--radius-md);
 }
 
 .close:hover {
   color: var(--text-normal);
   background: var(--background-tertiary);
+}
+
+.close:active {
+  transform: scale(0.94);
 }
 
 .about {
@@ -839,236 +918,6 @@ mark {
 
 .scrim {
   display: none;
-}
-
-/* ---------- slices dialog ---------- */
-
-.slice-button {
-  width: 100%;
-  margin-top: var(--space-3);
-}
-
-.modal {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: var(--space-6);
-  border: 0;
-  background: color-mix(in srgb, var(--background-primary) 72%, transparent);
-  color: inherit;
-  display: grid;
-  place-items: center;
-}
-
-/* Нативный `<dialog>` не имеет открытого состояния в раскладке: UA-правило
-   `dialog:not([open]) { display: none }` перебивается нашим `display: grid`. */
-.modal:not([open]) {
-  display: none;
-}
-
-.modal::backdrop {
-  background: transparent;
-}
-
-.modal-card {
-  position: relative;
-  width: min(560px, 100%);
-  max-height: min(86dvh, 760px);
-  overflow-y: auto;
-  padding: var(--space-6);
-  background: var(--background-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
-  box-shadow: 0 30px 80px var(--shadow-color);
-}
-
-.modal-card h2 {
-  font-family: var(--font-display);
-  font-size: 1.6rem;
-  font-weight: 600;
-}
-
-.modal-sub {
-  margin-top: 6px;
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  line-height: 1.5;
-}
-
-.slice {
-  margin-top: var(--space-6);
-}
-
-.slice h3 {
-  margin-bottom: var(--space-3);
-}
-
-.bars {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.bar-row {
-  display: grid;
-  grid-template-columns: 96px 1fr auto;
-  align-items: center;
-  gap: var(--space-3);
-  font-size: 0.78rem;
-}
-
-.bar-label {
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.bar-track {
-  height: 8px;
-  background: var(--background-tertiary);
-  border-radius: var(--radius-full);
-  overflow: hidden;
-}
-
-.bar-track i {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-full);
-  background: var(--data-cool);
-}
-
-.bar-row[data-tone="amber"] .bar-track i {
-  background: var(--data-warm);
-}
-
-.bar-row[data-tone="blue"] .bar-track i {
-  background: var(--data-mid);
-}
-
-.bar-value {
-  color: var(--text-normal);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.bar-value small {
-  color: var(--text-muted);
-  font-size: 0.7rem;
-}
-
-/* ---------- /about reading column ---------- */
-
-.page {
-  max-width: 760px;
-  margin: 0 auto;
-  padding: var(--space-10) var(--space-5) var(--space-12);
-}
-
-.page-back {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-6);
-  font-size: 0.82rem;
-  color: var(--text-muted);
-  text-decoration: none;
-}
-
-.page-back:hover {
-  color: var(--text-accent);
-}
-
-.page h1 {
-  font-family: var(--font-display);
-  font-size: clamp(2.3rem, 1.6rem + 2vw, 3rem);
-  font-weight: 600;
-  line-height: 1.1;
-  margin-bottom: var(--space-3);
-}
-
-.page-lead {
-  font-size: 1.05rem;
-  color: var(--text-muted);
-  margin-bottom: var(--space-8);
-}
-
-.page h2 {
-  font-family: var(--font-display);
-  font-size: 1.6rem;
-  font-weight: 600;
-  margin: var(--space-8) 0 var(--space-3);
-}
-
-.page p {
-  margin-bottom: var(--space-4);
-}
-
-.page ul {
-  margin: 0 0 var(--space-4);
-  padding-left: var(--space-5);
-  color: var(--text-muted);
-}
-
-.page li {
-  margin-bottom: var(--space-2);
-}
-
-.page strong {
-  color: var(--text-normal);
-}
-
-.page table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-bottom: var(--space-6);
-  font-size: 0.9rem;
-}
-
-.page th,
-.page td {
-  padding: var(--space-2) var(--space-3);
-  text-align: left;
-  border-bottom: 1px solid var(--border-color);
-  font-variant-numeric: tabular-nums;
-}
-
-.page th {
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  font-weight: 600;
-}
-
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-4);
-  margin: var(--space-5) 0 var(--space-6);
-}
-
-.card-cell {
-  padding: var(--card-padding);
-  background: var(--card-background);
-  border: 1px solid var(--border-color);
-  border-radius: var(--card-radius);
-}
-
-.card-cell b {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 1.8rem;
-  font-weight: 600;
-  color: var(--text-normal);
-  font-variant-numeric: tabular-nums;
-}
-
-.card-cell span {
-  font-size: 0.75rem;
-  color: var(--text-muted);
 }
 
 /* ---------- mobile ---------- */
@@ -1109,7 +958,7 @@ mark {
     inset: 0 auto 0 0;
     width: min(344px, 88vw);
     transform: translateX(-102%);
-    transition: transform 0.18s ease-out;
+    transition: transform var(--dur-slow) var(--ease-drawer);
     box-shadow: 24px 0 60px var(--shadow-color);
   }
 
@@ -1124,6 +973,16 @@ mark {
     z-index: calc(var(--z-panel) - 1);
     background: color-mix(in srgb, var(--background-primary) 62%, transparent);
     border: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--dur-base) ease-out,
+      visibility var(--dur-base) ease-out;
+  }
+
+  .scrim.open {
+    opacity: 1;
+    visibility: visible;
   }
 
   .detail {

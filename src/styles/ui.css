@@ -32,14 +32,21 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
 }
 
 .card-link:hover,
 .card-link:focus-within {
   border-color: var(--border-active);
   box-shadow: var(--shadow-md);
+}
+
+/* A whole-card press travels less than a button's for the same perceived
+   movement — the surface is 10× larger. */
+.card-link:active {
+  transform: scale(0.995);
 }
 
 .card-link-icon {
@@ -94,7 +101,7 @@
 .card-link-go {
   color: var(--text-accent);
   pointer-events: none;
-  transition: transform 0.15s;
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .card-link:hover .card-link-go,
@@ -159,9 +166,10 @@
   line-height: 1.4;
   text-align: start;
   transition:
-    color 0.15s ease,
-    border-color 0.15s ease,
-    background-color 0.15s ease;
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
 }
 
 .chip-dot::before {
@@ -185,6 +193,10 @@
 .chip-dot.on {
   border-color: var(--border-active);
   font-weight: 550;
+}
+
+.chip-dot:active {
+  transform: scale(0.96);
 }
 
 /* ------------------------------------------------------------------- table */
