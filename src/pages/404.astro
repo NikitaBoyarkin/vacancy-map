@@ -1,17 +1,76 @@
 ---
+/**
+ * 404 — не тупик: поиск уводит на карту с `?q=`, ниже — четыре раздела.
+ * Раньше страница была одной кнопкой «Открыть карту» и печатала дефолтную
+ * разметку набора данных из `Base.astro`, то есть врала: набора данных здесь нет.
+ */
 import Base from "../layouts/Base.astro";
+import { webPage } from "../lib/schema";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const title = "Страница не найдена — карта вакансий аналитиков";
+const description = "Такой страницы нет. Найдите роль, компанию или вакансию через карту рынка аналитики.";
+
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const canonical = new URL(`${base}404.html`, site).href;
+const jsonLd = webPage({ name: title, description, url: canonical });
 ---
 
-<Base
-  title="Страница не найдена — карта вакансий аналитиков"
-  description="Такой страницы нет. Вернитесь к карте рынка аналитики."
-  path="/404.html"
->
+<Base {title} {description} path="/404.html" noindex {jsonLd}>
   <main class="page">
     <h1>404</h1>
     <p class="page-lead">Такой страницы нет. Карта на месте.</p>
-    <a class="button button-accent" href={base}>Открыть карту</a>
+
+    <form class="index-tools not-found-search" method="get" action={base} role="search">
+      <label class="visually-hidden" for="not-found-q">Поиск по карте</label>
+      <input
+        id="not-found-q"
+        type="search"
+        name="q"
+        placeholder="Роль, компания или вакансия"
+        autocomplete="off"
+      />
+      <button class="button button-accent" type="submit">Найти на карте</button>
+    </form>
+
+    <nav class="not-found-links" aria-label="Разделы сайта">
+      <a class="button" href={base}>Карта</a>
+      <a class="button" href={`${base}role/`}>Роли</a>
+      <a class="button" href={`${base}company/`}>Компании</a>
+      <a class="button" href={`${base}eda/`}>Аналитика</a>
+    </nav>
   </main>
+
+  {/* Нативная GET-форма сама кодирует `q`; скрипт нужен, чтобы пустой ввод вёл
+      на карту без болтающегося `?q=`, а непустой — с `encodeURIComponent`. */}
+  <script is:inline>
+    (() => {
+      const form = document.querySelector(".not-found-search");
+      if (!form) return;
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const input = form.querySelector('input[name="q"]');
+        const value = (input?.value ?? "").trim();
+        const action = form.getAttribute("action") || "/";
+        window.location.assign(value ? `${action}?q=${encodeURIComponent(value)}` : action);
+      });
+    })();
+  </script>
+
+  <style>
+    .not-found-search {
+      margin-bottom: var(--space-4);
+    }
+
+    .not-found-search input {
+      flex: 1 1 16rem;
+      min-width: 0;
+    }
+
+    .not-found-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-3);
+    }
+  </style>
 </Base>

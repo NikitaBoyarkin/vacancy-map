@@ -16,10 +16,13 @@ import { snapshotDate } from "../../lib/site";
 import { breadcrumbList, jobPosting } from "../../lib/schema";
 import { vacancyCrumbs } from "../../lib/crumbs";
 
-/** Must match the roles `src/pages/role/[role].astro` builds. */
-const ROLES = ["продуктовый", "данные", "BI и веб", "системный", "другое"];
-
 export async function getStaticPaths() {
+  /** Must match the roles `src/pages/role/[role].astro` builds. Список объявлен
+   *  внутри: `getStaticPaths` уезжает в отдельный prerender-чанк, и module-scope
+   *  const, на который ссылается только он, DCE вырезает — сборка падает
+   *  `ROLES is not defined`. */
+  const ROLES = ["продуктовый", "данные", "BI и веб", "системный", "другое"];
+
   const entries = await getCollection("vacancies");
   const rows: (Row & { entry: (typeof entries)[number]; title: string })[] = entries.map((entry) => ({
     entry,

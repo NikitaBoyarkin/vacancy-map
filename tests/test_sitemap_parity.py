@@ -17,6 +17,9 @@ DOCS = ROOT / "docs"
 SITEMAP = DOCS / "sitemap.xml"
 BASE = "/vacancy-map"
 
+# Снимок, по которому собран сайт. `id` — нулевой элемент записи.
+VACANCIES = ROOT / "public" / "assets" / "vacancies.json"
+
 
 def sitemap_paths() -> set[str]:
     xml = SITEMAP.read_text(encoding="utf-8")
@@ -56,6 +59,42 @@ class SitemapParityTest(unittest.TestCase):
             declared - built,
             set(),
             "sitemap обещает страницы, которых сборка не создала",
+        )
+
+    def test_sitemap_vacancy_ids_match_snapshot(self):
+        """Сироты не проходят: id в sitemap == id в `vacancies.json`.
+
+        Это второй, независимый от `getStaticPaths` источник — файл, который
+        читает карта. Заметка может остаться в коллекции после смены снимка:
+        сверка двух списков ловит такую вакансию, даже если её страница
+        собралась и попала в sitemap.
+        """
+        if not SITEMAP.exists():
+            self.skipTest("docs/ не собран — прогони `bun run build`")
+
+        import json
+
+        snapshot_ids = {
+            str(item[0]) for item in json.loads(VACANCIES.read_text(encoding="utf-8"))["vacancies"]
+        }
+        declared_ids = {
+            path.removeprefix("/vacancy/").strip("/")
+            for path in sitemap_paths()
+            if re.fullmatch(r"/vacancy/[^/]+/", path)
+        }
+
+        self.assertEqual(
+            snapshot_ids - declared_ids,
+            set(),
+            "в снимке есть вакансии, которых нет в sitemap",
+        )
+        # Пустое множество с обеих сторон прошло бы равенство молча.
+        self.assertTrue(snapshot_ids, "vacancies.json без id — сверять нечего")
+        self.assertTrue(declared_ids, "sitemap без /vacancy/ — сверять нечего")
+        self.assertEqual(
+            declared_ids - snapshot_ids,
+            set(),
+            "в sitemap есть вакансии, которых нет в снимке (сироты)",
         )
 
 

@@ -14,16 +14,21 @@ export type Crumb = { name: string; href?: string };
 
 const MAP: Crumb = { name: "Карта", href: "/" };
 
-export const roleCrumbs = (role: string, slug: string): Crumb[] => [
+/**
+ * Последняя крошка — текущая страница, поэтому без `href`: компонент рисует её
+ * `<span aria-current="page">`, а `breadcrumbList` — без `item` (так требует
+ * schema.org). Ссылка страницы на саму себя в разметке — шум.
+ */
+export const roleCrumbs = (role: string): Crumb[] => [
   MAP,
   { name: "Роли", href: "/role/" },
-  { name: role, href: `/role/${slug}/` },
+  { name: role },
 ];
 
-export const companyCrumbs = (company: string, slug: string): Crumb[] => [
+export const companyCrumbs = (company: string): Crumb[] => [
   MAP,
   { name: "Компании", href: "/company/" },
-  { name: company, href: `/company/${slug}/` },
+  { name: company },
 ];
 
 /**
@@ -37,7 +42,5 @@ export const vacancyCrumbs = (title: string, parent?: Crumb | null): Crumb[] => 
   { name: title },
 ];
 
-export const sectionCrumbs = (name: string, href: string): Crumb[] => [
-  MAP,
-  { name, href },
-];
+/** Раздел верхнего уровня: крошка текущая, поэтому без `href`. */
+export const sectionCrumbs = (name: string): Crumb[] => [MAP, { name }];

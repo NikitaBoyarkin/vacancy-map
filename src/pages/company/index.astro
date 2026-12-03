@@ -3,53 +3,96 @@
  * `/company/` — индекс работодателей. Хаб, а не список ради списка: без него
  * `/company/<slug>/` недостижим из навигации. Попадают только работодатели с
  * тремя и более вакансиями — ровно те, для которых сборка делает страницу.
+ *
+ * Фильтр и сортировка — прогрессивное улучшение: сервер отдаёт полный список
+ * в порядке «по числу вакансий», скрипт только переставляет и прячет строки.
+ * Число строк от этого не меняется.
  */
 import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import { companyIndex } from "../../lib/aggregates";
-import { money } from "../../lib/site";
+import { collectionPage } from "../../lib/schema";
+import { money, hasSnapshotPair, snapshotDate } from "../../lib/site";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const entries = await getCollection("vacancies");
 const rows = entries.map((entry) => entry.data);
 
 const list = companyIndex(rows, 60);
+const snapshotLabel = snapshotDate();
+const hasPair = hasSnapshotPair();
 
 const title = "Компании — кто нанимает аналитиков";
 const description =
   "Работодатели рынка аналитиков: число вакансий, доля с вилкой, медиана. Снимок hh.ru.";
 
 const total = rows.length;
+
+// Индекс — CollectionPage, а не дефолтный `Dataset` из `Base`: `Dataset` честен
+// для карты и `/eda/`, здесь же список работодателей с адресами страниц.
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const absolute = (path: string) => new URL(`${base}${path}`, site).href.replace(/([^:])\/{2,}/g, "$1/");
+
+const jsonLd = collectionPage({
+  name: title,
+  description,
+  url: absolute("company/"),
+  items: list.map((item) => ({ name: item.company, url: absolute(`company/${item.slug}/`) })),
+});
 ---
 
-<Base {title} {description} path="/company/">
+<Base {title} {description} path="/company/" {jsonLd}>
   <main class="page">
     <a class="page-back" href={base}>К карте</a>
     <h1>Компании</h1>
     <p class="page-lead">
-      {list.length} работодателей с тремя и более вакансиями. Из {total} вакансий снимка.
-      Медиана — только по рублёвым вилкам, рядом стоит <b>n</b>.
+      {list.length} работодателей с тремя и более вакансиями. Из {total} вакансий снимка hh.ru
+      от {snapshotLabel}. Медиана — только по рублёвым вилкам, рядом стоит <b>n</b>.
     </p>
 
-    <table class="company-table">
+    <p class="company-links">
+      <a href={`${base}role/`}>Роли</a>
+      {hasPair && <a href={`${base}changes/`}>Изменения</a>}
+    </p>
+
+    <div class="index-tools">
+      <input
+        id="company-filter"
+        type="search"
+        placeholder="Название компании"
+        aria-label="Фильтр по названию компании"
+        autocomplete="off"
+      />
+      <span class="index-count" id="company-count" aria-live="polite">
+        {list.length} из {list.length}
+      </span>
+    </div>
+
+    <table class="company-table" id="company-table">
       <thead>
         <tr>
-          <th scope="col">Работодатель</th>
-          <th scope="col">Вакансий</th>
+          <th scope="col" data-type="text">
+            <button class="sort" type="button">Работодатель</button>
+          </th>
+          <th scope="col" data-type="number" aria-sort="descending">
+            <button class="sort" type="button">Вакансий</button>
+          </th>
           <th scope="col">С вилкой</th>
-          <th scope="col">Медиана</th>
+          <th scope="col" data-type="number">
+            <button class="sort" type="button">Медиана</button>
+          </th>
         </tr>
       </thead>
       <tbody>
         {
           list.map((item) => (
             <tr>
-              <th scope="row">
+              <th scope="row" data-v={item.company}>
                 <a href={`${base}company/${item.slug}/`}>{item.company}</a>
               </th>
-              <td>{item.n}</td>
-              <td>{item.withSalary}</td>
-              <td>
+              <td data-v={item.n}>{item.n}</td>
+              <td data-v={item.withSalary}>{item.withSalary}</td>
+              <td data-v={item.median ?? ""}>
                 {item.median != null ? money(item.median) : "мало данных"}
                 <span class="n-col">n = {item.withSalary}</span>
               </td>
@@ -58,8 +101,67 @@ const total = rows.length;
         }
       </tbody>
     </table>
+
+    <p class="index-empty" id="company-empty" hidden>ничего не нашлось</p>
   </main>
 </Base>
+
+<script>
+  import { compareTableCells } from "../../lib/sort";
+
+  const table = document.querySelector<HTMLTableElement>("#company-table");
+  const input = document.querySelector<HTMLInputElement>("#company-filter");
+  const count = document.querySelector<HTMLElement>("#company-count");
+  const empty = document.querySelector<HTMLElement>("#company-empty");
+
+  if (table && input && count && empty) {
+    const body = table.tBodies[0];
+    const total = body.rows.length;
+
+    // «ё» и «е» — одно название с точки зрения поиска, а регистр не важен.
+    const normalize = (value: string) => value.toLocaleLowerCase("ru").replace(/ё/g, "е");
+
+    const applyFilter = () => {
+      const query = normalize(input.value.trim());
+      let visible = 0;
+      for (const row of [...body.rows]) {
+        const name = normalize(row.cells[0]?.textContent ?? "");
+        const show = query === "" || name.includes(query);
+        row.hidden = !show;
+        if (show) visible += 1;
+      }
+      count.textContent = `${visible} из ${total}`;
+      table.hidden = visible === 0;
+      empty.hidden = visible !== 0;
+    };
+
+    input.addEventListener("input", applyFilter);
+    // Safari очищает `type="search"` крестиком событием `search`, не `input`.
+    input.addEventListener("search", applyFilter);
+
+    const head = [...table.querySelectorAll<HTMLTableCellElement>("thead th")];
+    head.forEach((th, index) => {
+      const button = th.querySelector<HTMLButtonElement>("button.sort");
+      if (!button) return;
+      button.addEventListener("click", () => {
+        const type = th.dataset.type === "number" ? "number" : "text";
+        const dir = th.getAttribute("aria-sort") === "ascending" ? -1 : 1;
+        head.forEach((other) => other.removeAttribute("aria-sort"));
+        th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
+
+        const sorted = [...body.rows].sort((a, b) =>
+          compareTableCells(
+            a.cells[index]?.dataset.v ?? "",
+            b.cells[index]?.dataset.v ?? "",
+            type,
+            dir,
+          ),
+        );
+        body.append(...sorted);
+      });
+    });
+  }
+</script>
 
 <style>
   .company-table {
@@ -82,6 +184,30 @@ const total = rows.length;
   }
   .company-table a {
     color: inherit;
+  }
+  .company-table th[aria-sort] button.sort::after {
+    content: "";
+    display: inline-block;
+    width: 0.32em;
+    height: 0.32em;
+    border-right: 1px solid currentColor;
+    border-bottom: 1px solid currentColor;
+  }
+  .company-table th[aria-sort="ascending"] button.sort::after {
+    transform: rotate(-135deg);
+  }
+  .company-table th[aria-sort="descending"] button.sort::after {
+    transform: rotate(45deg);
+  }
+  .company-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    font-size: 0.85rem;
+  }
+  .index-empty {
+    color: var(--text-muted);
+    font-size: 0.92rem;
   }
   .n-col {
     display: block;

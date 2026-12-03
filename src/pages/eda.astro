@@ -4,21 +4,116 @@ import path from "node:path";
 import Base from "../layouts/Base.astro";
 import { snapshotDate } from "../lib/site";
 
+type Eda = {
+  generated: string;
+  total: number;
+  coverage: {
+    total: number;
+    withFork: number;
+    share: number;
+    ceiling: number;
+    atCeiling: number;
+    ceilingShare: number;
+    actualMax: number;
+    medianIsLowerBound: boolean;
+  };
+  expCurve: {
+    points: {
+      label: string;
+      n: number;
+      median: number | null;
+      atMax: number;
+      lowerBound: boolean;
+    }[];
+    r: number | null;
+  };
+  concentration: {
+    role: string;
+    forks: number;
+    top: string;
+    topForks: number;
+    share: number;
+    median: number | null;
+    withoutForks: number;
+    medianWithout: number | null;
+    warning: boolean;
+  }[];
+  salary: {
+    n: number;
+    p10: number;
+    p25: number;
+    p50: number;
+    p75: number;
+    p90: number;
+    histogram: [number, number | null, number][];
+  };
+  byRole: {
+    label: string;
+    n: number;
+    withSalary: number;
+    p25: number | null;
+    p50: number | null;
+    p75: number | null;
+  }[];
+  byExp: {
+    label: string;
+    n: number;
+    withSalary: number;
+    p25: number | null;
+    p50: number | null;
+    p75: number | null;
+  }[];
+  byFormat: {
+    label: string;
+    n: number;
+    withSalary: number;
+    p25: number | null;
+    p50: number | null;
+    p75: number | null;
+  }[];
+  companies: {
+    total: number;
+    top: {
+      name: string;
+      n: number;
+      withSalary: number;
+      median: number | null;
+    }[];
+    top10Share: number;
+  };
+  formatRole?: { role: string; format: string; n: number }[];
+  cities: {
+    name: string;
+    n: number;
+    withSalary: number;
+    median: number | null;
+  }[];
+  skills: {
+    available: boolean;
+    roles?: string[];
+    matrix?: {
+      name: string;
+      cells: { role: string; n: number; share: number }[];
+    }[];
+  };
+};
+
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const eda = JSON.parse(
   fs.readFileSync(path.join(process.cwd(), "public/assets/eda.json"), "utf-8"),
-);
+) as Eda;
 
 const title = "Аналитика рынка аналитиков — вилки, компании, навыки";
 const description =
   "Распределение вилок аналитиков России: квантили, компании-наниматели, матрица навыков по ролям, форматы работы. Снимок hh.ru.";
 
 const fmt = new Intl.NumberFormat("ru-RU");
-const money = (value) => (value ? `${fmt.format(Math.round(value))} ₽` : "—");
+const money = (value: number | null) =>
+  value ? `${fmt.format(Math.round(value))} ₽` : "—";
 const domain = { min: 50_000, max: 500_000 };
-const place = (value) =>
+const place = (value: number) =>
   Math.max(0, Math.min(100, ((value - domain.min) / (domain.max - domain.min)) * 100));
-const shareOf = (value) => place(value).toFixed(1) + "%";
+const shareOf = (value: number) => place(value).toFixed(1) + "%";
 
 const hist = eda.salary.histogram;
 const histMax = Math.max(...hist.map((bin) => bin[2]), 1);
@@ -39,16 +134,22 @@ const coverageWidth = ((coverage.share / 100) * 720).toFixed(1);
 const expCurve = eda.expCurve;
 const expPoints = expCurve.points;
 const cappedLabels = expPoints.filter((point) => point.lowerBound).map((point) => point.label);
-const expMax = Math.max(
-  ...expPoints.filter((point: any) => point.median !== null).map((point: any) => point.median),
-  1,
-);
+const expMax = Math.max(...expPoints.map((point) => point.median ?? 0), 1);
 const expSlot = 720 / expPoints.length;
 const concentration = eda.concentration;
-const warnRoles = concentration.filter((row: any) => row.warning).map((row: any) => row.role);
+const warnRoles = concentration.filter((row) => row.warning).map((row) => row.role);
+const formatRole = eda.formatRole ?? [];
+const skillRoles = skills.roles ?? [];
+const skillMatrix = skills.matrix ?? [];
 ---
 
-<Base title={title} description={description} path="/eda/">
+<Base
+  title={title}
+  description={description}
+  path="/eda/"
+  ogImage="/og/cover.png"
+  ogImageAlt="Аналитика рынка аналитиков: распределение вилок, компании, навыки"
+>
   <main class="page eda">
     <a class="page-back" href={base}>
       <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
@@ -159,7 +260,7 @@ const warnRoles = concentration.filter((row: any) => row.warning).map((row: any)
         <svg viewBox="0 0 720 260" role="img" aria-label="Медиана вилки по уровням опыта">
           <line class="axis" x1="0" y1="200" x2="720" y2="200"></line>
           {
-            expPoints.map((point: any, index: number) => {
+            expPoints.map((point, index: number) => {
               const center = index * expSlot + expSlot / 2;
               const height = point.median !== null ? (point.median / expMax) * 150 : 0;
               const label =
@@ -228,7 +329,7 @@ const warnRoles = concentration.filter((row: any) => row.warning).map((row: any)
         </thead>
         <tbody>
           {
-            concentration.map((row: any) => (
+            concentration.map((row) => (
               <tr>
                 <td>{row.role}</td>
                 <td>{row.forks}</td>
@@ -271,7 +372,7 @@ const warnRoles = concentration.filter((row: any) => row.warning).map((row: any)
                 <div class="eda-track" aria-hidden="true">
                   {row.p50 !== null && (
                     <i
-                      style={`left:${shareOf(row.p25)};width:${(place(row.p75) - place(row.p25)).toFixed(1)}%`}
+                      style={`left:${shareOf(row.p25!)};width:${(place(row.p75!) - place(row.p25!)).toFixed(1)}%`}
                     />
                   )}
                   {row.p50 !== null && <b style={`left:${shareOf(row.p50)}`} />}
@@ -292,6 +393,47 @@ const warnRoles = concentration.filter((row: any) => row.warning).map((row: any)
         </section>
       ))
     }
+
+    <section>
+      <h2>Роль × формат</h2>
+      {
+        formatRole.length ? (
+          <>
+            <p>
+              Сколько вакансий каждой роли приходится на офис, гибрид и удалёнку. Как и в
+              остальных срезах, ячейки меньше пяти вакансий не показываются.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col" data-type="text">
+                    <button class="sort-btn" type="button">Роль</button>
+                  </th>
+                  <th scope="col" data-type="text">
+                    <button class="sort-btn" type="button">Формат</button>
+                  </th>
+                  <th scope="col" data-type="number">
+                    <button class="sort-btn" type="button">Вакансий</button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {formatRole.map((item) => (
+                  <tr>
+                    <td data-v={item.role}>{item.role}</td>
+                    <td data-v={item.format}>{item.format}</td>
+                    <td data-v={String(item.n)}>{item.n}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p class="eda-note">n — сколько вакансий стоит за ячейкой.</p>
+          </>
+        ) : (
+          <p class="eda-note">Разбивка «роль × формат» в этом снимке не собрана.</p>
+        )
+      }
+    </section>
 
     <section>
       <h2>Компании</h2>
@@ -331,12 +473,12 @@ const warnRoles = concentration.filter((row: any) => row.warning).map((row: any)
             Навыки взяты из карточек вакансий через api.hh.ru. Значения — доля вакансий
             роли, где навык упомянут: строки сравнимы между собой, столбцы — нет.
           </p>
-          <div class="eda-skills" style={`--skill-cols:${skills.roles.length}`}>
+          <div class="eda-skills" style={`--skill-cols:${skillRoles.length}`}>
             <div class="eda-skill-row eda-skill-head">
               <span />
-              {skills.roles.map((role) => <span>{role}</span>)}
+              {skillRoles.map((role) => <span>{role}</span>)}
             </div>
-            {skills.matrix.map((skill) => (
+            {skillMatrix.map((skill) => (
               <div class="eda-skill-row">
                 <span class="eda-skill-name">{skill.name}</span>
                 {skill.cells.map((cell) => (

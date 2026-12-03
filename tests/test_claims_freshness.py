@@ -69,6 +69,20 @@ class ClaimsFreshnessTest(unittest.TestCase):
                         f"{path.name}: устаревшая дата снимка {date}",
                     )
 
+    def test_no_iso_snapshot_date_in_prose(self):
+        """Подпись снимка — через `snapshotDate()`, а не ISO-строкой в тексте.
+
+        `snapshot 2026-12-03` в прозе читается машине, а не человеку, и
+        переживает замену снимка: дату правят руками в каждом файле.
+        """
+        iso_in_prose = re.compile(r"снимк\w*\s+`?\d{4}-\d{2}-\d{2}", re.IGNORECASE)
+        for path in CLAIM_FILES:
+            with self.subTest(file=path.name):
+                self.assertIsNone(
+                    iso_in_prose.search(path.read_text(encoding="utf-8")),
+                    f"{path.name}: ISO-дата снимка вписана в прозу",
+                )
+
 
 # Страницы читают числа из `stats.json` через `src/lib/site.ts`. Если число
 # снова вписано в разметку, оно переживёт следующую замену снимка — это и есть
@@ -77,6 +91,8 @@ class ClaimsFreshnessTest(unittest.TestCase):
 READS_SNAPSHOT = (
     ROOT / "src" / "pages" / "about.astro",
     ROOT / "src" / "pages" / "index.astro",
+    ROOT / "src" / "pages" / "company" / "index.astro",
+    ROOT / "src" / "pages" / "role" / "index.astro",
 )
 
 # Литералы, которые обязаны приходить из снимка, а не из разметки.
@@ -100,11 +116,14 @@ class SnapshotIsTheSourceTest(unittest.TestCase):
                 text = path.read_text(encoding="utf-8")
                 self.assertRegex(
                     text,
-                    r'from "\.\./+lib/site"',
+                    r'from "(\.\./)+lib/site"',
                     f"{path.name}: нет импорта снимка",
                 )
-                self.assertIn("stats()", text, f"{path.name}: снимок не читается")
-
+                self.assertRegex(
+                    text,
+                    r"stats\(\)|snapshotDate\(",
+                    f"{path.name}: снимок не читается",
+                )
     def test_no_snapshot_number_is_written_into_markup(self):
         for path in READS_SNAPSHOT:
             text = path.read_text(encoding="utf-8")

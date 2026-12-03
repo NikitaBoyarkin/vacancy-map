@@ -5,9 +5,11 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import { hasSnapshotPair, money, snapshotDate } from "../../lib/site";
-import { salaryStats } from "../../lib/aggregates";
+import { companyIndex, salaryStats, type Row } from "../../lib/aggregates";
+import { itemList, webPage, type JsonLd } from "../../lib/schema";
 
 export function getStaticPaths() {
   // Один источник правды с nav и sitemap: все трое спрашивают `hasSnapshotPair()`.
@@ -109,6 +111,22 @@ function loadSnapshot(iso: string): SnapRow[] {
 
 const rowsA = loadSnapshot(prevIso);
 const rowsB = loadSnapshot(currIso);
+
+// Ссылка ведёт только туда, где страница правда есть: заметка — для id из
+// коллекции, страница работодателя — для slug из `companyIndex` (n >= 3 и
+// лимит 60). Наборы считаются один раз на билд из коллекции, не из `fs`.
+const entries = await getCollection("vacancies");
+const vacancyIds = new Set(entries.map((entry) => entry.data.id));
+const noteRows: Row[] = entries.map((entry) => entry.data);
+const companySlugByName = new Map(
+  companyIndex(noteRows, 60).map((item) => [item.company, item.slug]),
+);
+
+/** `null` — страницы нет; тогда имя остаётся текстом, а не ссылкой на 404. */
+function companyHref(name: string): string | null {
+  const slug = companySlugByName.get(name);
+  return slug ? `${base}company/${slug}/` : null;
+}
 
 /** Рублёвые вилки — единственная зарплатная ось, как в aggregates.ts. */
 function salaryCell(rows: SnapRow[]): { n: number; median: number | null } {
@@ -217,6 +235,20 @@ const description = hasPair
   ? `Снимки hh.ru за ${prevDate} и ${currDate}: новые и выпавшие вакансии, дрейф медиан, вход и выход работодателей.`
   : "Сравнение двух снимков рынка аналитиков.";
 
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const absolute = (path: string) => new URL(`${base}${path}`, site).href.replace(/([^:])\/{2,}/g, "$1/");
+
+// `webPage`, а не `Dataset`: страница публикует diff, а не сам набор данных.
+// Второй блок — самодостаточный `ItemList` (свой `@context`): `Base` печатает
+// каждый блок отдельным `<script>`, вложенная форма без контекста не читается.
+const listItems = newRows
+  .filter((row) => vacancyIds.has(row.id))
+  .map((row) => ({ name: row.name, url: absolute(`vacancy/${row.id}/`) }));
+const jsonLd: JsonLd[] = [
+  webPage({ name: title, description, url: absolute("changes/") }),
+  itemList(listItems),
+];
+
 const vacancyLists = [
   { title: "Новые вакансии", rows: newRows },
   { title: "Выпавшие вакансии", rows: goneRows },
@@ -274,7 +306,7 @@ const sourceRows: [string, string, string][] = [
 ];
 ---
 
-<Base title={title} description={description} path="/changes/">
+<Base title={title} description={description} path="/changes/" ogType="article" {jsonLd}>
   <main class="page changes">
     <a class="page-back" href={base}>
       <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
@@ -344,8 +376,24 @@ const sourceRows: [string, string, string][] = [
                     <tbody>
                       {list.rows.map((row) => (
                         <tr>
-                          <td class="changes-name">{row.name}</td>
-                          <td class="changes-name">{row.company || "—"}</td>
+                          <td class="changes-name">
+                            {vacancyIds.has(row.id) ? (
+                              <a href={`${base}vacancy/${row.id}/`}>{row.name}</a>
+                            ) : (
+                              row.name
+                            )}
+                          </td>
+                          <td class="changes-name">
+                            {row.company ? (
+                              companyHref(row.company) ? (
+                                <a href={companyHref(row.company) as string}>{row.company}</a>
+                              ) : (
+                                row.company
+                              )
+                            ) : (
+                              "—"
+                            )}
+                          </td>
                           <td>{row.city}</td>
                           <td>{row.role}</td>
                         </tr>
@@ -415,7 +463,13 @@ const sourceRows: [string, string, string][] = [
                     <tbody>
                       {list.rows.map((row) => (
                         <tr>
-                          <td class="changes-name">{row.name}</td>
+                          <td class="changes-name">
+                            {companyHref(row.name) ? (
+                              <a href={companyHref(row.name) as string}>{row.name}</a>
+                            ) : (
+                              row.name
+                            )}
+                          </td>
                           <td>{row.n}</td>
                         </tr>
                       ))}

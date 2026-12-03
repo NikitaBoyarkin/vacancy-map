@@ -1,6 +1,9 @@
 ---
 import Base from "../layouts/Base.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
 import { flowBase, money, salaryCoverage, snapshotDate, stats } from "../lib/site";
+import { breadcrumbList, webPage } from "../lib/schema";
+import { sectionCrumbs } from "../lib/crumbs";
 
 const title = "Метод и ограничения — карта вакансий аналитиков";
 const description =
@@ -12,10 +15,19 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const snapshot = stats();
 const coverage = salaryCoverage();
 const snapshotLabel = snapshotDate(snapshot.generated);
+
+const crumbs = sectionCrumbs("Метод");
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const absolute = (path: string) => new URL(`${base}${path}`, site).href.replace(/([^:])\/{2,}/g, "$1/");
+const jsonLd = [
+  webPage({ name: title, description, url: absolute("about/") }),
+  breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
+];
 ---
 
-<Base title={title} description={description} path="/about/">
+<Base title={title} description={description} path="/about/" {jsonLd}>
   <main class="page">
+    <Breadcrumbs items={crumbs} />
     <a class="page-back" href={base}>
       <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
       К карте
@@ -97,7 +109,7 @@ const snapshotLabel = snapshotDate(snapshot.generated);
     <h2>Ограничения</h2>
     <ul>
       <li>
-        <strong>Москва перевешивает.</strong> 69% вакансий в одном городе — свойство рынка, а не
+        <strong>Москва перевешивает.</strong> {snapshot.moscow_share}% вакансий в одном городе — свойство рынка, а не
         ошибка сбора. Карта показывает его честно, но выглядит как одна большая точка.
       </li>
       <li>

@@ -117,7 +117,7 @@ const companyHref = (name: string) => {
   return companySlug ? `${base}company/${companySlug}/` : null;
 };
 
-const crumbs = roleCrumbs(role, slug);
+const crumbs = roleCrumbs(role);
 const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
 const absolute = (path: string) => new URL(`${base}${path}`, site).href.replace(/([^:])\/{2,}/g, "$1/");
 const jsonLd = [

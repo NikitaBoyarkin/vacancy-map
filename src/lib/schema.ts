@@ -79,7 +79,7 @@ export function breadcrumbList(items: { name: string; url?: string }[]): JsonLd 
   };
 }
 
-function itemList(items: { name: string; url: string }[]): JsonLd {
+function itemListBody(items: { name: string; url: string }[]): JsonLd {
   return {
     "@type": "ItemList",
     numberOfItems: items.length,
@@ -90,6 +90,15 @@ function itemList(items: { name: string; url: string }[]): JsonLd {
       url: item.url,
     })),
   };
+}
+
+/**
+ * Самодостаточный `ItemList` — с `@context`, потому что `Base` пишет каждый блок
+ * в отдельный `<script>`. Для вложения в `CollectionPage` нужен `itemListBody`:
+ * контекст там даёт родитель.
+ */
+export function itemList(items: { name: string; url: string }[]): JsonLd {
+  return { "@context": CONTEXT, ...itemListBody(items) };
 }
 
 export function collectionPage(input: {
@@ -105,7 +114,7 @@ export function collectionPage(input: {
     description: input.description,
     url: input.url,
     inLanguage: "ru-RU",
-    mainEntity: itemList(input.items),
+    mainEntity: itemListBody(input.items),
   };
 }
 

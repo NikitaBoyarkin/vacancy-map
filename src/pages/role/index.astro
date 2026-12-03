@@ -3,11 +3,17 @@
  * `/role/` — индекс пяти ролей. Нужен именно как хаб: nav не может вести на
  * `/role/`, которого нет, а `/role/<slug>/` без индекса превращается в набор
  * страниц, до которых не дойти. Каждая строка несёт `n` рядом с медианой.
+ *
+ * Рядом с медианой роли стоит медиана всего рынка из `stats()`, а не вторая
+ * выборка из тех же записей: разница «роль против рынка» обязана считаться от
+ * того же числа, которым оперирует остальной сайт. Подпись снимка идёт через
+ * `snapshotDate()` — дата в разметке пережила бы следующую замену снимка.
  */
 import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import { rubMids, salaryStats, uniqueSlugs } from "../../lib/aggregates";
-import { money } from "../../lib/site";
+import { collectionPage } from "../../lib/schema";
+import { hasSnapshotPair, money, snapshotDate, stats } from "../../lib/site";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const entries = await getCollection("vacancies");
@@ -16,32 +22,58 @@ const rows = entries.map((entry) => entry.data);
 const ROLES = ["продуктовый", "данные", "BI и веб", "системный", "другое"] as const;
 const slugs = uniqueSlugs([...ROLES]);
 
+const snapshot = stats();
+const snapshotLabel = snapshotDate();
+const marketMedian = snapshot.median_salary;
+const marketN = snapshot.with_salary;
+const hasPair = hasSnapshotPair();
+
 const items = ROLES.map((role) => {
   const subset = rows.filter((row) => row.role === role);
   const mids = rubMids(subset);
-  const stats = salaryStats(mids);
+  const roleStats = salaryStats(mids);
+  const median = roleStats?.median ?? null;
+  // Разница в процентах от рынка: читается как «выше/ниже рынка», а не как
+  // два независимых числа, которые надо вычитать в голове.
+  const deltaPct =
+    median != null && marketMedian ? Math.round((median / marketMedian - 1) * 100) : null;
   return {
     role,
     slug: slugs.get(role) ?? role,
     n: subset.length,
     withSalary: mids.length,
-    median: stats?.median ?? null,
-    medianN: stats?.n ?? 0,
+    median,
+    medianN: roleStats?.n ?? 0,
+    deltaPct,
   };
 });
 
 const title = "Роли аналитиков — сколько платят по каждой";
 const description =
-  "Пять ролей рынка аналитиков: число вакансий, доля с вилкой, медиана. Снимок hh.ru.";
+  "Пять ролей рынка аналитиков: число вакансий, доля с вилкой, медиана роли рядом с медианой рынка. Снимок hh.ru.";
+
+// Индекс — CollectionPage, а не дефолтный `Dataset` из `Base`: это список ролей
+// с адресами страниц.
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const absolute = (path: string) => new URL(`${base}${path}`, site).href.replace(/([^:])\/{2,}/g, "$1/");
+
+const jsonLd = collectionPage({
+  name: title,
+  description,
+  url: absolute("role/"),
+  items: items.map((item) => ({ name: item.role, url: absolute(`role/${item.slug}/`) })),
+});
 ---
 
-<Base {title} {description} path="/role/">
+<Base {title} {description} path="/role/" {jsonLd}>
   <main class="page">
     <a class="page-back" href={base}>К карте</a>
     <h1>Роли</h1>
     <p class="page-lead">
-      Пять ролей снимка. Медиана считается только по рублёвым вилкам, поэтому рядом
-      всегда стоит <b>n</b> — по скольким вилкам она посчитана.
+      Пять ролей снимка от {snapshotLabel}. Медиана считается только по рублёвым вилкам,
+      поэтому рядом стоит <b>n</b> — по скольким вилкам она посчитана. Вторая цифра —
+      медиана всего рынка ({money(marketMedian)}, n = {marketN}): разница с ней и есть
+      положение роли.
     </p>
 
     <ul class="role-index">
@@ -52,9 +84,23 @@ const description =
               <span class="role-name">{item.role}</span>
               <span class="role-numbers">
                 <b>{item.n}</b> вакансий · <b>{item.withSalary}</b> с вилкой
-                {item.median != null && (
-                  <span class="role-median">
-                    медиана {money(item.median)} <span class="role-n">n = {item.medianN}</span>
+              </span>
+              <span class="role-figures">
+                <span class="role-figure">
+                  <span class="role-figure-label">медиана роли</span>
+                  <b>{item.median != null ? money(item.median) : "мало данных"}</b>
+                  <span class="role-figure-n">n = {item.medianN}</span>
+                </span>
+                <span class="role-figure">
+                  <span class="role-figure-label">медиана рынка</span>
+                  <b>{money(marketMedian)}</b>
+                  <span class="role-figure-n">n = {marketN}</span>
+                </span>
+                {item.deltaPct != null && (
+                  <span class:list={["role-delta", { "is-up": item.deltaPct > 0, "is-down": item.deltaPct < 0 }]}>
+                    {item.deltaPct === 0
+                      ? "на уровне рынка"
+                      : `${item.deltaPct > 0 ? "+" : "−"}${Math.abs(item.deltaPct)}% к рынку`}
                   </span>
                 )}
               </span>
@@ -63,6 +109,11 @@ const description =
         ))
       }
     </ul>
+
+    <nav class="role-links" aria-label="Соседние разделы">
+      <a href={`${base}company/`}>Компании — кто нанимает</a>
+      {hasPair && <a href={`${base}changes/`}>Изменения между снимками</a>}
+    </nav>
   </main>
 </Base>
 
@@ -98,12 +149,52 @@ const description =
     color: var(--text-muted);
     font-size: 0.88rem;
   }
-  .role-median {
-    display: block;
-    margin-top: 0.2rem;
+  .role-figures {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 1.2rem;
+    margin-top: 0.35rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--border-color);
+  }
+  .role-figure {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .role-figure-label {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+  }
+  .role-figure-n {
+    color: var(--text-muted);
+    font-size: 0.76rem;
+  }
+  .role-delta {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .role-delta.is-up {
+    color: var(--text-accent);
+  }
+  .role-delta.is-down {
     color: var(--text-normal);
   }
-  .role-n {
-    color: var(--text-muted);
+  .role-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.88rem;
+  }
+  .role-links a {
+    color: var(--text-accent);
   }
 </style>
