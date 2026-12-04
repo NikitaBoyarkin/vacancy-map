@@ -1,0 +1,192 @@
+---
+/**
+ * `/graph/` — карта связей рынка. Применение zettelkasten к данным снимка:
+ * вакансия — атомарная заметка, роль/город/компания — хабы, а граф показывает,
+ * какие связи вообще существуют. Каждый узел ведёт на собранную страницу,
+ * поэтому граф не декорация: это оглавление базы, у которого видно структуру.
+ *
+ * Числа берутся из данных на сборке (`rows.length`, `cityIndex`,
+ * `companyIndex`), а не вписаны в текст: снимок меняется ежедневно, проза — нет.
+ */
+import { getCollection } from "astro:content";
+import Base from "../layouts/Base.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
+import VacancyGraph from "../components/VacancyGraph.astro";
+import { cityIndex, companyIndex, uniqueSlugs } from "../lib/aggregates";
+import {
+  KIND_COLORS,
+  ROLE_COLORS,
+  ROLE_ORDER,
+  buildMarketGraph,
+  buildVacancyGraph,
+  type VacancyRow,
+} from "../lib/vacancy-graph";
+import { layoutMarket, layoutVacancies } from "../lib/graph-layout";
+import { breadcrumbList, webPage } from "../lib/schema";
+import { sectionCrumbs } from "../lib/crumbs";
+import { snapshotDate, stats } from "../lib/site";
+
+const title = "Граф рынка — как связаны вакансии, роли, города и компании";
+const description =
+  "Карта связей рынка аналитиков: роли, города и компании как хабы, вакансии как листья. Каждый узел ведёт на страницу снимка hh.ru.";
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+
+const entries = await getCollection("vacancies");
+const rows: VacancyRow[] = entries.map((entry) => entry.data);
+
+const roleSlugs = uniqueSlugs(ROLE_ORDER);
+const cities = cityIndex(rows);
+const companies = companyIndex(rows, 60);
+const snapshotLabel = snapshotDate(stats().generated);
+
+const marketWorld = { w: 1200, h: 880 };
+const vacancyWorld = { w: 900, h: 760 };
+
+const market = layoutMarket(buildMarketGraph({ rows, companies, cities, roleSlugs }), {
+  width: marketWorld.w,
+  height: marketWorld.h,
+});
+const vacancies = layoutVacancies(buildVacancyGraph({ rows, roleSlugs }), {
+  width: vacancyWorld.w,
+  height: vacancyWorld.h,
+});
+
+const roleCounts = new Map<string, number>();
+for (const row of rows) roleCounts.set(row.role, (roleCounts.get(row.role) ?? 0) + 1);
+
+const marketLegend = [
+  {
+    key: "role",
+    label: "Роли",
+    color: KIND_COLORS.role,
+    count: market.nodes.filter((node) => node.group === "role").length,
+  },
+  {
+    key: "city",
+    label: "Города",
+    color: KIND_COLORS.city,
+    count: cities.length,
+  },
+  {
+    key: "company",
+    label: "Компании",
+    color: KIND_COLORS.company,
+    count: companies.length,
+  },
+];
+
+const vacancyLegend = ROLE_ORDER.filter((role) => (roleCounts.get(role) ?? 0) > 0).map((role) => ({
+  key: role,
+  label: role,
+  color: ROLE_COLORS[role],
+  count: roleCounts.get(role) ?? 0,
+}));
+
+const crumbs = sectionCrumbs("Граф");
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const absolute = (path: string) => new URL(`${base}${path}`, site).href.replace(/([^:])\/{2,}/g, "$1/");
+const jsonLd = [
+  webPage({ name: title, description, url: absolute("graph/") }),
+  breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
+];
+---
+
+<Base title={title} description={description} path="/graph/" {jsonLd}>
+  <main class="page page--graph">
+    <Breadcrumbs items={crumbs} />
+    <a class="page-back" href={base}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      К карте
+    </a>
+
+    <h1>Граф рынка</h1>
+    <p class="page-lead">
+      Снимок {snapshotLabel} как база знаний: вакансия — атомарная заметка, роль, город и
+      компания — хаб-заметки. Ниже видно, какие связи реально существуют, и каждая связь
+      ведёт на страницу. Пустых узлов нет: в граф попадает только то, для чего собрана страница.
+    </p>
+
+    <div class="card-grid">
+      <div class="card-cell"><b>{rows.length}</b><span>вакансий-заметок</span></div>
+      <div class="card-cell"><b>{ROLE_ORDER.length}</b><span>ролей-хабов</span></div>
+      <div class="card-cell"><b>{cities.length}</b><span>городов-хабов</span></div>
+      <div class="card-cell"><b>{companies.length}</b><span>компаний-хабов</span></div>
+    </div>
+
+    <h2 id="market">Как связан рынок</h2>
+    <p>
+      Три оси вокруг рынка: роли, города и компании. Сплошные линии — иерархия
+      «рынок → ось → хаб», пунктир — латеральная связь, посчитанная по вакансиям:
+      компания связана с ролью и городом, город — с ролью. Толщина пунктира — сколько
+      вакансий эту связь подтверждают. Компании подписаны при наведении: все
+      подписи на дуге перекрыли бы друг друга.
+    </p>
+    <VacancyGraph
+      id="market"
+      graph={market}
+      world={marketWorld}
+      title="Граф рынка: роли, города и компании"
+      description="Хабы рынка и латеральные связи, посчитанные по вакансиям снимка."
+      legend={marketLegend}
+      searchPlaceholder="Найти компанию, город или роль…"
+    />
+
+    <h2 id="vacancies">Все вакансии снимка</h2>
+    <p>
+      {rows.length} листьев в пяти секторах: площадь сектора пропорциональна числу
+      вакансий, цвет — роли. Внутри сектора вакансии идут кольцами, от большей вилки
+      к меньшей. Наведите на точку, чтобы увидеть название, компанию, город и вилку;
+      клик открывает страницу вакансии. Поиск ищет и по названию, и по компании.
+    </p>
+    <VacancyGraph
+      id="vacancies"
+      graph={vacancies}
+      world={vacancyWorld}
+      title="Граф всех вакансий снимка"
+      description="Вакансии снимка, сгруппированные по ролям: цвет и сектор — роль."
+      legend={vacancyLegend}
+      labelRim
+      searchPlaceholder="Найти вакансию, компанию или город…"
+    />
+
+    <h2>Как читать граф</h2>
+    <ul>
+      <li>Узел — заметка: вакансия, роль, город или компания. Клик открывает её страницу.</li>
+      <li>Рёбро — связь, а не сходство: оно либо иерархическое, либо посчитано по вакансиям.</li>
+      <li>Легенда скрывает ось целиком — так видно, что останется, если убрать компании.</li>
+      <li>Индекс под графом — те же ссылки без JavaScript и без зума.</li>
+      <li>
+        Города-хабы живут на <a href={`${base}city/`}>/city/</a>: снимок, медиана,
+        роли и работодатели города.
+      </li>
+    </ul>
+
+    <p class="page-note">
+      Граф собирается на сборке из коллекции вакансий. Связи не выдуманы: латеральное
+      ребро существует, только если у компании или города есть вакансия в этой роли.
+      Метод и ограничения снимка — на странице <a href={`${base}about/`}>«Метод»</a>.
+    </p>
+  </main>
+</Base>
+
+<style>
+  .page--graph {
+    max-width: 1180px;
+  }
+
+  .page--graph h1,
+  .page--graph .page-lead {
+    max-width: 46rem;
+  }
+
+  .page--graph .vg + p,
+  .page--graph .vg + h2 {
+    margin-top: var(--space-8);
+  }
+
+  .page-note {
+    margin-top: var(--space-8);
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+</style>

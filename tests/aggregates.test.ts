@@ -5,6 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   cellFor,
+  cityIndex,
   companyIndex,
   groupBy,
   rubMids,
@@ -256,5 +257,38 @@ describe("companyIndex", () => {
 
   test("пустой вход — пустой индекс", () => {
     expect(companyIndex([])).toEqual([]);
+  });
+});
+
+describe("cityIndex — города-хабы", () => {
+  const rows: Row[] = [
+    ...Array.from({ length: 4 }, (_, index) =>
+      row({ id: index + 1, city: "Москва", mid: 200000 + index * 20000 }),
+    ),
+    ...Array.from({ length: 3 }, (_, index) => row({ id: 100 + index, city: "Казань" })),
+    ...Array.from({ length: 2 }, (_, index) => row({ id: 200 + index, city: "Омск" })),
+    row({ id: 300, city: "  ", mid: 100000 }),
+  ];
+
+  test("порог n >= 3, порядок по числу вакансий", () => {
+    const index = cityIndex(rows);
+    expect(index.map((entry) => entry.city)).toEqual(["Москва", "Казань"]);
+    expect(index.map((entry) => entry.n)).toEqual([4, 3]);
+    expect(index[0].median).toBe(230000);
+  });
+
+  test("город из двух вакансий не получает медиану-факт и не становится хабом", () => {
+    expect(cityIndex(rows).some((entry) => entry.city === "Омск")).toBe(false);
+  });
+
+  test("пустой город не сравнивается с настоящим", () => {
+    expect(cityIndex(rows, 1).some((entry) => entry.city === "Без города")).toBe(true);
+  });
+
+  test("слаги уникальны и стабильны", () => {
+    const first = cityIndex(rows);
+    const second = cityIndex(rows);
+    expect(first.map((entry) => entry.slug)).toEqual(second.map((entry) => entry.slug));
+    expect(new Set(first.map((entry) => entry.slug)).size).toBe(first.length);
   });
 });

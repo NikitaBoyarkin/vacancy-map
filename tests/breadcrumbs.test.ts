@@ -10,7 +10,7 @@
  * и без неё, — чтобы «ссылка на 404» нельзя было вернуть незаметно.
  */
 import { describe, expect, test } from "bun:test";
-import { companyCrumbs, roleCrumbs, sectionCrumbs, vacancyCrumbs } from "../src/lib/crumbs";
+import { cityCrumbs, companyCrumbs, roleCrumbs, sectionCrumbs, vacancyCrumbs } from "../src/lib/crumbs";
 
 const MAP = { name: "Карта", href: "/" };
 
@@ -39,6 +39,21 @@ describe("companyCrumbs — /company/<slug>/", () => {
       { name: "Компании", href: "/company/" },
       { name: "X5 Tech" },
     ]);
+  });
+});
+
+describe("cityCrumbs — /city/<slug>/", () => {
+  test("три уровня: карта → города → город", () => {
+    expect(cityCrumbs("Казань")).toEqual([
+      MAP,
+      { name: "Города", href: "/city/" },
+      { name: "Казань" },
+    ]);
+  });
+
+  test("текущий город не ссылается на себя", () => {
+    const crumbs = cityCrumbs("Москва");
+    expect(isCurrent(crumbs[crumbs.length - 1])).toBe(true);
   });
 });
 

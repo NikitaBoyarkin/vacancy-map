@@ -9,7 +9,13 @@ import type { Cell } from "../lib/aggregates";
 import type { Crumb } from "../lib/crumbs";
 import Breadcrumbs from "./Breadcrumbs.astro";
 import contactsFile from "../data/contacts.json";
-import { checkedLabel, companyContacts, sortContacts, CONTACT_LABEL } from "../lib/contacts";
+import {
+  checkedLabel,
+  companyContacts,
+  sortContacts,
+  CONTACT_LABEL,
+  type ContactsFile,
+} from "../lib/contacts";
 
 export type Related = { id: number; title: string; company: string; city: string };
 
@@ -23,10 +29,19 @@ interface Props {
   companyHref?: string | null;
   /** Ссылка на страницу роли. */
   roleHref?: string | null;
+  /** Ссылка на страницу города-хаба; `null` — город остаётся фильтром карты. */
+  cityHref?: string | null;
   crumbs: Crumb[];
 }
-const { data, related, backHref, cell, companyHref = null, roleHref = null, crumbs } = Astro.props;
+const { data, related, backHref, cell, companyHref = null, roleHref = null, cityHref = null, crumbs } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+
+/** Ссылки приходят из `getStaticPaths` без `base` (`/company/…`): сайт живёт
+ *  на project page `/vacancy-map/`, и корневой `/company/` там — 404. Ссылки,
+ *  уже собранные с `base` (фильтр карты), не трогаем — иначе двойной префикс. */
+const basePrefix = base.replace(/\/$/, "");
+const linkHref = (href: string) =>
+  href.startsWith("/") && !href.startsWith(`${basePrefix}/`) ? `${basePrefix}${href}` : href;
 
 const nf = new Intl.NumberFormat("ru-RU");
 const money = (value: number | null) =>
@@ -72,7 +87,12 @@ const facts: [string, FactValue][] = [
     "Компания",
     companyHref ? { text: data.company, href: companyHref } : data.company || "не указана",
   ],
-  ["Город", { text: data.city, href: `${base}?city=${encodeURIComponent(data.city)}` }],
+  [
+    "Город",
+    cityHref
+      ? { text: data.city, href: cityHref }
+      : { text: data.city, href: `${base}?city=${encodeURIComponent(data.city)}` },
+  ],
   ["Роль", roleHref ? { text: data.role, href: roleHref } : data.role],
   ["Опыт", data.experience],
   ["Формат", data.workplace],
@@ -85,7 +105,7 @@ const facts: [string, FactValue][] = [
 /** Контакты — у компании, не у вакансии: 250 работодателей снимка имеют одну
  *  вакансию. `null` здесь значит «не исследовали», пустой список — «искали,
  *  публичного HR нет». Второе честнее показать, чем промолчать. */
-const companyRecord = companyContacts(contactsFile, data.company);
+const companyRecord = companyContacts(contactsFile as unknown as ContactsFile, data.company);
 const contactList = companyRecord ? sortContacts(companyRecord.contacts) : [];
 const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
 ---
@@ -108,7 +128,13 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
   </p>
   <h1>{data.title}</h1>
   <p class="page-lead">
-    <a href={`${base}?city=${encodeURIComponent(data.city)}`}>{data.city}</a>
+    {
+      cityHref ? (
+        <a href={linkHref(cityHref)}>{data.city}</a>
+      ) : (
+        <a href={`${base}?city=${encodeURIComponent(data.city)}`}>{data.city}</a>
+      )
+    }
     {' · '}
     {data.workplace} · опыт {data.experience} ·{' '}
     {roleHref ? <a href={roleHref}>{data.role}</a> : data.role}
@@ -119,7 +145,7 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
       facts.map(([label, value]) => (
         <div class="vacancy-fact">
           <span>{label}</span>
-          <b>{typeof value === "string" ? value : <a href={value.href}>{value.text}</a>}</b>
+          <b>{typeof value === "string" ? value : <a href={linkHref(value.href)}>{value.text}</a>}</b>
         </div>
       ))
     }

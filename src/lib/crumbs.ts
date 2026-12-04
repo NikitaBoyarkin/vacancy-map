@@ -31,6 +31,12 @@ export const companyCrumbs = (company: string): Crumb[] => [
   { name: company },
 ];
 
+export const cityCrumbs = (city: string): Crumb[] => [
+  MAP,
+  { name: "Города", href: "/city/" },
+  { name: city },
+];
+
 /**
  * `parent` — работодатель, если у него есть страница (`n >= 3`). Без страницы
  * крошка остаётся текстом: ссылка на 404 хуже её отсутствия.

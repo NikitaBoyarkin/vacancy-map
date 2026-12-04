@@ -324,3 +324,44 @@ export function companyIndex(rows: Row[], limit = 60): CompanyEntry[] {
     };
   });
 }
+
+export type CityEntry = {
+  slug: string;
+  city: string;
+  n: number;
+  median: number | null;
+  withSalary: number;
+};
+
+/**
+ * Города-хабы: те, где вакансий хотя бы три. Порог тот же, что у `salaryStats`:
+ * по одной-двум вилкам медиана — шум, а страница города без медианы была бы
+ * пустой оболочкой. Слаг разводит `uniqueSlugs`, как у компаний: `city` —
+ * свободная строка, и ручной `slugify` дал бы коллизии.
+ */
+export function cityIndex(rows: Row[], min = 3): CityEntry[] {
+  const buckets = new Map<string, Row[]>();
+  for (const row of rows) {
+    const city = row.city.trim() || "Без города";
+    const bucket = buckets.get(city);
+    if (bucket) bucket.push(row);
+    else buckets.set(city, [row]);
+  }
+
+  const kept = [...buckets]
+    .filter(([, list]) => list.length >= min)
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "ru"));
+
+  const slugs = uniqueSlugs(kept.map(([city]) => city));
+
+  return kept.map(([city, list]) => {
+    const mids = rubMids(list);
+    return {
+      slug: slugs.get(city) ?? slugify(city),
+      city,
+      n: list.length,
+      median: salaryStats(mids)?.median ?? null,
+      withSalary: mids.length,
+    };
+  });
+}

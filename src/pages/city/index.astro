@@ -1,0 +1,94 @@
+---
+/**
+ * `/city/` — индекс городов-хабов. Хаб нужен по той же причине, что `/role/`:
+ * без него `/city/<slug>/` недостижим из навигации, а граф теряет цель ссылки.
+ * Попадают только города с тремя и более вакансиями — ровно те, для которых
+ * сборка делает страницу и для которых медиана вообще считается.
+ */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import { cityIndex, type Row } from "../../lib/aggregates";
+import { collectionPage } from "../../lib/schema";
+import { sectionCrumbs } from "../../lib/crumbs";
+import { money, percent, snapshotDate, stats } from "../../lib/site";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const entries = await getCollection("vacancies");
+const rows: Row[] = entries.map((entry) => entry.data);
+const list = cityIndex(rows);
+
+const snapshot = stats();
+const snapshotLabel = snapshotDate(snapshot.generated);
+
+const title = "Города — где ищут аналитиков";
+const description =
+  "Города рынка аналитиков: число вакансий, покрытие вилками и медиана по каждому. Города с тремя и более вакансиями снимка hh.ru.";
+
+const crumbs = sectionCrumbs("Города");
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const absolute = (path: string) => new URL(`${base}${path}`, site).href.replace(/([^:])\/{2,}/g, "$1/");
+const jsonLd = collectionPage({
+  name: title,
+  description,
+  url: absolute("city/"),
+  items: list.map((city) => ({ name: city.city, url: absolute(`city/${city.slug}/`) })),
+});
+---
+
+<Base title={title} description={description} path="/city/" {jsonLd}>
+  <main class="page">
+    <Breadcrumbs items={crumbs} />
+    <a class="page-back" href={base}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      К карте
+    </a>
+
+    <h1>Города</h1>
+    <p class="page-lead">
+      {list.length} городов с тремя и более вакансиями снимка от {snapshotLabel}. Порог в три
+      вакансии — тот же, по которому считается медиана: по одной-двум вилкам это шум.
+      Остальные города видны на карте и в фильтре, но отдельной страницы не получают.
+    </p>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Город</th>
+            <th scope="col">Вакансий</th>
+            <th scope="col">С вилкой</th>
+            <th scope="col">Покрытие</th>
+            <th scope="col">Медиана</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            list.map((city) => (
+              <tr>
+                <td><a href={`${base}city/${city.slug}/`}>{city.city}</a></td>
+                <td>{city.n}</td>
+                <td>{city.withSalary}</td>
+                <td>{percent(city.withSalary, city.n)}%</td>
+                <td>{money(city.median)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <p class="page-note">
+      Медиана считается только по рублёвым вилкам, поэтому рядом стоит покрытие: у города
+      из трёх вакансий она может быть «мало данных». Карта с фильтром города —{' '}
+      <a href={base}>на главной</a>.
+    </p>
+  </main>
+</Base>
+
+<style>
+  .page-note {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+</style>

@@ -11,7 +11,7 @@ import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import VacancyNote from "../../components/VacancyNote.astro";
 import type { Related } from "../../components/VacancyNote.astro";
-import { cellFor, companyIndex, uniqueSlugs, type Row } from "../../lib/aggregates";
+import { cellFor, cityIndex, companyIndex, uniqueSlugs, type Row } from "../../lib/aggregates";
 import { snapshotDate } from "../../lib/site";
 import { breadcrumbList, jobPosting } from "../../lib/schema";
 import { vacancyCrumbs } from "../../lib/crumbs";
@@ -47,6 +47,7 @@ export async function getStaticPaths() {
   const companySlugs = new Map(
     companyIndex(rows, 60).map((item) => [item.company.trim() || "Без компании", item.slug]),
   );
+  const citySlugs = new Map(cityIndex(rows).map((item) => [item.city, item.slug]));
   const roleSlugs = uniqueSlugs(ROLES);
 
   return rows.map((row) => {
@@ -67,6 +68,7 @@ export async function getStaticPaths() {
 
     const companySlug = companySlugs.get(row.company.trim() || "Без компании");
     const roleSlug = roleSlugs.get(row.role);
+    const citySlug = citySlugs.get(row.city);
 
     return {
       params: { id: String(row.id) },
@@ -76,12 +78,13 @@ export async function getStaticPaths() {
         cell,
         companyHref: companySlug ? `/company/${companySlug}/` : null,
         roleHref: roleSlug ? `/role/${roleSlug}/` : null,
+        cityHref: citySlug ? `/city/${citySlug}/` : null,
       },
     };
   });
 }
 
-const { entry, related, cell, companyHref, roleHref } = Astro.props;
+const { entry, related, cell, companyHref, roleHref, cityHref } = Astro.props;
 const data = entry.data;
 const { Content } = await render(entry);
 
@@ -122,7 +125,7 @@ const jsonLd = [
   ogType="article"
   {jsonLd}
 >
-  <VacancyNote {data} {related} {cell} {companyHref} {roleHref} {crumbs} backHref={`${base}#v=${data.id}`}>
+  <VacancyNote {data} {related} {cell} {companyHref} {roleHref} {cityHref} {crumbs} backHref={`${base}#v=${data.id}`}>
     <Content />
   </VacancyNote>
 

@@ -1,0 +1,353 @@
+---
+/**
+ * Страница города-хаба: `/city/<slug>/`.
+ *
+ * Город был строкой в карточке вакансии и фильтром на карте — то есть
+ * тупиком. Теперь это заметка-хаб: сколько вакансий, медиана, роли, опыт,
+ * работодатели и свежие вакансии, каждая ссылка ведёт на существующую
+ * страницу. Слаг разводит `uniqueSlugs` в `cityIndex`, а не ручной `slugify`.
+ *
+ * `getStaticPaths` зовёт только импортированные функции: локальный хелпер в
+ * его области видимости Astro выносит в отдельный модуль и падает с
+ * «X is not defined».
+ */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import {
+  cityIndex,
+  companyIndex,
+  rubMids,
+  salaryStats,
+  type Experience,
+  type Role,
+} from "../../lib/aggregates";
+import type { VacancyRow } from "../../lib/vacancy-graph";
+import { breadcrumbList, collectionPage } from "../../lib/schema";
+import { cityCrumbs } from "../../lib/crumbs";
+import { money, percent, snapshotDate, stats } from "../../lib/site";
+
+export async function getStaticPaths() {
+  const entries = await getCollection("vacancies");
+  const rows: VacancyRow[] = entries.map((entry) => entry.data);
+  return cityIndex(rows).map((city) => ({
+    params: { slug: city.slug },
+    props: { city: city.city, slug: city.slug },
+  }));
+}
+
+interface Props {
+  city: string;
+  slug: string;
+}
+
+const { city, slug } = Astro.props;
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+
+const entries = await getCollection("vacancies");
+const rows: VacancyRow[] = entries.map((entry) => entry.data);
+const cityRows = rows.filter((row: VacancyRow) => row.city === city);
+
+const snapshot = stats();
+const snapshotLabel = snapshotDate(snapshot.generated);
+
+const n = cityRows.length;
+const mids = rubMids(cityRows);
+const quart = salaryStats(mids);
+const withSalary = mids.length;
+const sharePct = percent(n, rows.length);
+
+const ROLES: Role[] = ["продуктовый", "данные", "BI и веб", "системный", "другое"];
+const EXP_ORDER: Experience[] = ["без опыта", "1–3 года", "3–6 лет", "6+ лет"];
+
+const roleRows = ROLES.map((role) => {
+  const subset = cityRows.filter((row) => row.role === role);
+  const agg = salaryStats(rubMids(subset));
+  return { role, n: subset.length, withSalary: agg?.n ?? 0, median: agg?.median ?? null };
+}).filter((row) => row.n > 0);
+
+const expRows = EXP_ORDER.map((experience) => {
+  const subset = cityRows.filter((row) => row.experience === experience);
+  const agg = salaryStats(rubMids(subset));
+  return {
+    experience,
+    n: subset.length,
+    withSalary: agg?.n ?? 0,
+    median: agg?.median ?? null,
+  };
+}).filter((row) => row.n > 0);
+
+// Работодатели города: только те, у кого есть страница (n >= 3 по всему
+// снимку). Ссылка на несуществующую страницу хуже, чем её отсутствие.
+const companySlugs = new Map(companyIndex(rows, 60).map((item) => [item.company, item.slug]));
+const byCompany = new Map<string, VacancyRow[]>();
+for (const row of cityRows) {
+  const name = row.company.trim() || "Без компании";
+  const bucket = byCompany.get(name);
+  if (bucket) bucket.push(row);
+  else byCompany.set(name, [row]);
+}
+const employers = [...byCompany]
+  .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "ru"))
+  .slice(0, 10)
+  .map(([name, list]) => ({ name, n: list.length, slug: companySlugs.get(name) ?? null }));
+
+const fresh = cityRows
+  .slice()
+  .sort((a, b) => b.published.localeCompare(a.published) || b.id - a.id)
+  .slice(0, 10);
+
+const similar = cityIndex(rows)
+  .filter((item) => item.city !== city)
+  .slice(0, 6);
+
+const plural = (value: number, one: string, few: string, many: string) => {
+  const tail = value % 100;
+  if (tail >= 11 && tail <= 14) return many;
+  const last = value % 10;
+  if (last === 1) return one;
+  return last >= 2 && last <= 4 ? few : many;
+};
+
+const title = `Вакансии аналитиков в городе ${city} — медиана и роли`;
+const description =
+  `${n} ${plural(n, "вакансия", "вакансии", "вакансий")} в городе ${city} в снимке hh.ru от ${snapshotLabel}: ` +
+  (quart
+    ? `медиана вилки ${money(quart.median)}, вилок ${withSalary}.`
+    : `рублёвых вилок ${withSalary}, медиана не считается.`) +
+  " Роли, опыт и работодатели.";
+
+const crumbs = cityCrumbs(city);
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const absolute = (path: string) => new URL(`${base}${path}`, site).href.replace(/([^:])\/{2,}/g, "$1/");
+const jsonLd = [
+  collectionPage({
+    name: title,
+    description,
+    url: absolute(`city/${slug}/`),
+    items: fresh.map((row) => ({ name: row.title, url: absolute(`vacancy/${row.id}/`) })),
+  }),
+  breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
+];
+---
+
+<Base title={title} description={description} path={`/city/${slug}/`} ogType="article" {jsonLd}>
+  <main class="page">
+    <Breadcrumbs items={crumbs} />
+    <a class="page-back" href={`${base}city/`}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      Все города
+    </a>
+
+    <h1>{city}</h1>
+    <p class="page-lead">
+      {n} {plural(n, "вакансия", "вакансии", "вакансий")} снимка от {snapshotLabel} — это {sharePct}%
+      рынка. Рублёвую вилку указывают {withSalary} из {n}; медиана и квантили считаются только
+      по ним.
+    </p>
+
+    <p class="city-map-link">
+      <a href={`${base}?city=${encodeURIComponent(city)}`}>
+        Открыть карту с фильтром «{city}»
+        <span aria-hidden="true">→</span>
+      </a>
+    </p>
+
+    <section>
+      <h2>Вилка</h2>
+      <div class="card-grid">
+        <div class="card-cell">
+          <b>{quart ? money(quart.p25) : "мало данных"}</b>
+          <span>p25 · n = {quart?.n ?? withSalary}</span>
+        </div>
+        <div class="card-cell">
+          <b>{quart ? money(quart.median) : "мало данных"}</b>
+          <span>медиана · n = {quart?.n ?? withSalary}</span>
+        </div>
+        <div class="card-cell">
+          <b>{quart ? money(quart.p75) : "мало данных"}</b>
+          <span>p75 · n = {quart?.n ?? withSalary}</span>
+        </div>
+      </div>
+      {
+        !quart && (
+          <p class="city-note">
+            Медиана не считается: рублёвых вилок меньше трёх. Это не ошибка города — это
+            честное «данных мало».
+          </p>
+        )
+      }
+    </section>
+
+    <section>
+      <h2>Роли</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Роль</th>
+              <th scope="col">Вакансий</th>
+              <th scope="col">С вилкой</th>
+              <th scope="col">Медиана</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              roleRows.map((row) => (
+                <tr>
+                  <td>{row.role}</td>
+                  <td>{row.n}</td>
+                  <td>{row.withSalary}</td>
+                  <td>{money(row.median)}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Опыт</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Опыт</th>
+              <th scope="col">Вакансий</th>
+              <th scope="col">С вилкой</th>
+              <th scope="col">Медиана</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              expRows.map((row) => (
+                <tr>
+                  <td>{row.experience}</td>
+                  <td>{row.n}</td>
+                  <td>{row.withSalary}</td>
+                  <td>{money(row.median)}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Работодатели</h2>
+      {
+        employers.length ? (
+          <ul class="city-list">
+            {employers.map((item) => (
+              <li>
+                {item.slug ? (
+                  <a href={`${base}company/${item.slug}/`}>{item.name}</a>
+                ) : (
+                  <span>{item.name}</span>
+                )}
+                <b>{item.n}</b>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="city-note">Работодателей с вакансиями в этом городе нет.</p>
+        )
+      }
+    </section>
+
+    <section>
+      <h2>Свежие вакансии</h2>
+      <ul class="city-vacancies">
+        {
+          fresh.map((row) => (
+            <li>
+              <a href={`${base}vacancy/${row.id}/`}>{row.title}</a>
+              <span>
+                {row.company || "компания не указана"} · {row.role} · опыт {row.experience}
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section>
+      <h2>Другие города</h2>
+      <ul class="city-links">
+        {
+          similar.map((item) => (
+            <li>
+              <a href={`${base}city/${item.slug}/`}>{item.city}</a>
+              <span>{item.n} вакансий</span>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="city-note">
+        Хаб города существует при трёх и более вакансиях. Меньшие города видны на карте
+        и в фильтре. Вернуться к связям рынка — <a href={`${base}graph/`}>граф</a>.
+      </p>
+    </section>
+  </main>
+</Base>
+
+<style>
+  .city-map-link a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-accent);
+    text-decoration: none;
+    font-size: 0.9rem;
+  }
+
+  .city-map-link a:hover {
+    color: var(--text-accent-hover);
+  }
+
+  .city-note {
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .city-list,
+  .city-links {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 var(--space-4);
+  }
+
+  .city-list li,
+  .city-links li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: 1px dashed color-mix(in srgb, var(--border-color) 60%, transparent);
+    color: var(--text-muted);
+  }
+
+  .city-list li b,
+  .city-links li span {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .city-vacancies {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 var(--space-4);
+  }
+
+  .city-vacancies li {
+    margin-bottom: var(--space-3);
+  }
+
+  .city-vacancies span {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+</style>

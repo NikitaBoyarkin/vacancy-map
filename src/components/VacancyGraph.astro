@@ -1,0 +1,875 @@
+---
+/**
+ * Граф знаний: SSR-SVG + тонкий клиент.
+ *
+ * Раскладка считается на сборке (`src/lib/graph-layout.ts`), поэтому SVG
+ * приходит готовым: без JS читатель видит граф и полный индекс ссылок ниже.
+ * Клиент добавляет только то, что требует ввода: зум, пан, поиск, фильтр
+ * легенды и подсказки. Никакого fetch и никакой симуляции в покое.
+ *
+ * Каждый узел — настоящий `<a>` на существующую страницу. Компании и вакансии
+ * подписаны только на hover/focus: 60 подписей на дуге и 704 названия
+ * вакансий превратили бы карту в кашу.
+ */
+import {
+  KIND_COLORS,
+  ROLE_COLORS,
+  type GraphData,
+  type GraphNode,
+} from "../lib/vacancy-graph";
+
+export interface LegendItem {
+  key: string;
+  label: string;
+  color: string;
+  count: number;
+}
+
+interface Props {
+  graph: GraphData;
+  world?: { w: number; h: number };
+  id: string;
+  title: string;
+  description: string;
+  legend: LegendItem[];
+  /** Подписи ролей — на внешнем ободе, а не у хаба: в «цветке» вакансий хаб
+   *  стоит близко к листьям, и подпись рядом с ним перекрывает точки. */
+  labelRim?: boolean;
+  searchPlaceholder?: string;
+}
+
+const {
+  graph,
+  world = { w: 1200, h: 880 },
+  id,
+  title,
+  description,
+  legend,
+  labelRim = false,
+  searchPlaceholder = "Найти узел графа…",
+} = Astro.props;
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const href = (url: string) => (url.startsWith("http") ? url : `${base}${url}`);
+
+const nodes = graph.nodes as (GraphNode & { x: number; y: number })[];
+const nodeById = new Map(nodes.map((node) => [node.id, node]));
+const colorOf = (node: GraphNode) =>
+  legend.find((item) => item.key === node.group)?.color ??
+  ROLE_COLORS[node.group] ??
+  KIND_COLORS[node.kind] ??
+  "#8fa3b8";
+
+const radiusOf = (node: GraphNode) => node.size ?? (node.kind === "vacancy" ? 2.6 : 6);
+const maxRadius = Math.max(
+  ...nodes.map((node) => Math.hypot(node.x - world.w / 2, node.y - world.h / 2)),
+);
+const isAnchor = (node: GraphNode) =>
+  node.anchorLabel ?? (node.kind !== "vacancy" && node.kind !== "company");
+
+/**
+ * Подпись снаружи узла, по радиусу от центра: хаб роли в узком секторе
+ * иначе наезжает на соседа. Для листьев — над точкой.
+ */
+function labelAt(node: GraphNode & { x: number; y: number }) {
+  const r = radiusOf(node);
+  if (labelRim && node.kind === "role") {
+    const angle = Math.atan2(node.y - world.h / 2, node.x - world.w / 2);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const rim = maxRadius + 18;
+    const anchor = cos > 0.35 ? "start" : cos < -0.35 ? "end" : "middle";
+    return {
+      x: world.w / 2 + cos * rim,
+      y: world.h / 2 + sin * rim + (Math.abs(cos) <= 0.35 ? (sin > 0 ? 12 : -4) : 4),
+      anchor: anchor as "start" | "end" | "middle",
+    };
+  }
+  if (node.kind === "vacancy") {
+    return { x: node.x, y: node.y - r - 5, anchor: "middle" as const };
+  }
+  if (node.kind === "root") {
+    return { x: node.x, y: node.y + r + 16, anchor: "middle" as const };
+  }
+  const dx = node.x - world.w / 2;
+  const dy = node.y - world.h / 2;
+  if (Math.abs(dx) > Math.abs(dy) * 0.6) {
+    return {
+      x: node.x + Math.sign(dx) * (r + 6),
+      y: node.y + 4,
+      anchor: (dx > 0 ? "start" : "end") as "start" | "end",
+    };
+  }
+  return {
+    x: node.x,
+    y: node.y + (dy > 0 ? r + 16 : -(r + 6)),
+    anchor: "middle" as const,
+  };
+}
+
+const edgeWidth = (weight: number) => Math.round((0.6 + 1.8 * weight) * 10) / 10;
+
+const indexGroups = legend.map((item) => ({
+  ...item,
+  nodes: nodes.filter((node) => node.group === item.key),
+}));
+
+const counts = legend.map((item) => `${item.label}: ${item.count}`).join(", ");
+const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${counts}.`;
+---
+
+<div class="vg" data-vg={id} data-world-w={world.w} data-world-h={world.h}>
+  <div class="vg-bar">
+    <label class="vg-search">
+      <span class="visually-hidden">Поиск по узлам графа</span>
+      <input
+        type="search"
+        placeholder={searchPlaceholder}
+        autocomplete="off"
+        data-vg-search
+      />
+    </label>
+
+    <div class="vg-legend" role="group" aria-label="Легенда графа">
+      {
+        legend.map((item) => (
+          <label class="vg-legend-item">
+            <input type="checkbox" checked data-vg-group={item.key} />
+            <i style={`background:${item.color}`} aria-hidden="true"></i>
+            <span>{item.label}</span>
+            <b>{item.count}</b>
+          </label>
+        ))
+      }
+    </div>
+
+    <div class="vg-controls" role="group" aria-label="Управление графом">
+      <button type="button" class="vg-btn" data-vg-action="zoom-in" aria-label="Приблизить">+</button>
+      <button type="button" class="vg-btn" data-vg-action="zoom-out" aria-label="Отдалить">−</button>
+      <button type="button" class="vg-btn" data-vg-action="reset" aria-label="Сбросить масштаб">⟲</button>
+    </div>
+  </div>
+
+  <div class="vg-stage" data-vg-stage>
+    <svg
+      class="vg-svg"
+      viewBox={`0 0 ${world.w} ${world.h}`}
+      preserveAspectRatio="xMidYMid meet"
+      role="group"
+      aria-label={title}
+      data-vg-svg
+    >
+      <g data-vg-viewport>
+        <g class="vg-edges">
+          {
+            graph.links.map((link) => {
+              const a = nodeById.get(link.source);
+              const b = nodeById.get(link.target);
+              if (!a || !b) return null;
+              return (
+                <line
+                  class={`vg-edge is-${link.type}`}
+                  x1={a.x}
+                  y1={a.y}
+                  x2={b.x}
+                  y2={b.y}
+                  stroke-width={edgeWidth(link.weight)}
+                  data-s={a.group}
+                  data-t={b.group}
+                  data-sid={a.id}
+                  data-tid={b.id}
+                />
+              );
+            })
+          }
+        </g>
+
+        <g class="vg-nodes">
+          {
+            nodes.map((node) => {
+              const r = radiusOf(node);
+              const label = labelAt(node);
+              const anchor = isAnchor(node);
+              return (
+                <a
+                  class:list={[
+                    "vg-node",
+                    `is-${node.kind}`,
+                    { "is-anchor": anchor, "is-leaf": node.kind === "vacancy" },
+                  ]}
+                  href={href(node.url)}
+                  data-group={node.group}
+                  data-kind={node.kind}
+                  data-x={node.x}
+                  data-y={node.y}
+                  data-id={node.id}
+                  aria-label={anchor ? `${node.label}${node.meta ? ` — ${node.meta}` : ""}` : undefined}
+                  tabindex={anchor ? undefined : -1}
+                >
+                  <title>{`${node.label}${node.meta ? ` — ${node.meta}` : ""}`}</title>
+                  <circle class="vg-pad" cx={node.x} cy={node.y} r={Math.max(r + 4, 8)} />
+                  <circle class="vg-ring" cx={node.x} cy={node.y} r={r} style={`fill:${colorOf(node)}`} />
+                  {anchor && (
+                    <text
+                      class="vg-label"
+                      x={label.x}
+                      y={label.y}
+                      text-anchor={label.anchor}
+                    >
+                      {node.label}
+                    </text>
+                  )}
+                </a>
+              );
+            })
+          }
+        </g>
+      </g>
+    </svg>
+
+    <div class="vg-tip" data-vg-tip hidden></div>
+    <p class="visually-hidden" data-vg-live aria-live="polite"></p>
+    <p class="vg-hint">Колесо или пинч — масштаб, перетаскивание — сдвиг. Клик по узлу открывает страницу.</p>
+  </div>
+
+  <details class="vg-index">
+    <summary>Индекс графа — {nodes.length} узлов, ссылки без JavaScript</summary>
+    <div class="vg-index-groups">
+      {
+        indexGroups.map((group) => (
+          <section>
+            <h3>
+              {group.label} <span>{group.count}</span>
+            </h3>
+            <ul>
+              {group.nodes.map((node) => (
+                <li>
+                  <a href={href(node.url)}>{node.label}</a>
+                  {node.meta && node.kind !== "vacancy" && <span> — {node.meta}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
+    </div>
+  </details>
+
+  <p class="visually-hidden">{srSummary}</p>
+  <p class="vg-source">
+    Граф собирается на сборке из коллекции вакансий: узлы без страницы в него не попадают.
+  </p>
+</div>
+
+<style is:global>
+  .vg {
+    --vg-label-halo: 4px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--card-radius, 14px);
+    background: var(--card-background);
+    overflow: hidden;
+  }
+
+  .vg-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--border-color);
+    background: var(--surface-secondary);
+  }
+
+  .vg-search input {
+    width: min(22rem, 60vw);
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-full, 999px);
+    background: var(--card-background);
+    color: var(--text-normal);
+    font: inherit;
+    font-size: 0.85rem;
+  }
+
+  .vg-search input:focus-visible {
+    outline: 2px solid var(--border-active);
+    outline-offset: 2px;
+  }
+
+  .vg-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-left: auto;
+  }
+
+  .vg-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .vg-legend-item input {
+    accent-color: var(--text-accent);
+  }
+
+  .vg-legend-item i {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .vg-legend-item b {
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .vg-controls {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .vg-btn {
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-full, 999px);
+    background: var(--card-background);
+    color: var(--text-normal);
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .vg-btn:hover {
+    border-color: var(--border-active);
+    color: var(--text-accent);
+  }
+
+  .vg-stage {
+    position: relative;
+    background:
+      radial-gradient(60% 60% at 50% 45%, color-mix(in srgb, var(--surface-secondary) 70%, transparent), transparent 70%);
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .vg-stage.is-panning {
+    cursor: grabbing;
+  }
+
+  .vg-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 82vh;
+    overflow: visible;
+  }
+
+  .vg-edge {
+    stroke: color-mix(in srgb, var(--text-muted) 42%, transparent);
+    stroke-linecap: round;
+  }
+
+  .vg-edge.is-core {
+    stroke: color-mix(in srgb, var(--text-normal) 30%, transparent);
+  }
+
+  .vg-edge.is-signal {
+    stroke: color-mix(in srgb, var(--text-accent) 32%, transparent);
+    stroke-dasharray: 4 5;
+  }
+
+  .vg-edge[data-off="1"] {
+    opacity: 0;
+  }
+
+  .vg-edge[data-dim="1"] {
+    opacity: 0.08;
+  }
+
+  .vg-node {
+    cursor: pointer;
+  }
+
+  .vg-node .vg-pad {
+    fill: transparent;
+  }
+
+  .vg-node .vg-ring {
+    stroke: var(--card-background);
+    stroke-width: 1;
+    transition: stroke-width var(--dur-fast, 120ms) ease, filter var(--dur-fast, 120ms) ease;
+  }
+
+  .vg-node.is-role .vg-ring,
+  .vg-node.is-type .vg-ring,
+  .vg-node.is-root .vg-ring {
+    stroke: color-mix(in srgb, var(--text-normal) 55%, transparent);
+    stroke-width: 1.6;
+  }
+
+  .vg-node:hover .vg-ring,
+  .vg-node:focus-visible .vg-ring {
+    stroke: var(--text-accent);
+    stroke-width: 2.4;
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--text-accent) 55%, transparent));
+  }
+
+  .vg-node:focus-visible {
+    outline: none;
+  }
+
+  .vg-label {
+    font-family: var(--font-ui, system-ui, sans-serif);
+    font-size: 11px;
+    font-weight: 500;
+    fill: var(--text-normal);
+    stroke: var(--background-primary);
+    stroke-width: var(--vg-label-halo);
+    paint-order: stroke;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-fast, 120ms) ease;
+  }
+
+  .vg-node.is-anchor .vg-label,
+  .vg-node:hover .vg-label,
+  .vg-node:focus-visible .vg-label {
+    opacity: 1;
+  }
+
+  .vg-node.is-leaf .vg-label {
+    font-size: 12px;
+    fill: var(--text-accent);
+  }
+
+  .vg-node.is-role .vg-label,
+  .vg-node.is-type .vg-label,
+  .vg-node.is-root .vg-label {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .vg-node[data-dim="1"] {
+    opacity: 0.12;
+  }
+
+  .vg-node[data-hidden="1"] {
+    display: none;
+  }
+
+  .vg-tip {
+    position: absolute;
+    z-index: 4;
+    max-width: 22rem;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--card-background);
+    color: var(--text-normal);
+    font-size: 0.8rem;
+    box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.4));
+    pointer-events: none;
+    transform: translate(-50%, -115%);
+  }
+
+  .vg-tip b {
+    display: block;
+    margin-bottom: 0.15rem;
+  }
+
+  .vg-tip span {
+    color: var(--text-muted);
+  }
+
+  .vg-hint {
+    margin: 0;
+    padding: 0 var(--space-3) var(--space-3);
+    color: var(--text-muted);
+    font-size: 0.75rem;
+  }
+
+  .vg-index {
+    border-top: 1px solid var(--border-color);
+    padding: var(--space-3);
+  }
+
+  .vg-index summary {
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
+  .vg-index-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-3);
+    max-height: 26rem;
+    overflow: auto;
+  }
+
+  .vg-index-groups h3 {
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin: 0 0 var(--space-2);
+  }
+
+  .vg-index-groups h3 span {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .vg-index-groups ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.82rem;
+  }
+
+  .vg-index-groups li {
+    margin-bottom: 0.3rem;
+  }
+
+  .vg-index-groups a {
+    color: var(--text-normal);
+  }
+
+  .vg-index-groups span {
+    color: var(--text-muted);
+  }
+
+  .vg-source {
+    margin: 0;
+    padding: 0 var(--space-3) var(--space-3);
+    color: var(--text-muted);
+    font-size: 0.75rem;
+  }
+
+  @media (max-width: 720px) {
+    .vg-legend {
+      margin-left: 0;
+      order: 3;
+      width: 100%;
+    }
+    .vg-search input {
+      width: 100%;
+    }
+    .vg-search {
+      flex: 1;
+    }
+    .vg-svg {
+      max-height: 64vh;
+    }
+  }
+</style>
+
+<script>
+  type Viewer = {
+    root: HTMLElement;
+    svg: SVGSVGElement;
+    viewport: SVGGElement;
+    worldW: number;
+    worldH: number;
+    k: number;
+    tx: number;
+    ty: number;
+    hidden: Set<string>;
+    nodes: HTMLElement[];
+    edges: SVGLineElement[];
+  };
+
+  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+  function init(root: HTMLElement) {
+    const svg = root.querySelector<SVGSVGElement>("[data-vg-svg]");
+    const viewport = root.querySelector<SVGGElement>("[data-vg-viewport]");
+    const stage = root.querySelector<HTMLElement>("[data-vg-stage]");
+    const tip = root.querySelector<HTMLElement>("[data-vg-tip]");
+    const live = root.querySelector<HTMLElement>("[data-vg-live]");
+    const search = root.querySelector<HTMLInputElement>("[data-vg-search]");
+    if (!svg || !viewport || !stage) return;
+
+    const searchText = new Map<string, string>();
+    for (const node of root.querySelectorAll<HTMLElement>(".vg-node")) {
+      // Полная подпись уже лежит в <title>; второй копии в data-атрибуте не надо.
+      const text = node.querySelector("title")?.textContent ?? node.textContent ?? "";
+      searchText.set(node.dataset.id ?? "", text.toLowerCase());
+    }
+
+    const viewer: Viewer = {
+      root,
+      svg,
+      viewport,
+      worldW: Number(root.dataset.worldW) || 1200,
+      worldH: Number(root.dataset.worldH) || 880,
+      k: 1,
+      tx: 0,
+      ty: 0,
+      hidden: new Set(),
+      nodes: [...root.querySelectorAll<HTMLElement>(".vg-node")],
+      edges: [...root.querySelectorAll<SVGLineElement>(".vg-edge")],
+    };
+
+    const apply = () => {
+      viewport.setAttribute(
+        "transform",
+        `translate(${viewer.tx.toFixed(2)} ${viewer.ty.toFixed(2)}) scale(${viewer.k.toFixed(3)})`,
+      );
+    };
+
+    const setZoom = (k: number, cx: number, cy: number) => {
+      const next = clamp(k, 0.55, 6);
+      viewer.tx = cx - (cx - viewer.tx) * (next / viewer.k);
+      viewer.ty = cy - (cy - viewer.ty) * (next / viewer.k);
+      viewer.k = next;
+      apply();
+    };
+
+    const centerOn = (node: HTMLElement) => {
+      const nx = Number(node.dataset.x ?? 0);
+      const ny = Number(node.dataset.y ?? 0);
+      viewer.k = 1.8;
+      viewer.tx = viewer.worldW / 2 - nx * viewer.k;
+      viewer.ty = viewer.worldH / 2 - ny * viewer.k;
+      apply();
+    };
+
+    // Зум колесом вокруг курсора.
+    stage.addEventListener(
+      "wheel",
+      (event) => {
+        if (!(event instanceof WheelEvent)) return;
+        event.preventDefault();
+        const rect = svg.getBoundingClientRect();
+        const cx = ((event.clientX - rect.left) / rect.width) * viewer.worldW;
+        const cy = ((event.clientY - rect.top) / rect.height) * viewer.worldH;
+        const factor = Math.exp(-event.deltaY * 0.0015);
+        setZoom(viewer.k * factor, cx, cy);
+      },
+      { passive: false },
+    );
+
+    // Панорамирование и пинч. Порог в 4px отделяет клик по узлу от
+    // перетаскивания: иначе любое микро-движение открывало бы ссылку.
+    let dragging = false;
+    let moved = false;
+    let lastX = 0;
+    let lastY = 0;
+    const pointers = new Map<number, { x: number; y: number }>();
+    let pinch: { dist: number; k: number } | null = null;
+
+    const midOf = (): { x: number; y: number } => {
+      const [a, b] = [...pointers.values()];
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    };
+
+    stage.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+      if (pointers.size === 2) {
+        // Второй палец отменяет панорамирование и включает пинч.
+        const [a, b] = [...pointers.values()];
+        pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), k: viewer.k };
+        dragging = false;
+        moved = true;
+        // Захват нужен пинчу: пальцы ходят за пределы площадки. Одиночный
+        // клик по узлу захват НЕ ставит — иначе pointerup уходит в stage и
+        // ссылка не открывается.
+        for (const id of pointers.keys()) stage.setPointerCapture(id);
+        return;
+      }
+
+      dragging = true;
+      moved = false;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      stage.classList.add("is-panning");
+    });
+
+    stage.addEventListener("pointermove", (event) => {
+      if (!pointers.has(event.pointerId)) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+      if (pointers.size === 2 && pinch) {
+        const [a, b] = [...pointers.values()];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinch.dist > 0) {
+          const rect = svg.getBoundingClientRect();
+          const mid = midOf();
+          const cx = ((mid.x - rect.left) / rect.width) * viewer.worldW;
+          const cy = ((mid.y - rect.top) / rect.height) * viewer.worldH;
+          setZoom(pinch.k * (dist / pinch.dist), cx, cy);
+        }
+        return;
+      }
+
+      if (!dragging) return;
+      const dx = event.clientX - lastX;
+      const dy = event.clientY - lastY;
+      if (!moved && Math.abs(dx) + Math.abs(dy) > 4) {
+        moved = true;
+        // Захват включается только когда это уже панорамирование, а не клик.
+        if (!stage.hasPointerCapture(event.pointerId)) stage.setPointerCapture(event.pointerId);
+      }
+      lastX = event.clientX;
+      lastY = event.clientY;
+      const rect = svg.getBoundingClientRect();
+      viewer.tx += dx * (viewer.worldW / rect.width);
+      viewer.ty += dy * (viewer.worldH / rect.height);
+      apply();
+    });
+
+    const endDrag = (event: PointerEvent) => {
+      pointers.delete(event.pointerId);
+      if (pointers.size < 2) pinch = null;
+      if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
+      if (!dragging && pointers.size === 0) {
+        stage.classList.remove("is-panning");
+        // Клик после пинча не должен открывать ссылку, но следующий клик — уже
+        // обычный: сбрасываем `moved` в конце жеста, а не в обработчике click.
+        window.setTimeout(() => {
+          moved = false;
+        }, 0);
+      }
+      dragging = false;
+    };
+    stage.addEventListener("pointerup", endDrag);
+    stage.addEventListener("pointercancel", endDrag);
+    stage.addEventListener("click", (event) => {
+      if (moved) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    });
+
+    root.querySelectorAll<HTMLElement>("[data-vg-action]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const action = button.dataset.vgAction;
+        if (action === "zoom-in") setZoom(viewer.k * 1.35, viewer.worldW / 2, viewer.worldH / 2);
+        else if (action === "zoom-out") setZoom(viewer.k / 1.35, viewer.worldW / 2, viewer.worldH / 2);
+        else {
+          viewer.k = 1;
+          viewer.tx = 0;
+          viewer.ty = 0;
+          apply();
+        }
+      });
+    });
+
+    // Легенда: скрывает группу узлов и все рёбра, касающиеся её.
+    const legendInputs = [...root.querySelectorAll<HTMLInputElement>("[data-vg-group]")];
+    const updateVisibility = () => {
+      viewer.hidden.clear();
+      for (const input of legendInputs) {
+        if (!input.checked) viewer.hidden.add(input.dataset.vgGroup ?? "");
+      }
+      for (const node of viewer.nodes) {
+        node.dataset.hidden = viewer.hidden.has(node.dataset.group ?? "") ? "1" : "0";
+      }
+      for (const edge of viewer.edges) {
+        const off = viewer.hidden.has(edge.dataset.s ?? "") || viewer.hidden.has(edge.dataset.t ?? "");
+        edge.dataset.off = off ? "1" : "0";
+      }
+      updateSearch();
+    };
+
+    // Поиск: гасит всё, что не совпало. Enter центрирует первый результат.
+    let matches: HTMLElement[] = [];
+    const updateSearch = () => {
+      const query = (search?.value ?? "").trim().toLowerCase();
+      if (!query) {
+        matches = [];
+        for (const node of viewer.nodes) node.dataset.dim = "0";
+        for (const edge of viewer.edges) edge.dataset.dim = "0";
+        if (live) live.textContent = "";
+        return;
+      }
+      const dim = new Map<string, boolean>();
+      matches = [];
+      for (const node of viewer.nodes) {
+        const hidden = node.dataset.hidden === "1";
+        const hit = !hidden && (searchText.get(node.dataset.id ?? "") ?? "").includes(query);
+        node.dataset.dim = hit ? "0" : "1";
+        dim.set(node.dataset.id ?? "", !hit);
+        if (hit) matches.push(node);
+      }
+      for (const edge of viewer.edges) {
+        // Рёбро гаснет, если погас любой из его концов. Считаем от узлов, а не
+        // от прошлого состояния ребра: иначе первое совпадение «залипало».
+        const dimmed = dim.get(edge.dataset.sid ?? "") || dim.get(edge.dataset.tid ?? "");
+        const off = edge.dataset.off === "1" || dimmed;
+        edge.dataset.dim = off ? "1" : "0";
+      }
+      if (live) live.textContent = matches.length ? `Совпадений: ${matches.length}` : "Ничего не найдено";
+    };
+
+    search?.addEventListener("input", updateSearch);
+    search?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && matches.length > 0) {
+        event.preventDefault();
+        centerOn(matches[0]);
+      }
+      if (event.key === "Escape") {
+        search.value = "";
+        updateSearch();
+        search.blur();
+      }
+    });
+
+    // Подсказка: нативный <title> есть всегда, но он медленный; дублируем.
+    const showTip = (node: HTMLElement, clientX: number, clientY: number) => {
+      if (!tip) return;
+      const label =
+        node.getAttribute("aria-label") ??
+        node.querySelector("title")?.textContent ??
+        "";
+      const [titleText, ...rest] = label.split(" — ");
+      // textContent, не innerHTML: название компании приходит из выдачи hh и
+      // не должно уметь вставлять разметку.
+      tip.replaceChildren();
+      const strong = document.createElement("b");
+      strong.textContent = titleText;
+      tip.append(strong);
+      if (rest.length) {
+        const span = document.createElement("span");
+        span.textContent = rest.join(" — ");
+        tip.append(span);
+      }
+      const rect = stage.getBoundingClientRect();
+      tip.style.left = `${clientX - rect.left}px`;
+      tip.style.top = `${clientY - rect.top}px`;
+      tip.hidden = false;
+    };
+    const hideTip = () => {
+      if (tip) tip.hidden = true;
+    };
+
+    viewer.nodes.forEach((node) => {
+      node.addEventListener("pointerenter", (event) => {
+        if (node.dataset.hidden === "1") return;
+        showTip(node, (event as PointerEvent).clientX, (event as PointerEvent).clientY);
+      });
+      node.addEventListener("pointerleave", hideTip);
+      node.addEventListener("focus", () => {
+        const rect = node.getBoundingClientRect();
+        showTip(node, rect.left + rect.width / 2, rect.top);
+      });
+      node.addEventListener("blur", hideTip);
+    });
+
+    legendInputs.forEach((input) => input.addEventListener("change", updateVisibility));
+    updateVisibility();
+    apply();
+  }
+
+  document.querySelectorAll<HTMLElement>("[data-vg]").forEach(init);
+</script>

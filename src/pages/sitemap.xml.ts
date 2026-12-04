@@ -12,9 +12,9 @@
 import type { APIContext } from "astro";
 import { getCollection } from "astro:content";
 import { hasSnapshotPair, stats } from "../lib/site";
-import { companyIndex, uniqueSlugs } from "../lib/aggregates";
+import { cityIndex, companyIndex, uniqueSlugs } from "../lib/aggregates";
 
-const STATIC_PAGES = ["/", "/about/", "/eda/", "/role/", "/company/"];
+const STATIC_PAGES = ["/", "/about/", "/eda/", "/role/", "/city/", "/company/", "/graph/"];
 
 /** Must match the roles `src/pages/role/[role].astro` builds. */
 const ROLES = ["продуктовый", "данные", "BI и веб", "системный", "другое"];
@@ -32,12 +32,14 @@ export async function GET({ site }: APIContext): Promise<Response> {
   // sitemap full of 404s.
   const roleSlugs = uniqueSlugs(ROLES);
   const rolePaths = ROLES.map((role) => `/role/${roleSlugs.get(role) ?? role}/`);
+  const cityPaths = cityIndex(rows).map((city) => `/city/${city.slug}/`);
   const companyPaths = companyIndex(rows, 60).map((item) => `/company/${item.slug}/`);
   const changePaths = hasSnapshotPair() ? ["/changes/"] : [];
 
   const paths = [
     ...STATIC_PAGES,
     ...rolePaths,
+    ...cityPaths,
     ...companyPaths,
     ...changePaths,
     ...ids.map((id) => `/vacancy/${id}/`),

@@ -115,7 +115,9 @@ export function navItems(): NavItem[] {
     { href: "", label: "Карта" },
     { href: "eda/", label: "Аналитика" },
     { href: "role/", label: "Роли" },
+    { href: "city/", label: "Города" },
     { href: "company/", label: "Компании" },
+    { href: "graph/", label: "Граф" },
   ];
   if (hasSnapshotPair()) items.push({ href: "changes/", label: "Изменения" });
   items.push({ href: "about/", label: "Метод" });
