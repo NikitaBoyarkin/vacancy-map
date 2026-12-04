@@ -79,7 +79,7 @@ def main():
     status = {"started": stamp(), "ok": False, "steps": []}
 
     try:
-        run([sys.executable, "data/collect.py", "--pages", "14"])
+        run([sys.executable, "data/collect.py", "--pages", "18"])
         pages = pages_collected()
         status["steps"].append({"step": "collect", "pages": pages})
         if pages < MIN_PAGES:
@@ -102,7 +102,19 @@ def main():
 
         # Коммитим только данные: рабочая копия может содержать недоделанный
         # код, и планировщик не должен тащить его в репозиторий.
-        run([GIT, "add", "-A", "--", "docs", "data", "public/assets", "src/content/vacancies", "src/data"])
+        run(
+            [
+                GIT,
+                "add",
+                "-A",
+                "--",
+                "docs",
+                "data",
+                "public/assets",
+                "src/content/vacancies",
+                "src/data",
+            ]
+        )
         staged = run([GIT, "diff", "--cached", "--name-only"]).stdout.strip()
         if not staged:
             log("данные не изменились — коммит не нужен")
