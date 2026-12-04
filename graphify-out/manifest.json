@@ -1,0 +1,592 @@
+{
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/astro.config.mjs": {
+    "mtime": 1795897301.4833713,
+    "ast_hash": "b0b5d69a92dbb5f417b5d5af0fd8de02",
+    "semantic_hash": "b0b5d69a92dbb5f417b5d5af0fd8de02"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/build_web.py": {
+    "mtime": 1796153335.9124742,
+    "ast_hash": "07dae6dc26f4720e18e754ea4e288a6a",
+    "semantic_hash": "07dae6dc26f4720e18e754ea4e288a6a"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/collect.py": {
+    "mtime": 1796153284.998338,
+    "ast_hash": "1cb2c3c0446be6559bbd52bf4ac18e8c",
+    "semantic_hash": "1cb2c3c0446be6559bbd52bf4ac18e8c"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/a7-agent.json": {
+    "mtime": 1796336324.861123,
+    "ast_hash": "7de1e69e3d946e1e34597fb6049a47ca",
+    "semantic_hash": "7de1e69e3d946e1e34597fb6049a47ca"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/alabuga-oez-ppt.json": {
+    "mtime": 1796336446.5629947,
+    "ast_hash": "e99e2774b55afb79a5044d0116fcb1a0",
+    "semantic_hash": "e99e2774b55afb79a5044d0116fcb1a0"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/alfa-bank.json": {
+    "mtime": 1796336152.1577396,
+    "ast_hash": "41a7438291bb09635b6e79c8c9840d8b",
+    "semantic_hash": "41a7438291bb09635b6e79c8c9840d8b"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/ao-otp-bank-jsc-otp-bank.json": {
+    "mtime": 1796336281.7144122,
+    "ast_hash": "b442a8a83d3865e659525e468547b45f",
+    "semantic_hash": "b442a8a83d3865e659525e468547b45f"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/bank-psb.json": {
+    "mtime": 1796336185.036006,
+    "ast_hash": "105d048d89caaeed3ce412e6d79fce3b",
+    "semantic_hash": "105d048d89caaeed3ce412e6d79fce3b"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/bell-integrator.json": {
+    "mtime": 1796336319.8294256,
+    "ast_hash": "34ac72ed3f5d9372cda0308dca697b8c",
+    "semantic_hash": "34ac72ed3f5d9372cda0308dca697b8c"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/burger-king-rossiya.json": {
+    "mtime": 1796336319.8211963,
+    "ast_hash": "83ecbb6ce62065808755b21091251d6e",
+    "semantic_hash": "83ecbb6ce62065808755b21091251d6e"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/ecom-tech.json": {
+    "mtime": 1796335981.1677828,
+    "ast_hash": "4cbec2748c4d0bf0cd959a5df76835eb",
+    "semantic_hash": "4cbec2748c4d0bf0cd959a5df76835eb"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/employcity.json": {
+    "mtime": 1796336319.8270235,
+    "ast_hash": "4c2d2cf811a991f4dd861412d677fe3e",
+    "semantic_hash": "4c2d2cf811a991f4dd861412d677fe3e"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/gazprom-neft.json": {
+    "mtime": 1796335975.607023,
+    "ast_hash": "fee234b66f94e2c3960e8dfdbf81c99e",
+    "semantic_hash": "fee234b66f94e2c3960e8dfdbf81c99e"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/gku-infogorod.json": {
+    "mtime": 1796335976.062081,
+    "ast_hash": "4fdc20c32f294d5b473d44be3ce2b879",
+    "semantic_hash": "4fdc20c32f294d5b473d44be3ce2b879"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/grindata.json": {
+    "mtime": 1796336186.1820798,
+    "ast_hash": "6ddbd864489debc60f9b33c6e671f683",
+    "semantic_hash": "6ddbd864489debc60f9b33c6e671f683"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/its-ay-teko.json": {
+    "mtime": 1796335976.5851152,
+    "ast_hash": "87fa5e14cc3a0b9738407392426e74af",
+    "semantic_hash": "87fa5e14cc3a0b9738407392426e74af"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/ivi.json": {
+    "mtime": 1796336193.4436643,
+    "ast_hash": "e9f7336779c255ce6ba87aea9d657988",
+    "semantic_hash": "e9f7336779c255ce6ba87aea9d657988"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/kitayskaya-stroitelnaya-kompaniya.json": {
+    "mtime": 1796336447.678536,
+    "ast_hash": "fee0fbad029babac27325d817f518435",
+    "semantic_hash": "fee0fbad029babac27325d817f518435"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/krasnoe-beloe-roznichnaya-set.json": {
+    "mtime": 1796336281.715143,
+    "ast_hash": "6fd92ef29b3e171ed39552db92992b8f",
+    "semantic_hash": "6fd92ef29b3e171ed39552db92992b8f"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/lenta-federalnaya-roznichnaya-set.json": {
+    "mtime": 1796336281.714975,
+    "ast_hash": "ed5a0490aa263feea86982b61d7dac2d",
+    "semantic_hash": "ed5a0490aa263feea86982b61d7dac2d"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/magnit-roznichnaya-set.json": {
+    "mtime": 1796336152.707897,
+    "ast_hash": "f9e84d5a3165f29ee04bcbfa02f7c51a",
+    "semantic_hash": "f9e84d5a3165f29ee04bcbfa02f7c51a"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/monetka-torgovaya-set.json": {
+    "mtime": 1796336184.5737014,
+    "ast_hash": "6afdc3e965bd01666694d183d577f60b",
+    "semantic_hash": "6afdc3e965bd01666694d183d577f60b"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/mts.json": {
+    "mtime": 1796336185.5929925,
+    "ast_hash": "a769f7f31af6660d6adf7d6b64903656",
+    "semantic_hash": "a769f7f31af6660d6adf7d6b64903656"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/okko.json": {
+    "mtime": 1796335975.1732566,
+    "ast_hash": "3b2b560588af5e38738697ec6ca62b61",
+    "semantic_hash": "3b2b560588af5e38738697ec6ca62b61"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/ozon.json": {
+    "mtime": 1796336144.9744177,
+    "ast_hash": "83c04a08a0cf76a8fd2763953742f424",
+    "semantic_hash": "83c04a08a0cf76a8fd2763953742f424"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/pravitelstvo-moskvy.json": {
+    "mtime": 1796336192.4138386,
+    "ast_hash": "df7ce7709ee79018d1b46b95a929c534",
+    "semantic_hash": "df7ce7709ee79018d1b46b95a929c534"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/redlab.json": {
+    "mtime": 1796336319.8184888,
+    "ast_hash": "26de639fa7381dfec3cb9fd2d96f9389",
+    "semantic_hash": "26de639fa7381dfec3cb9fd2d96f9389"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/rosselkhozbank.json": {
+    "mtime": 1796335979.9611905,
+    "ast_hash": "44e6372ad18a9d5239a977579235dade",
+    "semantic_hash": "44e6372ad18a9d5239a977579235dade"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/rwb-wildberries-russ.json": {
+    "mtime": 1796336153.307926,
+    "ast_hash": "2825c9ef4324d142900d7463354b12f3",
+    "semantic_hash": "2825c9ef4324d142900d7463354b12f3"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/s7-group.json": {
+    "mtime": 1796336319.824282,
+    "ast_hash": "a9cdd83b810aed712c4134b4643601bb",
+    "semantic_hash": "a9cdd83b810aed712c4134b4643601bb"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/sber.json": {
+    "mtime": 1796336145.4719112,
+    "ast_hash": "fe191419f6875f9746c4985bbf9350aa",
+    "semantic_hash": "fe191419f6875f9746c4985bbf9350aa"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/sintec-group.json": {
+    "mtime": 1796336281.715434,
+    "ast_hash": "dca853d10982f29ec570a7c228800619",
+    "semantic_hash": "dca853d10982f29ec570a7c228800619"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/sk-rosgosstrakh-zhizn.json": {
+    "mtime": 1796336281.7152965,
+    "ast_hash": "3381223ad44696797b6734df3b9205f5",
+    "semantic_hash": "3381223ad44696797b6734df3b9205f5"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/spice-it.json": {
+    "mtime": 1796336440.8209956,
+    "ast_hash": "d9020a92a0cc2687c2427e223426a246",
+    "semantic_hash": "d9020a92a0cc2687c2427e223426a246"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/strakhovaya-kompaniya-sberbank-strakhovanie.json": {
+    "mtime": 1796336192.9559863,
+    "ast_hash": "c9e5ccc344b0443487f6d352dc1ffcdc",
+    "semantic_hash": "c9e5ccc344b0443487f6d352dc1ffcdc"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/tenzor.json": {
+    "mtime": 1796335980.5414724,
+    "ast_hash": "0d15ac7c85a1ef0ff5926e577bbd528d",
+    "semantic_hash": "0d15ac7c85a1ef0ff5926e577bbd528d"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/uzum-technologies.json": {
+    "mtime": 1796336319.8324087,
+    "ast_hash": "535e46d4dd39a8eb2c6bdfd78e22db91",
+    "semantic_hash": "535e46d4dd39a8eb2c6bdfd78e22db91"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/vk.json": {
+    "mtime": 1796336151.7273252,
+    "ast_hash": "af03303327c64d8c532a1b4808d6406b",
+    "semantic_hash": "af03303327c64d8c532a1b4808d6406b"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/vsesezonnyy-kurort-manzherok.json": {
+    "mtime": 1796336447.1207995,
+    "ast_hash": "322f575043d0e6b73b7efe744b658100",
+    "semantic_hash": "322f575043d0e6b73b7efe744b658100"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/x5-tech.json": {
+    "mtime": 1796336153.8111572,
+    "ast_hash": "ccae50e789c2724e17de9c948a98d582",
+    "semantic_hash": "ccae50e789c2724e17de9c948a98d582"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/xsolla.json": {
+    "mtime": 1796336281.7147098,
+    "ast_hash": "9f1f8758316c1a04da0f4bfc3951ea4c",
+    "semantic_hash": "9f1f8758316c1a04da0f4bfc3951ea4c"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/raw/yadro.json": {
+    "mtime": 1796336281.7145677,
+    "ast_hash": "f97428abe9d975ccee583acdb24c517c",
+    "semantic_hash": "f97428abe9d975ccee583acdb24c517c"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/contacts/targets.json": {
+    "mtime": 1796335684.297091,
+    "ast_hash": "3cff62b87e47b2daedad7e624db85c6c",
+    "semantic_hash": "3cff62b87e47b2daedad7e624db85c6c"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/eda.py": {
+    "mtime": 1796155170.5730352,
+    "ast_hash": "25be6ec6555e46f10c2ddc94816fbf3f",
+    "semantic_hash": "25be6ec6555e46f10c2ddc94816fbf3f"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/eda_vacancies.py": {
+    "mtime": 1796154424.6814408,
+    "ast_hash": "a7d88343ef8460f60e60818f88f462dd",
+    "semantic_hash": "a7d88343ef8460f60e60818f88f462dd"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/data/enrich.py": {
+    "mtime": 1796153340.080018,
+    "ast_hash": "a7df771f92c75cd0689e1b11d8e620f9",
+    "semantic_hash": "a7df771f92c75cd0689e1b11d8e620f9"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/package.json": {
+    "mtime": 1796332972.6422515,
+    "ast_hash": "4f6dceb8d225a74ecbe28706a26c02ed",
+    "semantic_hash": "4f6dceb8d225a74ecbe28706a26c02ed"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/public/assets/contacts.json": {
+    "mtime": 1796336593.8516715,
+    "ast_hash": "7275ffc0767c20246d42579f191137aa",
+    "semantic_hash": "7275ffc0767c20246d42579f191137aa"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/public/assets/dynamics.json": {
+    "mtime": 1796336593.7875383,
+    "ast_hash": "eac8c33f5e30bcb093dbb8ecc4b9245e",
+    "semantic_hash": "eac8c33f5e30bcb093dbb8ecc4b9245e"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/public/assets/eda.json": {
+    "mtime": 1796327499.0233648,
+    "ast_hash": "efdb241307fc9b14b761d2b046556b04",
+    "semantic_hash": "efdb241307fc9b14b761d2b046556b04"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/public/assets/map-meta.json": {
+    "mtime": 1795897292.3763118,
+    "ast_hash": "44060697b52f652c387226161ac29a65",
+    "semantic_hash": "44060697b52f652c387226161ac29a65"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/public/assets/stats.json": {
+    "mtime": 1796336593.7873197,
+    "ast_hash": "c50de1230a5d016675b722e474ac5e67",
+    "semantic_hash": "c50de1230a5d016675b722e474ac5e67"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/public/assets/vacancies.json": {
+    "mtime": 1796336593.7564256,
+    "ast_hash": "e267031382686e236ee7f1b81e07334f",
+    "semantic_hash": "e267031382686e236ee7f1b81e07334f"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/scripts/build_basemap.py": {
+    "mtime": 1795897449.3107038,
+    "ast_hash": "18f98614119033e8c411f6c4d96242e8",
+    "semantic_hash": "18f98614119033e8c411f6c4d96242e8"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/scripts/build_contacts.py": {
+    "mtime": 1796335740.2044158,
+    "ast_hash": "47fea7cfb96e567f702789a2b89ea8e9",
+    "semantic_hash": "47fea7cfb96e567f702789a2b89ea8e9"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/scripts/daily.py": {
+    "mtime": 1796335808.6991699,
+    "ast_hash": "42ff59cb5a8df7a33ea4049194e0840d",
+    "semantic_hash": "42ff59cb5a8df7a33ea4049194e0840d"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/scripts/fetch_geo.py": {
+    "mtime": 1795544295.3613205,
+    "ast_hash": "40becadb2995f42e6b4ccf3088272725",
+    "semantic_hash": "40becadb2995f42e6b4ccf3088272725"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/scripts/make-og.py": {
+    "mtime": 1796155849.466201,
+    "ast_hash": "9b6c15ba34da84d92928a4e8385213e7",
+    "semantic_hash": "9b6c15ba34da84d92928a4e8385213e7"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/scripts/readme_stats.py": {
+    "mtime": 1796153308.1260808,
+    "ast_hash": "34ace3f46167afa35719219e2ada986a",
+    "semantic_hash": "34ace3f46167afa35719219e2ada986a"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/scripts/schedule.sh": {
+    "mtime": 1796153303.0500832,
+    "ast_hash": "e513117f6c39558c3b7b09a947650f2f",
+    "semantic_hash": "e513117f6c39558c3b7b09a947650f2f"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/scripts/vacancy-notes.ts": {
+    "mtime": 1795898956.5703826,
+    "ast_hash": "6476ab3a77317320ff501aef1126d9fe",
+    "semantic_hash": "6476ab3a77317320ff501aef1126d9fe"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/components/Breadcrumbs.astro": {
+    "mtime": 1796332830.4499722,
+    "ast_hash": "ae1e1aee3be5a94b32a361fd013347c6",
+    "semantic_hash": "ae1e1aee3be5a94b32a361fd013347c6"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/components/PageBackdrop.astro": {
+    "mtime": 1796156190.257564,
+    "ast_hash": "dcb94104dec793407e86e66050a0dc02",
+    "semantic_hash": "dcb94104dec793407e86e66050a0dc02"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/components/SiteNav.astro": {
+    "mtime": 1796156694.3217351,
+    "ast_hash": "3560d0e9a2a7d04695edb2a480f18fc1",
+    "semantic_hash": "3560d0e9a2a7d04695edb2a480f18fc1"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/components/VacancyNote.astro": {
+    "mtime": 1796335780.7710602,
+    "ast_hash": "56eb88d3c20fb098839a219538049617",
+    "semantic_hash": "56eb88d3c20fb098839a219538049617"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/content.config.ts": {
+    "mtime": 1795898723.6078331,
+    "ast_hash": "621ffda849d575aae5077cc8195ab59d",
+    "semantic_hash": "621ffda849d575aae5077cc8195ab59d"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/data/contacts.json": {
+    "mtime": 1796336593.8513358,
+    "ast_hash": "7275ffc0767c20246d42579f191137aa",
+    "semantic_hash": "7275ffc0767c20246d42579f191137aa"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/layouts/Base.astro": {
+    "mtime": 1796332852.1622353,
+    "ast_hash": "85119c002932ef79425da3027f90d440",
+    "semantic_hash": "85119c002932ef79425da3027f90d440"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/lib/aggregates.ts": {
+    "mtime": 1796156175.5343199,
+    "ast_hash": "28b7e1fcdfa94483174adeec33042af1",
+    "semantic_hash": "28b7e1fcdfa94483174adeec33042af1"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/lib/company-board.ts": {
+    "mtime": 1796334082.4620366,
+    "ast_hash": "74e5b6856efb1f4b2f78805963781a21",
+    "semantic_hash": "74e5b6856efb1f4b2f78805963781a21"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/lib/compare.ts": {
+    "mtime": 1796334742.4513915,
+    "ast_hash": "d5f1837a3760e90e4977e607ccb0d9ab",
+    "semantic_hash": "d5f1837a3760e90e4977e607ccb0d9ab"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/lib/contacts.ts": {
+    "mtime": 1796335769.6479235,
+    "ast_hash": "6edfd897b9fdf6763af594ec6fd97fdc",
+    "semantic_hash": "6edfd897b9fdf6763af594ec6fd97fdc"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/lib/crumbs.ts": {
+    "mtime": 1796333685.8173864,
+    "ast_hash": "125c1dd7e6d9e10f5f9d1e940789e5b7",
+    "semantic_hash": "125c1dd7e6d9e10f5f9d1e940789e5b7"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/lib/filters.ts": {
+    "mtime": 1796154213.4330158,
+    "ast_hash": "09280eaabef0e040d7f5f3ee537d2d3c",
+    "semantic_hash": "09280eaabef0e040d7f5f3ee537d2d3c"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/lib/schema.ts": {
+    "mtime": 1796333681.3909125,
+    "ast_hash": "8ef04b60a485774e791cd8067e6468f0",
+    "semantic_hash": "8ef04b60a485774e791cd8067e6468f0"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/lib/search.ts": {
+    "mtime": 1795899576.9275215,
+    "ast_hash": "05e904553733cc19ba04b75d30be67c4",
+    "semantic_hash": "05e904553733cc19ba04b75d30be67c4"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/lib/site.ts": {
+    "mtime": 1796327526.8129926,
+    "ast_hash": "82ee3ec922d51d800976d496a7bd03b5",
+    "semantic_hash": "82ee3ec922d51d800976d496a7bd03b5"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/lib/sort.ts": {
+    "mtime": 1796154768.0186157,
+    "ast_hash": "cc9bb7e4ae6792381cbfe31dc371d7e1",
+    "semantic_hash": "cc9bb7e4ae6792381cbfe31dc371d7e1"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/pages/404.astro": {
+    "mtime": 1796333320.953715,
+    "ast_hash": "313f62856c7486c4e44c60da79629cff",
+    "semantic_hash": "313f62856c7486c4e44c60da79629cff"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/pages/about.astro": {
+    "mtime": 1796333686.5950716,
+    "ast_hash": "bb7f0d9c47f2afe38c00de88c77597ca",
+    "semantic_hash": "bb7f0d9c47f2afe38c00de88c77597ca"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/pages/changes/[...slug].astro": {
+    "mtime": 1796333682.888556,
+    "ast_hash": "0ad23706a26526c900d62f6d91c3ec6b",
+    "semantic_hash": "0ad23706a26526c900d62f6d91c3ec6b"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/pages/company/[slug].astro": {
+    "mtime": 1796333453.5041544,
+    "ast_hash": "b073652cf9d2360cc6eab468a620fd99",
+    "semantic_hash": "b073652cf9d2360cc6eab468a620fd99"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/pages/company/index.astro": {
+    "mtime": 1796334299.2406144,
+    "ast_hash": "eaeb3eabb87225f72072ed5f07f46ea8",
+    "semantic_hash": "eaeb3eabb87225f72072ed5f07f46ea8"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/pages/eda.astro": {
+    "mtime": 1796333309.292569,
+    "ast_hash": "808c600d73f68ac86ede911d417b82c1",
+    "semantic_hash": "808c600d73f68ac86ede911d417b82c1"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/pages/index.astro": {
+    "mtime": 1796334812.4467251,
+    "ast_hash": "fa097a7c4c4bf69630a1bae7939a87d4",
+    "semantic_hash": "fa097a7c4c4bf69630a1bae7939a87d4"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/pages/og/[...route].ts": {
+    "mtime": 1796330299.4878922,
+    "ast_hash": "9267836a51ec99e0890af765da5b96b1",
+    "semantic_hash": "9267836a51ec99e0890af765da5b96b1"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/pages/robots.txt.ts": {
+    "mtime": 1796155832.936515,
+    "ast_hash": "944c495486459d696137c71e341891c7",
+    "semantic_hash": "944c495486459d696137c71e341891c7"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/pages/role/[role].astro": {
+    "mtime": 1796333453.0872355,
+    "ast_hash": "b30c170c66ff6855fff9080e38d233dd",
+    "semantic_hash": "b30c170c66ff6855fff9080e38d233dd"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/pages/role/index.astro": {
+    "mtime": 1796333396.3930154,
+    "ast_hash": "8dbbd6a19cf3d11a289d8d769354022f",
+    "semantic_hash": "8dbbd6a19cf3d11a289d8d769354022f"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/pages/sitemap.xml.ts": {
+    "mtime": 1796156698.3522568,
+    "ast_hash": "14273b4b47f792ab849d563a1d9db4e9",
+    "semantic_hash": "14273b4b47f792ab849d563a1d9db4e9"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/pages/vacancy/[id].astro": {
+    "mtime": 1796333183.8960354,
+    "ast_hash": "561c4745461feefd994d9fa94130e095",
+    "semantic_hash": "561c4745461feefd994d9fa94130e095"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/scripts/map.ts": {
+    "mtime": 1796335796.937893,
+    "ast_hash": "2737f302ffc2d7ce03affb0ac8102371",
+    "semantic_hash": "2737f302ffc2d7ce03affb0ac8102371"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/src/scripts/theme.ts": {
+    "mtime": 1796155845.5944734,
+    "ast_hash": "fcb6c29bb0c0f90efa8f685c1aa93337",
+    "semantic_hash": "fcb6c29bb0c0f90efa8f685c1aa93337"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/aggregates.test.ts": {
+    "mtime": 1796156200.5909202,
+    "ast_hash": "c6a3c5e331530fc53516488e218eec19",
+    "semantic_hash": "c6a3c5e331530fc53516488e218eec19"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/breadcrumbs.test.ts": {
+    "mtime": 1796333687.5397122,
+    "ast_hash": "8ff89658dd674e8cac448dadf3926ffd",
+    "semantic_hash": "8ff89658dd674e8cac448dadf3926ffd"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/company-board.test.ts": {
+    "mtime": 1796334086.007651,
+    "ast_hash": "0e3ac242d0861640fb591c25955b72b5",
+    "semantic_hash": "0e3ac242d0861640fb591c25955b72b5"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/compare.test.ts": {
+    "mtime": 1796334747.6727962,
+    "ast_hash": "cd6ae4b80815ec54b09fdd7ece261bd3",
+    "semantic_hash": "cd6ae4b80815ec54b09fdd7ece261bd3"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/contacts.test.ts": {
+    "mtime": 1796335770.0827315,
+    "ast_hash": "88d55ef576364a90ac116f717c78508f",
+    "semantic_hash": "88d55ef576364a90ac116f717c78508f"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/filters.test.ts": {
+    "mtime": 1796154106.1729093,
+    "ast_hash": "d0fda0b3e0eee1013dfe68936dfa0ca9",
+    "semantic_hash": "d0fda0b3e0eee1013dfe68936dfa0ca9"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/search.test.ts": {
+    "mtime": 1795899609.6015341,
+    "ast_hash": "9117c71f490adac5948d02d61a0e0b6a",
+    "semantic_hash": "9117c71f490adac5948d02d61a0e0b6a"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/sort.test.ts": {
+    "mtime": 1796154781.034225,
+    "ast_hash": "cf0e9b908884b8b5cfe2af7323430bc1",
+    "semantic_hash": "cf0e9b908884b8b5cfe2af7323430bc1"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/test_claims_freshness.py": {
+    "mtime": 1796333710.1878242,
+    "ast_hash": "ae267b4976b8c2fb3ffad7552e62fca4",
+    "semantic_hash": "ae267b4976b8c2fb3ffad7552e62fca4"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/test_contacts_build.py": {
+    "mtime": 1796335811.83224,
+    "ast_hash": "985644790f8442ae5dcb5f198e74f98d",
+    "semantic_hash": "985644790f8442ae5dcb5f198e74f98d"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/test_copy_contract.py": {
+    "mtime": 1796327587.5190527,
+    "ast_hash": "2fd348fbe85e368c1defe57aa864ad15",
+    "semantic_hash": "2fd348fbe85e368c1defe57aa864ad15"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/test_eda.py": {
+    "mtime": 1796155179.3060389,
+    "ast_hash": "372eb2a3a9d540527eaf9656535bfa48",
+    "semantic_hash": "372eb2a3a9d540527eaf9656535bfa48"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/test_readme_stats.py": {
+    "mtime": 1796153317.7504072,
+    "ast_hash": "ef80f51daf0d8ac6dd66df6b9cc5ddd3",
+    "semantic_hash": "ef80f51daf0d8ac6dd66df6b9cc5ddd3"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/test_schema.py": {
+    "mtime": 1796333470.0655038,
+    "ast_hash": "04d7d035f3284b6a2ac778a4c34cc466",
+    "semantic_hash": "04d7d035f3284b6a2ac778a4c34cc466"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tests/test_sitemap_parity.py": {
+    "mtime": 1796333470.4389608,
+    "ast_hash": "8b4578a8c49f10fc2d16251c07659e3e",
+    "semantic_hash": "8b4578a8c49f10fc2d16251c07659e3e"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/tsconfig.json": {
+    "mtime": 1795899631.7469647,
+    "ast_hash": "955e92a0733e48530076a957b1d1f5b6",
+    "semantic_hash": "955e92a0733e48530076a957b1d1f5b6"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/README.md": {
+    "mtime": 1796336617.9698272,
+    "ast_hash": "4526d7a21402a107c0cbf1bf1dc42023",
+    "semantic_hash": "4526d7a21402a107c0cbf1bf1dc42023"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/design-plans/2026-12-03-snapshot-facts-from-data.md": {
+    "mtime": 1796327143.1406271,
+    "ast_hash": "affc97bf6d7e2446cef2cbc6d17b323f",
+    "semantic_hash": "affc97bf6d7e2446cef2cbc6d17b323f"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/design-plans/2026-12-03-vacancy-salary-verdict-copy.md": {
+    "mtime": 1796327150.2420843,
+    "ast_hash": "23cc892fd0e469abcdda24d22d278400",
+    "semantic_hash": "23cc892fd0e469abcdda24d22d278400"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/design-plans/2026-12-04-sections-upgrade.md": {
+    "mtime": 1796332772.9173026,
+    "ast_hash": "a60a713234cda836d415bb9c43f445d4",
+    "semantic_hash": "a60a713234cda836d415bb9c43f445d4"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/reports/eda-vacancy-map-2026-11-29.md": {
+    "mtime": 1796154428.79632,
+    "ast_hash": "9894a2f29f4928189efd2f2309bb98c9",
+    "semantic_hash": "9894a2f29f4928189efd2f2309bb98c9"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/reports/findings-vacancy-map-2026-11-29.md": {
+    "mtime": 1796154425.089794,
+    "ast_hash": "0497cc89ec1f8ea0c7b4186dda519665",
+    "semantic_hash": "0497cc89ec1f8ea0c7b4186dda519665"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/public/assets/basemap.svg": {
+    "mtime": 1795897292.4162087,
+    "ast_hash": "5b4e3d22c030fabfb16439b406724261",
+    "semantic_hash": "5b4e3d22c030fabfb16439b406724261"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/public/favicon.svg": {
+    "mtime": 1795897301.4869947,
+    "ast_hash": "47797b3544e3694106ca5e0e70dee5a0",
+    "semantic_hash": "47797b3544e3694106ca5e0e70dee5a0"
+  },
+  "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map/public/og/cover.svg": {
+    "mtime": 1796155888.1554122,
+    "ast_hash": "6b3553d0eac9bdc90618b7b23b877a00",
+    "semantic_hash": "6b3553d0eac9bdc90618b7b23b877a00"
+  }
+}
