@@ -1,6 +1,6 @@
 # vacancy-map
 
-Интерактивная карта рынка продуктовой и дата-аналитики России: где ищут, сколько платят, насколько рынок свежий. Данные собраны с hh.ru, сайт — Astro 7 (статическая сборка), три темы, canvas-карта без картографических библиотек.
+Интерактивная карта рынка продуктовой и дата-аналитики России: где ищут, сколько платят, насколько рынок свежий. Данные собраны с hh.ru, сайт — Astro 7 (статическая сборка), три темы, canvas-карта без картографических библиотек. Подложка — весь мир (Natural Earth), камера стартует по России.
 
 **Открыть:** `bun run dev` → `http://localhost:4321/vacancy-map/`.
 
@@ -100,8 +100,8 @@
 | `data/build_web.py` | Нормализация: город, координаты, роль, опыт, вилка → `public/assets/*.json` |
 | `data/contacts/raw/*.json` | Публичные HR-контакты работодателей, по файлу на компанию. Пишут агенты-исследователи |
 | `scripts/build_contacts.py` | Контакты → `src/data/contacts.json` (сборка страниц) и `public/assets/contacts.json` (карта) |
-| `scripts/fetch_geo.py` | Границы регионов РФ (83 полигона) в `data/geo/russia.geojson` |
-| `scripts/build_basemap.py` | GeoJSON → проекция Меркатора → упрощение Дугласа—Пекера → `public/assets/basemap.svg` |
+| `scripts/fetch_geo.py` | Границы: страны мира Natural Earth 110m и регионы РФ (83 полигона) → `data/geo/*.geojson` |
+| `scripts/build_basemap.py` | GeoJSON → проекция Меркатора → упрощение Дугласа—Пекера → `public/assets/basemap.svg` (страны + регионы РФ) |
 | `src/pages/index.astro` | Разметка рабочего места: фильтры, карта, карточка вакансии, срезы |
 | `src/pages/about.astro` | Метод, таблицы медиан, ограничения, провенанс |
 | `src/pages/og/[...route].ts` | OG-карточка на вакансию: `og/vacancy/<id>.png` (шрифт — `src/og/fonts/Rubik-wght.ttf`) |

@@ -1,8 +1,12 @@
-"""Печёт подложку карты: GeoJSON регионов -> один SVG в проекции Меркатора.
+"""Печёт подложку карты: GeoJSON стран мира -> один SVG в проекции Меркатора.
+
+Два слоя: страны Natural Earth (заливка + границы государств) и границы
+регионов РФ поверх них (только обводка, без заливки) — внутренняя сетка нужна
+на городском зуме, где стран уже не видно.
 
 Подложка статическая: рантайм только рисует готовую картинку с обрезкой
-по видимой области. Проекция и границы мира выгружаются в map-meta.json,
-чтобы фронтенд считал координаты по той же формуле, что и здесь.
+по видимой области. Проекция, границы мира и окно фокуса выгружаются в
+map-meta.json, чтобы фронтенд считал координаты по той же формуле.
 
 Запуск: python scripts/build_basemap.py
 """
@@ -12,16 +16,22 @@ import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "data" / "geo" / "russia.geojson"
+SOURCE_WORLD = ROOT / "data" / "geo" / "world.geojson"
+SOURCE_REGIONS = ROOT / "data" / "geo" / "russia.geojson"
 SVG_OUT = ROOT / "public" / "assets" / "basemap.svg"
 META_OUT = ROOT / "public" / "assets" / "map-meta.json"
 
-# Мир: Россия целиком. Долготы западнее нуля переносятся на +360,
-# чтобы Чукотка не разрывалась на две части.
-LON_MIN, LON_MAX = 19.0, 191.0
-LAT_MIN, LAT_MAX = 41.0, 82.0
+# Мир целиком, без Антарктиды: полюс растягивает Меркатор до бесконечности,
+# а вакансий там нет. Разрез по 180-му меридиану — стандартный: Чукотка
+# попадает в левый край, это артефакт проекции, а не ошибка данных.
+LON_MIN, LON_MAX = -180.0, 180.0
+LAT_MIN, LAT_MAX = -56.0, 84.0
 WIDTH = 1000.0
 TOLERANCE = 0.35
+
+# Фокус камеры при старте — Россия. Считается из регионов, а не вписана
+# числом: смена источника границ не должна тихо ломать стартовый вид.
+FOCUS_LON_MIN = 19.0
 
 
 def mercator(lat):
@@ -34,7 +44,6 @@ HEIGHT = WIDTH * (MERC_TOP - MERC_BOTTOM) / math.radians(LON_MAX - LON_MIN)
 
 
 def project(lon, lat):
-    lon = lon + 360 if lon < 0 else lon
     lon = min(max(lon, LON_MIN), LON_MAX)
     lat = min(max(lat, LAT_MIN), LAT_MAX)
     x = (lon - LON_MIN) / (LON_MAX - LON_MIN) * WIDTH
@@ -95,25 +104,82 @@ def polygons_of(geometry):
     return []
 
 
-def build():
-    data = json.loads(SOURCE.read_text(encoding="utf-8"))
+def ring_points(geometry):
+    """Все вершины геометрии — для расчёта окна фокуса."""
+    for polygon in polygons_of(geometry):
+        for ring in polygon:
+            for lon, lat in ring:
+                yield lon, lat
+
+
+def countries_svg():
+    data = json.loads(SOURCE_WORLD.read_text(encoding="utf-8"))
     shapes = []
+    for feature in data["features"]:
+        # Антарктида: обрезка по широте развернула бы её в полосу по низу карты.
+        if feature["properties"].get("CONTINENT") == "Antarctica":
+            continue
+        for polygon in polygons_of(feature["geometry"]):
+            paths = "".join(ring_path(ring) for ring in polygon)
+            if paths:
+                shapes.append(paths)
+    return len(shapes), "".join(shapes)
+
+
+def regions_svg():
+    if not SOURCE_REGIONS.exists():
+        return 0, "", None
+    data = json.loads(SOURCE_REGIONS.read_text(encoding="utf-8"))
+    shapes = []
+    lon_min = lat_min = math.inf
+    lon_max = lat_max = -math.inf
     for feature in data["features"]:
         for polygon in polygons_of(feature["geometry"]):
             paths = "".join(ring_path(ring) for ring in polygon)
             if paths:
                 shapes.append(paths)
-    land = "".join(shapes)
+        for lon, lat in ring_points(feature["geometry"]):
+            # Чукотка за антимеридианом лежит в минусе долготы и раздула бы
+            # окно фокуса на весь мир — в кадр входит только основная часть.
+            if lon < FOCUS_LON_MIN:
+                continue
+            lon_min = min(lon_min, lon)
+            lon_max = max(lon_max, lon)
+            lat_min = min(lat_min, lat)
+            lat_max = max(lat_max, lat)
+    if not shapes:
+        return 0, "", None
+    focus = {
+        "lonMin": round(lon_min, 2),
+        "lonMax": round(lon_max, 2),
+        "latMin": round(lat_min, 2),
+        "latMax": round(lat_max, 2),
+    }
+    return len(shapes), "".join(shapes), focus
+
+
+def build():
+    count, land = countries_svg()
+    region_count, regions, focus = regions_svg()
+
+    layers = (
+        f'<rect width="100%" height="100%" fill="var(--map-sea)"/>\n'
+        f'<g fill="var(--map-land)" fill-rule="evenodd" stroke="var(--map-border)" '
+        f'stroke-width="0.55" stroke-linejoin="round"><path d="{land}"/></g>\n'
+    )
+    if regions:
+        layers += (
+            f'<g fill="none" stroke="var(--map-border)" stroke-width="0.35" '
+            f'stroke-linejoin="round" opacity="0.55"><path d="{regions}"/></g>\n'
+        )
 
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{round(WIDTH)}" '
         f'height="{round(HEIGHT)}" viewBox="0 0 {round(WIDTH)} {round(HEIGHT)}">\n'
-        "<title>Россия</title>\n"
-        "<desc>Границы регионов: click_that_hood (codeforgermany), проекция Меркатора, "
-        "упрощение Дугласа—Пекера.</desc>\n"
-        '<rect width="100%" height="100%" fill="var(--map-sea)"/>\n'
-        f'<g fill="var(--map-land)" fill-rule="evenodd" stroke="var(--map-border)" stroke-width="0.55" '
-        f'stroke-linejoin="round"><path d="{land}"/></g>\n'
+        "<title>Мир</title>\n"
+        "<desc>Страны: Natural Earth 110m; границы регионов РФ: click_that_hood "
+        "(codeforgermany). Проекция Меркатора, упрощение Дугласа—Пекера.</desc>\n"
+        f"{layers}"
         "</svg>\n"
     )
     SVG_OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -128,12 +194,15 @@ def build():
         "latMax": LAT_MAX,
         "mercTop": MERC_TOP,
         "mercBottom": MERC_BOTTOM,
+        # Долготы в мире уже лежат в −180…180: сдвиг +360 сломал бы полюса.
+        "wrapLon": False,
+        "focus": focus,
     }
     META_OUT.write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
-    print(f"регионов: {len(data['features'])} | полигонов: {len(shapes)}")
+    print(f"стран: {count} | регионов РФ: {region_count}")
     print(f"подложка: {SVG_OUT.relative_to(ROOT)} {SVG_OUT.stat().st_size // 1024} КБ")
-    print(f"мир: {round(WIDTH)}×{round(HEIGHT)}")
+    print(f"мир: {round(WIDTH)}×{round(HEIGHT)} | фокус: {focus}")
 
 
 if __name__ == "__main__":

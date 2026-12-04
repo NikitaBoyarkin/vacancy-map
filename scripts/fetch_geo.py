@@ -1,9 +1,11 @@
-"""Скачивает границы регионов РФ один раз в data/geo/russia.geojson.
+"""Скачивает границы один раз в data/geo/.
 
-Источник: codeforgermany/click_that_hood (публичный GeoJSON регионов,
-83 полигона). Файл кэшируется, повторно не качается.
+Два источника:
+  --world   страны мира, Natural Earth 110m  -> data/geo/world.geojson
+  (по умолчанию) регионы РФ, click_that_hood  -> data/geo/russia.geojson
 
-Запуск: python scripts/fetch_geo.py [--force]
+Файлы кэшируются, повторно не качаются. Запуск:
+  python scripts/fetch_geo.py --world
 """
 
 import argparse
@@ -12,26 +14,38 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = ROOT / "data" / "geo" / "russia.geojson"
-SOURCE = "https://raw.githubusercontent.com/codeforgermany/click_that_hood/main/public/data/russia.geojson"
+GEO = ROOT / "data" / "geo"
+
+SOURCES = {
+    "russia": (
+        GEO / "russia.geojson",
+        "https://raw.githubusercontent.com/codeforgermany/click_that_hood/main/public/data/russia.geojson",
+    ),
+    "world": (
+        GEO / "world.geojson",
+        "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson",
+    ),
+}
 
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--world", action="store_true", help="страны мира вместо регионов РФ")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
 
-    if TARGET.exists() and not args.force:
-        print(f"уже есть: {TARGET.relative_to(ROOT)}")
+    target, source = SOURCES["world" if args.world else "russia"]
+    if target.exists() and not args.force:
+        print(f"уже есть: {target.relative_to(ROOT)}")
         return
 
-    TARGET.parent.mkdir(parents=True, exist_ok=True)
-    request = urllib.request.Request(SOURCE, headers={"User-Agent": "vacancy-map/1.0"})
+    target.parent.mkdir(parents=True, exist_ok=True)
+    request = urllib.request.Request(source, headers={"User-Agent": "vacancy-map/1.0"})
     with urllib.request.urlopen(request, timeout=120) as response:
         data = response.read()
     parsed = json.loads(data)
-    TARGET.write_bytes(data)
-    print(f"скачано: {len(parsed['features'])} регионов, {len(data) // 1024} КБ")
+    target.write_bytes(data)
+    print(f"скачано: {len(parsed['features'])} фич, {len(data) // 1024} КБ -> {target.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

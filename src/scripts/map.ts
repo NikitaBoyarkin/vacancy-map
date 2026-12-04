@@ -131,7 +131,9 @@ const mercator = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)
 
 function toWorld(lat, lng) {
   const m = state.meta;
-  const lon = lng < 0 ? lng + 360 : lng;
+  // Мировая подложка уже в −180…180; сдвиг +360 нужен только старому
+  // кадру «Россия целиком», чтобы Чукотка не рвалась (флаг в map-meta.json).
+  const lon = m.wrapLon === false ? lng : lng < 0 ? lng + 360 : lng;
   const x = ((lon - m.lonMin) / (m.lonMax - m.lonMin)) * m.width;
   const y = ((m.mercTop - mercator(lat)) / (m.mercTop - m.mercBottom)) * m.height;
   return { x, y };
@@ -170,8 +172,20 @@ function salaryColor(value) {
 
 /* ---------- камера ---------- */
 
+/* Стартовый кадр — окно фокуса из меты (Россия): мировая подложка сама по
+ * себе оставила бы точки кучкой в углу. Мир открывается зум-аутом. */
 function fitWorld(animate) {
   const m = state.meta;
+  const focus = m.focus;
+  if (focus) {
+    const a = toWorld(focus.latMin, focus.lonMin);
+    const b = toWorld(focus.latMax, focus.lonMax);
+    const spanX = Math.abs(b.x - a.x) || 1;
+    const spanY = Math.abs(b.y - a.y) || 1;
+    const scale = Math.min(width / (spanX * 1.06), height / (spanY * 1.06));
+    moveTo({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, scale }, animate);
+    return;
+  }
   const scale = Math.min(width / m.width, height / m.height) * 0.92;
   moveTo({ x: m.width / 2, y: m.height / 2, scale }, animate);
 }
@@ -202,9 +216,22 @@ function moveTo(target, animate) {
 
 function clampCamera() {
   const m = state.meta;
-  state.camera.scale = Math.max(0.6, Math.min(MAX_ZOOM, state.camera.scale));
-  state.camera.x = Math.max(0, Math.min(m.width, state.camera.x));
-  state.camera.y = Math.max(0, Math.min(m.height, state.camera.y));
+  // Нижняя граница — кадр «весь мир»: фиксированные 0.6 на узком экране
+  // не давали отдалиться до планеты.
+  const minScale = Math.max(0.15, Math.min(width / m.width, height / m.height) * 0.9);
+  state.camera.scale = Math.max(minScale, Math.min(MAX_ZOOM, state.camera.scale));
+  // Камера держит кадр внутри мира, пока зум это позволяет; когда мир уже
+  // целиком влезает — центрируем его, а не оставляем пустоту с краю.
+  const halfW = width / (2 * state.camera.scale);
+  const halfH = height / (2 * state.camera.scale);
+  state.camera.x =
+    halfW * 2 >= m.width
+      ? m.width / 2
+      : Math.min(Math.max(state.camera.x, halfW), m.width - halfW);
+  state.camera.y =
+    halfH * 2 >= m.height
+      ? m.height / 2
+      : Math.min(Math.max(state.camera.y, halfH), m.height - halfH);
 }
 
 function zoomAt(factor, px = width / 2, py = height / 2) {
