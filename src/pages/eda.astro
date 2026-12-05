@@ -27,6 +27,18 @@ type Eda = {
     }[];
     r: number | null;
   };
+  expConcentration?: {
+    label: string;
+    forks: number;
+    top: string;
+    topForks: number;
+    share: number;
+    median: number | null;
+    withoutForks: number;
+    medianWithout: number | null;
+    warning: boolean;
+    material?: boolean;
+  }[];
   concentration: {
     role: string;
     forks: number;
@@ -138,6 +150,8 @@ const expMax = Math.max(...expPoints.map((point) => point.median ?? 0), 1);
 const expSlot = 720 / expPoints.length;
 const concentration = eda.concentration;
 const warnRoles = concentration.filter((row) => row.warning).map((row) => row.role);
+const expConcentration = eda.expConcentration ?? [];
+const expWarn = expConcentration.filter((row) => row.material ?? row.warning);
 const formatRole = eda.formatRole ?? [];
 const skillRoles = skills.roles ?? [];
 const skillMatrix = skills.matrix ?? [];
@@ -301,12 +315,25 @@ const skillMatrix = skills.matrix ?? [];
       </figure>
       <p class="eda-note">
         {expCurve.r !== null
-          ? `r = ${expCurve.r.toFixed(2)} — корреляция Пирсона кода опыта и медианы вилки; единственная сильная связь в данных.`
+          ? `r = ${expCurve.r.toFixed(2)} — корреляция Пирсона кода опыта и медианы вилки.`
           : "Корреляция не считается: недостаточно вилок."}
         {cappedLabels.length
           ? ` Медиана среза ${cappedLabels.join(", ")} — оценка снизу: больше половины вилок равны максимуму шкалы (${money(coverage.actualMax)}).`
           : ""}
       </p>
+      {
+        expWarn.length ? (
+          <p class="eda-note">
+            {expWarn
+              .map(
+                (row) =>
+                  `${row.label}: ${row.topForks} из ${row.forks} вилок — один работодатель «${row.top}», без него медиана ${money(row.medianWithout)} (n = ${row.withoutForks}).`,
+              )
+              .join(" ")}{" "}
+            Такие срезы измеряют состав работодателей, а не ставку рынка для уровня.
+          </p>
+        ) : null
+      }
     </section>
 
     <section>
@@ -438,8 +465,9 @@ const skillMatrix = skills.matrix ?? [];
     <section>
       <h2>Компании</h2>
       <p>
-        Топ-10 нанимателей дают {eda.companies.top10Share}% всех вакансий снимка — рынок
-        рассредоточен, но у крупных компаний вилки выше. Всего нанимателей: {eda.companies.total}.
+        Топ-10 нанимателей дают {eda.companies.top10Share}% всех вакансий снимка. У большинства
+        крупнейших компаний вилки нет, поэтому зарплатная выборка смещена к тем, кто её публикует.
+        Всего нанимателей: {eda.companies.total}.
       </p>
       <table>
         <thead>
@@ -542,7 +570,8 @@ const skillMatrix = skills.matrix ?? [];
       <ul>
         <li>
           <strong>Вилка у меньшинства.</strong> Медианы считаются только по вакансиям с вилкой;
-          компании, которые её скрывают, обычно платят выше — рынок недооценён.
+          компании, которые её скрывают, могут платить выше — тогда медиана описывает только ту
+          часть рынка, что называет цифру.
         </li>
         <li>
           <strong>Gross.</strong> Вилки «на руки» приведены к «до НДФЛ» множителем 1.13; валютные

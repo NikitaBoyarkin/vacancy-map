@@ -136,6 +136,47 @@ class ConcentrationTest(unittest.TestCase):
         self.assertIsNone(row["medianWithout"])
 
 
+class ExperienceConcentrationTest(unittest.TestCase):
+    def test_flat_employer_fills_more_than_half(self):
+        rows = [
+            {"exp": 0, "mid": 100000, "company": "A"},
+            {"exp": 0, "mid": 200000, "company": "B"},
+            {"exp": 0, "mid": 300000, "company": "C"},
+            {"exp": 1, "mid": 450000, "company": "A"},
+            {"exp": 1, "mid": 450000, "company": "A"},
+            {"exp": 1, "mid": 450000, "company": "A"},
+            {"exp": 1, "mid": 180000, "company": "B"},
+        ]
+        block = eda.experience_concentration(rows, ["младший", "старший"])
+        self.assertEqual(len(block), 2)
+        senior = block[1]
+        self.assertEqual(senior["top"], "A")
+        self.assertEqual(senior["topForks"], 3)
+        self.assertEqual(senior["share"], 75.0)
+        self.assertTrue(senior["warning"])
+        self.assertIsNone(senior["medianWithout"])
+
+    def test_thin_level_is_hidden(self):
+        rows = [{"exp": 1, "mid": 100000, "company": "A"}] * 2
+        self.assertEqual(eda.experience_concentration(rows, ["a", "b"]), [])
+
+    def test_minority_employer_can_still_shift_median(self):
+        rows = [
+            {"exp": 0, "mid": 100000, "company": "A"},
+            {"exp": 0, "mid": 100000, "company": "A"},
+            {"exp": 0, "mid": 100000, "company": "A"},
+            {"exp": 0, "mid": 200000, "company": "B"},
+            {"exp": 0, "mid": 200000, "company": "C"},
+            {"exp": 0, "mid": 300000, "company": "D"},
+            {"exp": 0, "mid": 300000, "company": "E"},
+        ]
+        row = eda.experience_concentration(rows, ["уровень"])[0]
+        self.assertFalse(row["warning"])
+        self.assertTrue(row["material"])
+        self.assertEqual(row["median"], 200000)
+        self.assertEqual(row["medianWithout"], 250000)
+
+
 class EdaJsonTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -179,6 +220,19 @@ class EdaJsonTest(unittest.TestCase):
             self.assertGreaterEqual(row["share"], 0)
             self.assertLessEqual(row["share"], 100)
             self.assertIsInstance(row["warning"], bool)
+
+    def test_exp_concentration_shape(self):
+        rows = self.eda.get("expConcentration")
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertGreater(row["forks"], 0)
+            self.assertLessEqual(row["topForks"], row["forks"])
+            self.assertGreaterEqual(row["share"], 0)
+            self.assertLessEqual(row["share"], 100)
+            self.assertIsInstance(row["warning"], bool)
+            self.assertIsInstance(row["material"], bool)
+            if row["warning"]:
+                self.assertGreater(row["topForks"], row["forks"] / 2)
 
 
 if __name__ == "__main__":

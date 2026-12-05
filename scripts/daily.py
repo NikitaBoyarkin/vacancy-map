@@ -89,6 +89,9 @@ def main():
         log(f"страниц в снимке: {pages}")
 
         run([sys.executable, "data/build_web.py"])
+        # /eda/ читает eda.json, а не vacancies.json: без этого шага раздел
+        # «Аналитика» навсегда остаётся на снимке, которым его собрали вручную.
+        run([sys.executable, "data/eda.py"])
         # Контакты живут отдельно от снимка: их собирают research-агенты, но
         # в файл для сборки они попадают здесь, иначе `src/data/contacts.json`
         # расходится с `data/contacts/raw/`.

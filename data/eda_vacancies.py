@@ -15,12 +15,28 @@ SNAPSHOTS = ROOT / "data" / "snapshots"
 OUT_DIR = ROOT / "reports"
 
 # Порядок полей в public/assets/vacancies.json (data/build_web.py:250-268)
-(ID, NAME, CITY, LAT, LNG, COMPANY, SAL_FROM, SAL_TO, MID, GRADE,
- WORKPLACE, URL, PUBLISHED, ROLE, EXP, CURRENCY) = range(16)
+(
+    ID,
+    NAME,
+    CITY,
+    LAT,
+    LNG,
+    COMPANY,
+    SAL_FROM,
+    SAL_TO,
+    MID,
+    GRADE,
+    WORKPLACE,
+    URL,
+    PUBLISHED,
+    ROLE,
+    EXP,
+    CURRENCY,
+) = range(16)
 
 SALARY_TOP = 500_000
-MIN_CELL = 5          # меньше — шум
-MIN_MEDIAN = 3        # минимум вилок для медианы в срезе
+MIN_CELL = 5  # меньше — шум
+MIN_MEDIAN = 3  # минимум вилок для медианы в срезе
 
 
 # ---------- утилиты ----------
@@ -143,7 +159,11 @@ def quality(payload: dict) -> list[str]:
     no_company = sum(1 for r in rows if not (r[COMPANY] or "").strip())
     unknown_grade = sum(1 for r in rows if r[GRADE] < 0)
     no_currency = sum(1 for r in rows if not r[CURRENCY])
-    non_rur = [(r[ID], r[CURRENCY], r[MID]) for r in rows if r[MID] is not None and r[CURRENCY] != "RUR"]
+    non_rur = [
+        (r[ID], r[CURRENCY], r[MID])
+        for r in rows
+        if r[MID] is not None and r[CURRENCY] != "RUR"
+    ]
     out = [
         "## Качество данных",
         "",
@@ -162,10 +182,12 @@ def quality(payload: dict) -> list[str]:
         "",
     ]
     if non_rur:
-        listed = ", ".join(f"id {i} — {c} {v:,.0f}".replace(",", " ") for i, c, v in non_rur)
+        listed = ", ".join(
+            f"id {i} — {c} {v:,.0f}".replace(",", " ") for i, c, v in non_rur
+        )
         out += [
             f"**Валюта `mid` не пересчитана.** `build_web.py:250-268` кладёт `mid` как есть, "
-            f"без конвертации, хотя `stats.json` и города (`:229`) фильтруют `currency == \"RUR\"`. "
+            f'без конвертации, хотя `stats.json` и города (`:229`) фильтруют `currency == "RUR"`. '
             f"На карте {listed} выглядят как вакансии с зарплатой в тысячи рублей.",
             "",
         ]
@@ -184,7 +206,11 @@ def validity(payload: dict) -> list[str]:
     bad_role = sum(1 for r in rows if not (0 <= r[ROLE] < len(roles)))
     bad_exp = sum(1 for r in rows if not (0 <= r[EXP] < len(exp_map)))
     checks = [
-        ("mid (RUR)", "0 < mid <= 500 000", bool(mids) and min(mids) > 0 and max(mids) <= SALARY_TOP),
+        (
+            "mid (RUR)",
+            "0 < mid <= 500 000",
+            bool(mids) and min(mids) > 0 and max(mids) <= SALARY_TOP,
+        ),
         ("lat", "41..82", all(41 <= v <= 82 for v in lats)),
         ("lng", "19..180", all(19 <= v <= 180 for v in lngs)),
         ("published", f"не позже {today}", future == 0),
@@ -199,9 +225,15 @@ def validity(payload: dict) -> list[str]:
         "|---|---|---|---|",
     ]
     notes = {
-        "mid (RUR)": f"диапазон {fmt_money(min(mids))} … {fmt_money(max(mids))}" if mids else "нет вилок",
-        "lat": "все внутри границ РФ" if all(41 <= v <= 82 for v in lats) else "есть выброс",
-        "lng": "Калининград … Камчатка" if all(19 <= v <= 180 for v in lngs) else "есть выброс",
+        "mid (RUR)": f"диапазон {fmt_money(min(mids))} … {fmt_money(max(mids))}"
+        if mids
+        else "нет вилок",
+        "lat": "все внутри границ РФ"
+        if all(41 <= v <= 82 for v in lats)
+        else "есть выброс",
+        "lng": "Калининград … Камчатка"
+        if all(19 <= v <= 180 for v in lngs)
+        else "есть выброс",
         "published": f"в будущем: {future}",
         "city index": f"вне справочника: {bad_city}",
         "role index": f"вне справочника: {bad_role}",
@@ -218,10 +250,18 @@ def distributions(payload: dict) -> list[str]:
     grades, experience = payload["grades"], payload["experience"]
     mids = [float(r[MID]) for r in salary_rows(rows)]
     d = describe(mids)
-    grade_counter = Counter(grades[r[GRADE]] if r[GRADE] >= 0 else "не указан" for r in rows)
-    exp_counter = Counter(experience[r[EXP]] for r in rows if 0 <= r[EXP] < len(experience))
+    grade_counter = Counter(
+        grades[r[GRADE]] if r[GRADE] >= 0 else "не указан" for r in rows
+    )
+    exp_counter = Counter(
+        experience[r[EXP]] for r in rows if 0 <= r[EXP] < len(experience)
+    )
     wp_counter = Counter(r[WORKPLACE] for r in rows)
-    shape = "скошенное вправо" if d["skew"] > 0.3 else ("скошенное влево" if d["skew"] < -0.3 else "близко к симметричному")
+    shape = (
+        "скошенное вправо"
+        if d["skew"] > 0.3
+        else ("скошенное влево" if d["skew"] < -0.3 else "близко к симметричному")
+    )
 
     out = [
         "## Распределения",
@@ -246,7 +286,13 @@ def distributions(payload: dict) -> list[str]:
     ]
     for name, count in grade_counter.most_common():
         out.append(f"| {name} | {count} | {pct(count, len(rows))} |")
-    out += ["", "**Опыт** (hh, поле `experience`):", "", "| Опыт | n | Доля |", "|---|---|---|"]
+    out += [
+        "",
+        "**Опыт** (hh, поле `experience`):",
+        "",
+        "| Опыт | n | Доля |",
+        "|---|---|---|",
+    ]
     for name, count in exp_counter.most_common():
         out.append(f"| {name} | {count} | {pct(count, len(rows))} |")
     out += ["", "**Формат работы:**", "", "| Формат | n | Доля |", "|---|---|---|"]
@@ -267,10 +313,14 @@ def correlations(payload: dict) -> list[str]:
         except statistics.StatisticsError:
             r = float("nan")
         verdict = "сильная" if abs(r) >= 0.5 else "слабая"
-        out.append(f"- `exp` ↔ `mid`: r = **{r:.3f}** — {verdict} связь (n = {len(rows)}, только строки с вилкой).")
+        out.append(
+            f"- `exp` ↔ `mid`: r = **{r:.3f}** — {verdict} связь (n = {len(rows)}, только строки с вилкой)."
+        )
     else:
         r = 0.0
-        out.append("- `exp` ↔ `mid`: одна из величин вырождена, корреляция не считается.")
+        out.append(
+            "- `exp` ↔ `mid`: одна из величин вырождена, корреляция не считается."
+        )
     out += [
         "- `grade` ↔ `mid` не считается: грейд распознан у 20% строк, «не указан» смешан "
         "с `middle` — корреляция измеряла бы парсер, а не рынок.",
@@ -281,7 +331,11 @@ def correlations(payload: dict) -> list[str]:
 
 def segments(payload: dict) -> list[str]:
     rows = payload["vacancies"]
-    cities, roles, experience = payload["cities"], payload["roles"], payload["experience"]
+    cities, roles, experience = (
+        payload["cities"],
+        payload["roles"],
+        payload["experience"],
+    )
     all_mids = [float(r[MID]) for r in salary_rows(rows)]
     overall = statistics.median(all_mids)
     out = [
@@ -302,7 +356,14 @@ def segments(payload: dict) -> list[str]:
             counts[key] += 1
             if r[MID] is not None and r[CURRENCY] == "RUR":
                 buckets[key].append(float(r[MID]))
-        out.extend([f"### {title}", "", "| Срез | n | С вилкой | Медиана | Δ к общей |", "|---|---|---|---|---|"])
+        out.extend(
+            [
+                f"### {title}",
+                "",
+                "| Срез | n | С вилкой | Медиана | Δ к общей |",
+                "|---|---|---|---|---|",
+            ]
+        )
         ranked = []
         for key, values in buckets.items():
             med = statistics.median(values) if len(values) >= MIN_MEDIAN else None
@@ -314,9 +375,19 @@ def segments(payload: dict) -> list[str]:
         out.append("")
 
     block("По роли", lambda r: roles[r[ROLE]] if 0 <= r[ROLE] < len(roles) else None)
-    block("По опыту", lambda r: experience[r[EXP]] if 0 <= r[EXP] < len(experience) else None)
+    block(
+        "По опыту",
+        lambda r: experience[r[EXP]] if 0 <= r[EXP] < len(experience) else None,
+    )
     block("По формату", lambda r: r[WORKPLACE])
-    block("По грейду", lambda r: payload["grades"][r[GRADE]] if 0 <= r[GRADE] < len(payload["grades"]) else None)
+    block(
+        "По грейду",
+        lambda r: (
+            payload["grades"][r[GRADE]]
+            if 0 <= r[GRADE] < len(payload["grades"])
+            else None
+        ),
+    )
 
     city_buckets: dict[str, list[float]] = defaultdict(list)
     city_counts: Counter = Counter()
@@ -326,7 +397,14 @@ def segments(payload: dict) -> list[str]:
         if r[MID] is not None and r[CURRENCY] == "RUR":
             city_buckets[name].append(float(r[MID]))
     top = sorted(city_counts.items(), key=lambda kv: -kv[1])[:10]
-    out.extend(["### По городу (топ-10 по числу вакансий)", "", "| Город | n | С вилкой | Медиана | Δ к общей |", "|---|---|---|---|---|"])
+    out.extend(
+        [
+            "### По городу (топ-10 по числу вакансий)",
+            "",
+            "| Город | n | С вилкой | Медиана | Δ к общей |",
+            "|---|---|---|---|---|",
+        ]
+    )
     for name, count in top:
         values = city_buckets[name]
         med = statistics.median(values) if len(values) >= MIN_MEDIAN else None
@@ -353,32 +431,101 @@ def segments(payload: dict) -> list[str]:
             cross[(role, exp)].append(float(r[MID]))
     for (role, exp), values in sorted(cross.items()):
         if len(values) >= MIN_CELL:
-            out.append(f"| {role} | {exp} | {len(values)} | {fmt_money(statistics.median(values))} |")
+            out.append(
+                f"| {role} | {exp} | {len(values)} | {fmt_money(statistics.median(values))} |"
+            )
     out.append("")
     return out
 
 
+def snapshot_days() -> list[str]:
+    """Даты снимков, у которых есть страницы выдачи: пустой сбор не точка ряда."""
+    days = []
+    for path in sorted(SNAPSHOTS.iterdir()):
+        raw = path / "raw"
+        if path.is_dir() and raw.is_dir() and any(raw.glob("*.json")):
+            days.append(path.name)
+    return days
+
+
+def snapshot_query(day: str) -> str:
+    meta = SNAPSHOTS / day / "meta.json"
+    if not meta.exists():
+        return ""
+    return json.loads(meta.read_text(encoding="utf-8")).get("query", "")
+
+
+def day_stats(day: str) -> tuple[int, int, float | None]:
+    items = load_snapshot(day)
+    mids = [v for v in (gross_mid(i) for i in items if i.get("currency") == "RUR") if v]
+    med = statistics.median(mids) if len(mids) >= MIN_MEDIAN else None
+    return len(items), len(mids), med
+
+
 def trend() -> list[str]:
-    days = ["2026-11-24", "2026-11-29"]
-    out = ["## Динамика", "", "| Дата | Вакансий | С вилкой | Медиана |", "|---|---|---|---|"]
-    stats = {}
+    """Ряд строится только внутри одной формулировки запроса.
+
+    Снимок 2026-12-04 расширил запрос с 8 до 28 формулировок: 573 → 704
+    вакансии — это охват, а не рост рынка. Склеивать серии в один график
+    значило бы выдать смену запроса за динамику.
+    """
+    days = snapshot_days()
+    if not days:
+        return ["## Динамика", "", "Снимков со страницами выдачи нет.", ""]
+
+    groups: list[dict] = []
     for day in days:
-        items = load_snapshot(day)
-        mids = [v for v in (gross_mid(i) for i in items if i.get("currency") == "RUR") if v]
-        med = statistics.median(mids) if len(mids) >= MIN_MEDIAN else None
-        stats[day] = (len(items), len(mids), med)
-        out.append(f"| {day} | {len(items)} | {len(mids)} | {fmt_money(med)} |")
-    a, b = stats[days[0]], stats[days[1]]
+        query = snapshot_query(day)
+        if groups and groups[-1]["query"] == query:
+            groups[-1]["days"].append(day)
+        else:
+            groups.append({"query": query, "days": [day]})
+
+    current = groups[-1]
+    comparable = [group for group in groups if len(group["days"]) >= 2]
+    out = ["## Динамика", ""]
     out += [
-        "",
-        "Две точки — тренд не строится. Промежуточные даты есть в `snapshots/`, но `raw/` пуст "
-        "(только мета, без страниц).",
+        f"Текущий снимок — **{days[-1]}**; запрос — "
+        f"**{current['query'].count(' OR ') + 1 if current['query'] else '?'} формулировок**.",
         "",
     ]
-    if a[0] and b[0]:
+
+    if len(current["days"]) >= 2:
+        series = current["days"]
+        label = "текущая серия, запрос не менялся"
+    elif comparable:
+        series = comparable[-1]["days"]
+        label = "последняя сопоставимая серия — запрос был другим"
+        out += [
+            "С текущим снимком сравнивать нечего: он открывает новую серию после смены запроса. "
+            "Ниже — последняя серия с одинаковой формулировкой, чтобы не выдать расширение "
+            "охвата за рост рынка.",
+            "",
+        ]
+    else:
+        return out + [
+            "Сопоставимых снимков с одинаковым запросом нет — тренд не строится.",
+            "",
+        ]
+
+    out += [
+        f"| Дата | Вакансий | С вилкой | Медиана |",
+        "|---|---|---|---|",
+    ]
+    stats = {}
+    for day in series:
+        stats[day] = day_stats(day)
+        out.append(
+            f"| {day} | {stats[day][0]} | {stats[day][1]} | {fmt_money(stats[day][2])} |"
+        )
+    a, b = stats[series[0]], stats[series[-1]]
+    out += ["", f"Серия: {label}.", ""]
+    if len(series) >= 2 and a[0] and b[0]:
         out.append(f"- Поток: {a[0]} → {b[0]} ({(b[0] / a[0] - 1) * 100:+.1f}%).")
-    if a[2] and b[2]:
-        out.append(f"- Медиана: {fmt_money(a[2])} → {fmt_money(b[2])} ({(b[2] / a[2] - 1) * 100:+.1f}%).")
+    if len(series) >= 2 and a[2] and b[2]:
+        out.append(
+            f"- Медиана: {fmt_money(a[2])} → {fmt_money(b[2])} ({(b[2] / a[2] - 1) * 100:+.1f}%)."
+        )
     out.append("")
     return out
 

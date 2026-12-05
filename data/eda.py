@@ -131,7 +131,15 @@ def salary_cut(rows, key, labels):
                 "label": label,
                 "n": len(group),
                 "withSalary": len(salaries),
-                **({"p25": pct(salaries, 0.25), "p50": pct(salaries, 0.5), "p75": pct(salaries, 0.75)} if len(salaries) >= MIN_MEDIAN else {"p25": None, "p50": None, "p75": None}),
+                **(
+                    {
+                        "p25": pct(salaries, 0.25),
+                        "p50": pct(salaries, 0.5),
+                        "p75": pct(salaries, 0.75),
+                    }
+                    if len(salaries) >= MIN_MEDIAN
+                    else {"p25": None, "p50": None, "p75": None}
+                ),
             }
         )
     return out
@@ -186,6 +194,46 @@ def experience_curve(rows, experience):
     xs = [row["exp"] for row in rows if row["mid"]]
     ys = [row["mid"] for row in rows if row["mid"]]
     return {"points": points, "r": pearson(xs, ys)}
+
+
+def experience_concentration(rows, experience):
+    """Тот же вопрос, что и к ролям: не держится ли срез опыта на одном работодателе.
+
+    «6+ лет» — самый уязвимый срез: 16 из 21 вилки в нём может дать одна
+    компания с единой ставкой. Тогда медиана описывает её прайс, а не рынок.
+    """
+    out = []
+    for index, label in enumerate(experience):
+        forks = [row for row in rows if row["exp"] == index and row["mid"]]
+        if len(forks) < MIN_MEDIAN:
+            continue
+        counts = Counter(row["company"] for row in forks)
+        top, top_n = counts.most_common(1)[0]
+        without = [row["mid"] for row in forks if row["company"] != top]
+        median = pct([row["mid"] for row in forks], 0.5)
+        median_without = pct(without, 0.5) if len(without) >= MIN_MEDIAN else None
+        out.append(
+            {
+                "label": label,
+                "forks": len(forks),
+                "top": top,
+                "topForks": top_n,
+                "share": round(100 * top_n / len(forks), 1),
+                "median": median,
+                "withoutForks": len(without),
+                "medianWithout": median_without,
+                # Больше половины среза — один работодатель: медиана не рыночная.
+                "warning": top_n > len(forks) / 2,
+                # Даже миноритарный работодатель сдвигает медиану на 10%+ — срез
+                # всё равно нельзя читать как ставку рынка.
+                "material": bool(
+                    median
+                    and median_without
+                    and abs(median_without / median - 1) >= 0.1
+                ),
+            }
+        )
+    return out
 
 
 def employer_concentration(rows, roles):
@@ -256,11 +304,14 @@ def main():
         "total": len(rows),
         "coverage": coverage_block(rows),
         "expCurve": experience_curve(rows, experience),
+        "expConcentration": experience_concentration(rows, experience),
         "concentration": employer_concentration(rows, roles),
         "salary": {**salary_block(salaries), "histogram": histogram(salaries)},
         "byRole": salary_cut(rows, lambda row: roles[row["role"]], roles),
         "byExp": salary_cut(rows, lambda row: experience[row["exp"]], experience),
-        "byFormat": salary_cut(rows, lambda row: row["format"], ["офис", "удалённо", "гибрид"]),
+        "byFormat": salary_cut(
+            rows, lambda row: row["format"], ["офис", "удалённо", "гибрид"]
+        ),
         "companies": {
             "total": len(companies),
             "top": company_rows,
@@ -319,7 +370,9 @@ def main():
                         {
                             "role": role,
                             "n": role_skill[name][role],
-                            "share": round(100 * role_skill[name][role] / role_total[role], 1),
+                            "share": round(
+                                100 * role_skill[name][role] / role_total[role], 1
+                            ),
                         }
                         for role in matrix_roles
                     ],
@@ -333,7 +386,9 @@ def main():
     (ASSETS / "eda.json").write_text(
         json.dumps(eda, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
-    print(f"EDA: {eda['total']} вакансий, вилок {len(salaries)}, медиана {eda['salary']['p50']}")
+    print(
+        f"EDA: {eda['total']} вакансий, вилок {len(salaries)}, медиана {eda['salary']['p50']}"
+    )
     print(
         f"  покрытие вилками: {eda['coverage']['share']}% "
         f"({eda['coverage']['withFork']} из {eda['coverage']['total']}), "
