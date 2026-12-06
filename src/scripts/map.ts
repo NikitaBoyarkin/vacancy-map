@@ -74,6 +74,8 @@ const state = {
   query: "",
   /** Токены последнего запроса — по ним подсвечивается совпадение в списке. */
   tokens: [],
+  /** Запрос, который отработал вместо набранного: только там, где о нём стоит сказать. */
+  corrected: "",
   city: "",
   salaryMin: 0,
   salaryMax: SALARY_TOP,
@@ -567,12 +569,14 @@ function applyFilters() {
   // Поиск — часть фильтра: в список и на карту попадают только совпадения, и
   // они отсортированы по силе совпадения, а не по порядку строк в JSON.
   state.tokens = [];
+  state.corrected = "";
   if (query) {
     const ranked = rank(
       pool.map((point) => point.prepared),
       query,
     );
     state.tokens = ranked.tokens;
+    state.corrected = ranked.corrected ?? "";
     state.filtered = ranked.items;
   } else {
     state.filtered = pool;
@@ -676,6 +680,14 @@ function renderList() {
   // Пересборка списка иначе выбрасывает клавиатурный фокус из карточки.
   const keep = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
   list.textContent = "";
+  // Поиск иногда правит сам запрос (опечатка, синоним, раскладка) — об этом
+  // надо сказать: иначе список молча отвечает не на то, что набрано.
+  if (state.corrected) {
+    const note = document.createElement("p");
+    note.className = "empty";
+    note.textContent = `Показали по запросу «${state.corrected}».`;
+    list.append(note);
+  }
   const groups = groupPoints(state.filtered, state.group, sortContext());
   const fragment = document.createDocumentFragment();
   // Лимит «Показать ещё» считается на группу: общий лимит съел бы первые

@@ -1,16 +1,24 @@
 /**
- * Поиск по вакансиям: индекс строится один раз на 579 записей, скоринг идёт на
- * каждый keystroke (≈1 мс), поэтому debounce не нужен.
+ * Поиск по вакансиям: индекс собирается один раз на 704 записи снимка, скоринг
+ * идёт на каждый keystroke (5–9 мс на полном снимке), поэтому поле в `map.ts`
+ * стоит под дебаунсом 90 мс. Индекс клиентский — данные уже лежат в
+ * `vacancies.json`, отдельный эндпоинт не нужен.
  *
  * Механика портирована из `NikitaBoyarkin.github.io/src/lib/{search-rank,fuzzy,translit}.ts`
- * с двумя отличиями. Индекс клиентский — данные уже лежат в `vacancies.json`,
- * отдельный эндпоинт не нужен. И добавлены синонимы городов и фикс раскладки:
- * на русской аудитории «спб» и «fyfkbnbr» — самые частые промахи, которых
- * обычный `includes` не видит.
+ * и расширена тем, чего у справочника статей не было: синонимы городов, форматов
+ * и грейдов, фикс раскладки, разбиение токена по пунктуации, коррекция опечаток
+ * по словарю индекса и транслит с `x↔ks`.
  *
  * Правило лестницы: литеральное совпадение всегда выше стемминга, стемминг выше
  * опечатки, опечатка выше транслита. Поэтому переусердствовавший стеммер — это
  * косметический промах, а не ложный первый результат.
+ *
+ * Правило ступеней: пока прямой проход находит достаточно, запрос не трогают.
+ * Дальше — по одной ступени на промах: раскладка (латиница вместо кириллицы),
+ * синонимы (грейд, формат, старое имя компании), коррекция опечатки по словарю,
+ * разбиение токена по пунктуации. Каждая включается только на «тонком» наборе,
+ * поэтому точный ввод ни одна из них не переупорядочивает, а «3-6» не
+ * превращается в «3 ИЛИ 6».
  */
 
 export type Searchable = {
@@ -35,7 +43,9 @@ export type Prepared<T> = {
   aliasStems: string[];
   tagWords: string[];
   tagStems: string[];
-  /** Всё мета-поле одним списком: для опечатки, не для точного тира. */
+  /** Подписи одной строкой с одним видом тире: «3-6» ищется как «3–6 лет». */
+  tagText: string;
+  /** Всё мета-поле одним списком: для опечатки и словаря, не для точного тира. */
   metaWords: string[];
   translitTitle: string;
   translitHay: string;
@@ -43,8 +53,14 @@ export type Prepared<T> = {
 
 export type Ranked<T> = {
   items: T[];
-  /** Токены, по которым реально считали: после фикса раскладки они другие. */
+  /** Токены, по которым реально считали: после коррекции они другие. */
   tokens: string[];
+  /**
+   * Запрос, который отработал вместо набранного. Не `undefined` только там, где
+   * пользователю стоит об этом сказать: опечатка, раскладка, синоним. Разбиение
+   * по дефису сюда не попадает — это те же слова, что он написал.
+   */
+  corrected?: string;
 };
 
 /**
@@ -55,6 +71,15 @@ export type Ranked<T> = {
  */
 export function normalize(value: string): string {
   return value.toLowerCase().replace(/ё/g, "е");
+}
+
+/**
+ * Все виды тире в один дефис. В снимке опыт записан как «3–6 лет» (короткое
+ * тире), а на клавиатуре набирают «3-6»; без свёртки это два разных токена и
+ * вторая запись находила ноль.
+ */
+export function foldDashes(value: string): string {
+  return value.replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, "-");
 }
 
 /** Слова текста в нижнем регистре; пунктуация и пробелы — разделители. */
@@ -113,6 +138,16 @@ export function translitRu(value: string): string {
     out += mapped === undefined ? char : mapped;
   }
   return out;
+}
+
+/**
+ * Транслит для сравнения с вводом на латинице: плюс `x`→`ks`.
+ * Схема транслита даёт `Яндекс` → `yandeks`, а пишут `yandex`; посимвольная
+ * замена `кс` на `x` не работает, поэтому обе стороны свёрнуты в `ks` —
+ * `yandex` и `yandeks` встречаются, `alex` не ломается.
+ */
+export function latinFold(value: string): string {
+  return translitRu(value).replace(/x/g, "ks");
 }
 
 /**
@@ -386,6 +421,38 @@ const CITY_ALIASES: Record<string, string[]> = {
   "набережные челны": ["челны"],
 };
 
+/**
+ * Синонимы запроса, ключ — основа слова. Отдельная ступень, которая включается
+ * только на «тонком» наборе (меньше пяти совпадений) и только добавляет
+ * результаты к буквальным, не заменяя их: «мидл» находит одну вакансию со
+ * словом «мидл» в заголовке, и за ней идут все middle. На полном наборе
+ * расширение не запускается, поэтому «мид» (18 настоящих совпадений) не уезжает
+ * в «middle».
+ *
+ * Пары здесь только межъязыковые и словарные: «сеньор» не выводится из
+ * «senior» ни транслитом, ни опечаткой, а «удаленка» и «тинькофф» не встречаются
+ * в индексе ни разу.
+ */
+const SYNONYMS: Record<string, string> = {
+  сеньор: "senior",
+  синьор: "senior",
+  мидл: "middle",
+  джуниор: "junior",
+  джун: "junior",
+  джуниорск: "junior",
+  тимлид: "lead",
+  удаленк: "удалённо",
+  дистант: "удалённо",
+  дистанционн: "удалённо",
+  remote: "удалённо",
+  гибридк: "гибрид",
+  тинькофф: "т-банк",
+  тинек: "т-банк",
+  tinkoff: "т-банк",
+  продакт: "продуктовый",
+  интерншип: "стажер",
+};
+
 function aliasesFor(city: string): string[] {
   return CITY_ALIASES[city] ?? [];
 }
@@ -417,18 +484,52 @@ export function prepare<T>(item: T, fields: Searchable): Prepared<T> {
     aliasStems: stemsOf(aliases),
     tagWords,
     tagStems: stemsOf(tagWords),
+    tagText: foldDashes(tags.join(" · ")),
     metaWords: [...companyWords, ...cityWords, ...tagWords, ...aliases],
-    translitTitle: translitRu(fields.title),
-    translitHay: translitRu(`${fields.company} ${city} ${tags.join(" ")}`),
+    translitTitle: latinFold(fields.title),
+    translitHay: latinFold(`${fields.company} ${city} ${tags.join(" ")}`),
   };
 }
 
-function scoreEntry<T>(entry: Prepared<T>, tokens: string[]) {
+/** Подстрокой ищутся только токены от трёх символов: «нн» иначе находит «онлайн». */
+const SUBSTRING_MIN = 3;
+/** Латинские сокращения — исключение: «bi» и «ml» значимы и в два символа. */
+const SHORT_LATIN = /^[a-z0-9]{2}$/;
+/** Префиксом — от двух: «в» иначе совпадает с первым словом половины заголовков. */
+const PREFIX_MIN = 2;
+/** Больше шести токенов запрос не различит: цена растёт, точность — нет. */
+const MAX_TOKENS = 6;
+
+/** Можно ли искать этот токен вхождением в поле. */
+function inField(token: string, len: number): boolean {
+  return len >= SUBSTRING_MIN || SHORT_LATIN.test(token);
+}
+
+type TokenInfo = {
+  token: string;
+  stem: string;
+  len: number;
+  budget: number;
+};
+
+/** Всё, что зависит только от токена, считается один раз на запрос. */
+function tokenInfos(tokens: string[]): TokenInfo[] {
+  return tokens.map((token) => ({
+    token,
+    stem: stemRu(token),
+    len: [...token].length,
+    budget: typoBudget(token),
+  }));
+}
+
+type EntryScore = { score: number; matched: number; native: boolean[] };
+
+function scoreEntry<T>(entry: Prepared<T>, infos: TokenInfo[]): EntryScore {
   let score = 0;
   let matched = 0;
+  const native: boolean[] = [];
 
-  for (const token of tokens) {
-    const stem = stemRu(token);
+  for (const { token, stem, len, budget } of infos) {
     let add = 0;
 
     // Заголовок — самый сильный сигнал: точное равенство целиком, затем основа,
@@ -436,14 +537,14 @@ function scoreEntry<T>(entry: Prepared<T>, tokens: string[]) {
     let titleAdd = 0;
     if (entry.title === token) titleAdd = 6;
     else if (entry.titleStems.includes(stem)) titleAdd = 5;
-    else if (entry.title.startsWith(token)) titleAdd = 4;
-    else if (entry.title.includes(token)) titleAdd = 3;
+    else if (len >= PREFIX_MIN && entry.title.startsWith(token)) titleAdd = 4;
+    else if (inField(token, len) && entry.title.includes(token)) titleAdd = 3;
     add += titleAdd;
 
     let companyAdd = 0;
     if (entry.company === token) companyAdd = 3;
     else if (entry.companyStems.includes(stem)) companyAdd = 2.5;
-    else if (entry.company.includes(token)) companyAdd = 2;
+    else if (inField(token, len) && entry.company.includes(token)) companyAdd = 2;
     add += companyAdd;
 
     // Синоним города выше самого города: «спб» — осознанный ввод, а не
@@ -452,7 +553,7 @@ function scoreEntry<T>(entry: Prepared<T>, tokens: string[]) {
     if (entry.aliases.includes(token) || entry.aliasStems.includes(stem)) cityAdd = 4;
     else if (entry.city === token) cityAdd = 3;
     else if (entry.cityStems.includes(stem)) cityAdd = 2.5;
-    else if (entry.city.includes(token)) cityAdd = 2;
+    else if (inField(token, len) && entry.city.includes(token)) cityAdd = 2;
     add += cityAdd;
 
     // Роль, опыт, формат, грейд — подписи из интерфейса.
@@ -460,31 +561,39 @@ function scoreEntry<T>(entry: Prepared<T>, tokens: string[]) {
     if (entry.tagWords.includes(token)) tagAdd = 2;
     else if (stem.length >= 3 && entry.tagStems.some((x) => x === stem || x.startsWith(stem))) {
       tagAdd = 1.5;
-    } else if (entry.tagWords.some((word) => word.includes(token))) tagAdd = 1;
+    } else if (inField(token, len) && entry.tagWords.some((word) => word.includes(token))) {
+      tagAdd = 1;
+    }
+    // Диапазон опыта живёт в подписи одним куском («3–6 лет»), а словами —
+    // двумя числами. «3-6» поэтому ищется по строке тегов, а не по словам.
+    if (!tagAdd && len >= 3 && token.includes("-") && entry.tagText.includes(token)) tagAdd = 2;
     add += tagAdd;
+
+    const nativeHit = titleAdd + companyAdd + cityAdd + tagAdd > 0;
 
     // Опечатка закрывает дыру, но никогда не обгоняет литеральное совпадение:
     // в поле, которое уже совпало точно, бонуса нет вовсе.
-    const budget = typoBudget(token);
     if (budget) {
       if (titleAdd === 0) {
         const inTitle = bestWordIn(token, entry.titleWords, budget);
         if (inTitle === 1) add += 2;
         else if (inTitle === 2) add += 1;
       }
-      if (titleAdd === 0 && companyAdd === 0 && cityAdd === 0 && tagAdd === 0) {
+      if (!nativeHit) {
         if (bestWordIn(token, entry.metaWords, budget) === 1) add += 1;
       }
     }
 
     if (add === 0) {
-      // Транслит — последняя линия: «analitik» → «Аналитик». Однобуквенная
-      // латинская форма совпала бы с половиной снимка.
-      const latin = translitRu(token);
+      // Транслит — последняя линия: «analitik» → «Аналитик». Двухбуквенная
+      // латинская форма сравнивается только целиком: «на» в транслите даёт
+      // «na», а «na» есть в половине заголовков («analitik»), и подстрочный
+      // тир возвращал весь снимок на запрос «на удаленке».
+      const latin = latinFold(token);
       if (latin.length >= 2) {
         if (entry.translitTitle === latin) add += 3;
-        else if (entry.translitTitle.includes(latin)) add += 2;
-        else if (entry.translitHay.includes(latin)) add += 1;
+        else if (latin.length >= 3 && entry.translitTitle.includes(latin)) add += 2;
+        else if (latin.length >= 3 && entry.translitHay.includes(latin)) add += 1;
       }
     }
 
@@ -492,54 +601,262 @@ function scoreEntry<T>(entry: Prepared<T>, tokens: string[]) {
       matched += 1;
       score += add;
     }
+    native.push(nativeHit);
   }
 
-  return { score, matched };
+  return { score, matched, native };
 }
 
-function run<T>(entries: Prepared<T>[], tokens: string[]): Ranked<T> {
-  const scored = entries.map((entry, index) => ({ entry, index, ...scoreEntry(entry, tokens) }));
+/**
+ * Прогон одного набора токенов. `nativeCounts` — сколько записей совпало с
+ * каждым токеном *буквально*; нулевой счётчик означает, что токен попал в
+ * результат только опечаткой или транслитом, и его стоит исправить.
+ */
+function run<T>(
+  entries: Prepared<T>[],
+  tokens: string[],
+): { items: T[]; nativeCounts: number[] } {
+  const infos = tokenInfos(tokens);
+  const nativeCounts = tokens.map(() => 0);
+  const scored = entries.map((entry, index) => {
+    const row = scoreEntry(entry, infos);
+    row.native.forEach((hit, i) => {
+      if (hit) nativeCounts[i] += 1;
+    });
+    return { entry, index, ...row };
+  });
   // Сначала AND: только если он пуст, в дело идёт частичное совпадение.
   // Многословный запрос раньше возвращал пустоту, стоило одному токену промахнуться.
   const strict = scored.filter((row) => row.matched === tokens.length);
   const hits = (strict.length ? strict : scored.filter((row) => row.matched > 0)).sort(
-    (a, b) => b.score - a.score || a.index - b.index,
+    // В частичном наборе важнее, сколько токенов совпало, а не насколько
+    // сильно один: «аналитик москва» не должен ставить москвича без
+    // «аналитика» выше аналитика без Москвы.
+    (a, b) => b.matched - a.matched || b.score - a.score || a.index - b.index,
   );
-  return { items: hits.map((row) => row.entry.item), tokens };
+  return { items: hits.map((row) => row.entry.item), nativeCounts };
 }
 
-/** Токены запроса: пробелы — разделители, `ё` и регистр свёрнуты. */
+/**
+ * Словарь индекса — все слова заголовков и мета-полей со счётчиком записей.
+ * Собирается только на «тонком» запросе: обычный проход его не трогает.
+ */
+function buildVocabulary<T>(entries: Prepared<T>[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const entry of entries) {
+    const seen = new Set<string>();
+    for (const word of [...entry.titleWords, ...entry.metaWords]) {
+      if (seen.has(word)) continue;
+      seen.add(word);
+      counts.set(word, (counts.get(word) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/**
+ * Бюджет коррекции строже обычной опечатки: там промах стоит одного места в
+ * списке, здесь — всего запроса. Восьмибуквенное «проджект» лежит на расстоянии
+ * двух правок от «продукт», и с общим бюджетом оно превращалось в продуктовых
+ * аналитиков, теряя свои три настоящих совпадения.
+ */
+function correctionBudget(token: string): number {
+  const length = [...token].length;
+  if (length >= 9) return 2;
+  if (length >= 4) return 1;
+  return 0;
+}
+
+/**
+ * Ближайшее слово индекса для токена без единого буквального совпадения.
+ * Три ограничения держат коррекцию от выдумывания: та же первая буква (опечатка
+ * редко в первой), слово встречается минимум в двух записях (редкое — плохая
+ * подсказка), расстояние в пределах бюджета токена.
+ */
+function correctToken(token: string, vocabulary: Map<string, number>): string | null {
+  const budget = correctionBudget(token);
+  if (!budget) return null;
+  let best: { word: string; distance: number; weight: number } | null = null;
+  for (const [word, weight] of vocabulary) {
+    if (weight < 2 || word[0] !== token[0]) continue;
+    const distance = distanceWithin(token, word, budget);
+    if (distance === Infinity || distance === 0) continue;
+    if (
+      !best ||
+      distance < best.distance ||
+      (distance === best.distance && weight > best.weight)
+    ) {
+      best = { word, distance, weight };
+    }
+  }
+  return best ? best.word : null;
+}
+
+function splitTokens(tokens: string[]): string[] | null {
+  const parts: string[] = [];
+  let changed = false;
+  for (const token of tokens) {
+    const pieces = token.split(/[-/|,;:()[\]«»"]+/u).filter(Boolean);
+    if (pieces.length > 1) {
+      changed = true;
+      parts.push(...pieces);
+    } else {
+      parts.push(token);
+    }
+  }
+  return changed && parts.length ? parts : null;
+}
+
+function synonymTokens(tokens: string[]): { tokens: string[]; display: string[] } | null {
+  let changed = false;
+  const display = tokens.map((token) => {
+    const mapped = SYNONYMS[stemRu(token)];
+    if (!mapped) return token;
+    changed = true;
+    return mapped;
+  });
+  // В индекс уходит свёрнутая форма, пользователю показывается написанная:
+  // «удалённо», а не «удаленно».
+  return changed ? { tokens: display.map(normalize), display } : null;
+}
+
+/**
+ * Предлоги и союзы: в многословном запросе они ничего не различают, а
+ * «на удаленке» из-за «на» сужался до заголовков, где это слово стоит отдельно,
+ * и отдавал 18 записей вместо 189 удалённых.
+ */
+const STOP = new Set([
+  "на",
+  "в",
+  "во",
+  "с",
+  "со",
+  "у",
+  "о",
+  "об",
+  "обо",
+  "по",
+  "для",
+  "и",
+  "или",
+  "не",
+  "до",
+  "от",
+  "при",
+  "за",
+  "к",
+  "ко",
+  "же",
+  "а",
+  "но",
+  "что",
+  "как",
+  "где",
+  "ли",
+  "это",
+]);
+
+/** Токены запроса: пробелы — разделители, `ё`, регистр и вид тире свёрнуты. */
 export function tokenize(query: string): string[] {
-  return query
-    .trim()
+  const all = foldDashes(query.trim())
     .split(/\s+/)
     .map(normalize)
-    .filter(Boolean);
+    .filter(Boolean)
+    .slice(0, MAX_TOKENS);
+  // Однобуквенные токены — предлоги («в», «с», «у»), а не запрос: «в офисе»
+  // ими сужался до заголовков, где встречается слово «в», и отдавал 24 записи
+  // вместо 484 офисных. Если весь запрос из служебных слов, оставляем как есть.
+  const meaningful = all.filter((token) => [...token].length > 1 && !STOP.has(token));
+  return meaningful.length ? meaningful : all;
+}
+
+/** Меньше этого числа буквальных совпадений запрос считается «тонким». */
+const THIN_RESULTS = 5;
+
+function result<T>(
+  items: T[],
+  tokens: string[],
+  typed: string[],
+  announce: boolean,
+): Ranked<T> {
+  const effective = tokens.join(" ");
+  const changed = announce && effective !== typed.join(" ");
+  return { items, tokens, corrected: changed ? effective : undefined };
 }
 
 /**
  * Отсортированные совпадения. Пустой запрос возвращает исходный порядок —
  * карта сама решает, что показать.
  *
- * Фикс раскладки — один retry и только когда прямой проход пуст: иначе «BI»
- * превращался бы в «иш» и находил случайный мусор.
+ * Лестница идёт от «исправь запрос» к «расширь запрос», и каждая ступень
+ * включается только тогда, когда прямой проход почти ничего не нашёл (`THIN`):
+ * на полноценном наборе исправление переупорядочило бы точный ввод. Опечатка
+ * здесь — спасатель мёртвого запроса, а не переранжировщик живого.
  */
 export function rank<T>(entries: Prepared<T>[], query: string): Ranked<T> {
-  const tokens = tokenize(query);
-  if (!tokens.length) return { items: entries.map((entry) => entry.item), tokens: [] };
+  const typed = tokenize(query);
+  if (!typed.length) return { items: entries.map((entry) => entry.item), tokens: [] };
 
-  const direct = run(entries, tokens);
-  if (direct.items.length) return direct;
+  const direct = run(entries, typed);
+  const thin = direct.items.length < THIN_RESULTS;
 
-  if (tokens.every((token) => /^[a-z]+$/.test(token))) {
-    const swapped = tokenize(layoutToRu(tokens.join(" ")));
-    if (swapped.length && swapped.join(" ") !== tokens.join(" ")) {
+  // 1. Раскладка. Латинский токен без единого буквального совпадения почти
+  //    всегда набран в QWERTY поверх ЙЦУКЕН. Считаем по `nativeCounts`, а не по
+  //    пустоте результата: опечаточные совпадения на латинице иначе блокировали
+  //    бы починку.
+  if (typed.every((token) => /^[a-z0-9]+$/.test(token)) && direct.nativeCounts.every((n) => n === 0)) {
+    const swapped = tokenize(layoutToRu(typed.join(" ")));
+    if (swapped.length && swapped.join(" ") !== typed.join(" ")) {
       const retry = run(entries, swapped);
-      if (retry.items.length) return retry;
+      if (retry.items.length) return result(retry.items, swapped, typed, true);
     }
   }
 
-  return direct;
+  if (thin) {
+    // 2. Синонимы. Запрос здесь не исправляется, а расширяется, поэтому к
+    //    буквальным совпадениям они добавляются, а не заменяют их: «мидл»
+    //    находит одну вакансию со словом «мидл» в заголовке, и за ней идут
+    //    все middle. На полном наборе расширение не запускается, и «лид»
+    //    остаётся четырьмя настоящими «лидами», а не восемью «lead».
+    const synonyms = synonymTokens(typed);
+    if (synonyms) {
+      const mapped = run(entries, synonyms.tokens);
+      if (mapped.items.length) {
+        const seen = new Set(direct.items);
+        const merged = [...direct.items, ...mapped.items.filter((item) => !seen.has(item))];
+        return {
+          items: merged,
+          tokens: [...new Set([...typed, ...synonyms.tokens])],
+          corrected: synonyms.display.join(" "),
+        };
+      }
+    }
+
+    // 3. Опечатка. Токен, не зацепивший ни одного поля буквально, заменяется
+    //    ближайшим словом индекса: «удаленка» и «1c» находят свои вакансии,
+    //    хотя в индексе таких слов нет вовсе.
+    const vocabulary = buildVocabulary(entries);
+    const corrected = typed.map((token, i) =>
+      direct.nativeCounts[i] === 0 ? (correctToken(token, vocabulary) ?? token) : token,
+    );
+    if (corrected.some((token, i) => token !== typed[i])) {
+      const fixed = run(entries, corrected);
+      if (fixed.items.length) return result(fixed.items, corrected, typed, true);
+    }
+  }
+
+  if (direct.items.length) return result(direct.items, typed, typed, false);
+
+  // 4. Пунктуация внутри токена: «продакт-менеджер», «дата-инженер». Целый
+  //    токен проверен выше и не нашёлся, значит дефис здесь разделитель, а не
+  //    часть слова. О едином запросе не сообщаем: это те же слова.
+  const parts = splitTokens(typed);
+  if (parts) {
+    const split = run(entries, parts);
+    if (split.items.length) return result(split.items, parts, typed, false);
+  }
+
+  return result(direct.items, typed, typed, false);
 }
 
 /**
@@ -562,6 +879,23 @@ function foldLengthSafe(text: string): string {
 const WORD = /[\p{L}\p{N}]+/gu;
 
 /**
+ * Текст в латинской свёртке плюс карта «смещение в свёртке → смещение в
+ * оригинале». Свёртка меняет длину (ж→zh, щ→shch, x→ks), поэтому подсветить
+ * транслитное совпадение можно только через такую карту: без неё `analitik`
+ * находил 651 вакансию и не подсвечивал ни одной.
+ */
+function latinFoldMapped(text: string): { folded: string; map: number[] } {
+  let folded = "";
+  const map: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const piece = latinFold(text[i]);
+    for (let j = 0; j < piece.length; j++) map.push(i);
+    folded += piece;
+  }
+  return { folded, map };
+}
+
+/**
  * Смещения `[start, end)` в исходном `text`, которые нужно подсветить:
  * по возрастанию и без пересечений. UI превращает их в `<mark>` через
  * `textContent`, никогда через HTML, — наружу уходят только числа, поэтому
@@ -569,7 +903,8 @@ const WORD = /[\p{L}\p{N}]+/gu;
  *
  * Слово подсвечивается целиком, если в нём есть токен либо основа токена —
  * префикс основы слова. Именно так «выбросы» подсвечивает «выбросам», чего
- * поиск по вхождению не видит.
+ * поиск по вхождению не видит. Латинский токен дополнительно ищется в
+ * транслите текста.
  */
 export function highlightRanges(text: string, tokens: string[]): Array<[number, number]> {
   const spans: Array<[number, number]> = [];
@@ -592,6 +927,24 @@ export function highlightRanges(text: string, tokens: string[]): Array<[number, 
       let match: RegExpExecArray | null;
       while ((match = WORD.exec(folded))) {
         if (stemRu(match[0]).startsWith(stem)) spans.push([match.index, match.index + match[0].length]);
+      }
+    }
+    // Транслитное совпадение: токен на латинице против кириллицы в тексте.
+    // Ищем только для латинских токенов — иначе русское слово подсветилось бы
+    // вторым проходом по тем же местам.
+    if (/[a-z]/.test(foldedToken)) {
+      const latin = latinFold(foldedToken);
+      if (latin.length >= 2) {
+        const { folded: hay, map } = latinFoldMapped(text);
+        let cursor = 0;
+        for (;;) {
+          const at = hay.indexOf(latin, cursor);
+          if (at === -1) break;
+          const start = map[at];
+          const last = map[at + latin.length - 1];
+          if (start !== undefined && last !== undefined) spans.push([start, last + 1]);
+          cursor = at + 1;
+        }
       }
     }
   }

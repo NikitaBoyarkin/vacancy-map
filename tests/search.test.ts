@@ -11,6 +11,7 @@ import {
   prepare,
   rank,
   stemRu,
+  tokenize,
   translitRu,
 } from "../src/lib/search";
 
@@ -135,5 +136,109 @@ describe("подсветка", () => {
 
   test("однобуквенный токен ничего не подсвечивает", () => {
     expect(highlightRanges("Аналитик данных", ["а"])).toEqual([]);
+  });
+
+  test("латинский запрос подсвечивает кириллицу — по карте транслита", () => {
+    expect(highlightRanges("Аналитик данных", ["analitik"])).toEqual([[0, 8]]);
+  });
+});
+
+/**
+ * Краевые случаи, ради которых поиск и переделывался: предлоги, тире внутри
+ * диапазона, переименованная компания, разговорные грейды. Свой набор, чтобы не
+ * пересчитывать ожидания основного.
+ */
+const extraRows: Row[] = [
+  {
+    id: 10,
+    title: "Аналитик в онлайн-школу",
+    company: "Т-Банк",
+    city: "Нижний Новгород",
+    tags: ["данные", "3–6 лет", "офис", ""],
+  },
+  {
+    id: 11,
+    title: "Дата аналитик",
+    company: "Яндекс",
+    city: "Москва",
+    tags: ["данные", "1–3 года", "удалённо", "middle"],
+  },
+  {
+    id: 12,
+    title: "Продуктовый аналитик",
+    company: "МТС",
+    city: "Москва",
+    tags: ["продуктовый", "6+ лет", "гибрид", "senior"],
+  },
+];
+
+const extraIndex = extraRows.map((row) =>
+  prepare(row, { title: row.title, company: row.company, city: row.city, tags: row.tags }),
+);
+
+const extraIds = (query: string) => rank(extraIndex, query).items.map((item) => item.id);
+
+describe("служебные слова и короткие токены", () => {
+  test("предлог выброшен из запроса, а не сужает его до заголовков", () => {
+    expect(tokenize("на удаленке")).toEqual(["удаленке"]);
+    expect(extraIds("на удаленке")).toEqual([11]);
+  });
+
+  test("двухбуквенный кириллический токен не матчится подстрокой", () => {
+    // «онлайн» содержит «нн», но синоним «нн» есть только у Нижнего Новгорода.
+    expect(extraIds("нн")).toEqual([10]);
+  });
+
+  test("запрос из одного служебного слова остаётся запросом", () => {
+    expect(tokenize("в")).toEqual(["в"]);
+  });
+});
+
+describe("пунктуация и диапазоны", () => {
+  test("дефис и короткое тире — один диапазон", () => {
+    expect(extraIds("3-6")).toEqual([10]);
+    expect(extraIds("3–6")).toEqual(extraIds("3-6"));
+  });
+
+  test("дефис внутри слова разбивается, только когда целого токена нет", () => {
+    expect(ids("BI-разработчик")).toEqual([3]);
+    expect(extraIds("продакт-менеджер")).toContain(12);
+  });
+});
+
+describe("синонимы", () => {
+  test("разговорный грейд ищется как подпись интерфейса", () => {
+    expect(extraIds("сеньор")).toEqual([12]);
+    expect(extraIds("мидл")).toEqual([11]);
+    expect(extraIds("senior")).toEqual([12]);
+  });
+
+  test("переименованная компания находится по старому имени", () => {
+    expect(extraIds("тинькофф")).toEqual([10]);
+  });
+
+  test("разговорный формат работы", () => {
+    expect(extraIds("удаленка")).toEqual([11]);
+    expect(extraIds("удалёнка")).toEqual([11]);
+    expect(extraIds("дистант")).toEqual([11]);
+    expect(extraIds("гибридка")).toEqual([12]);
+    expect(extraIds("в офисе")).toEqual([10]);
+  });
+});
+
+describe("опечатки и транслит", () => {
+  test("опечатка исправляется по словарю и об этом сообщается", () => {
+    const ranked = rank(index, "аналитк");
+    expect(ranked.corrected).toBe("аналитик");
+    expect(new Set(ranked.items.map((item) => item.id))).toEqual(new Set([1, 2, 4]));
+  });
+
+  test("латинское «x» встречается с транслитным «кс»", () => {
+    // «Яндекс» в схеме транслита — yandeks, а пишут yandex.
+    expect(extraIds("yandex")).toEqual([11]);
+  });
+
+  test("точный ввод не переписывается", () => {
+    expect(rank(index, "аналитик").corrected).toBeUndefined();
   });
 });
