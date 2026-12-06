@@ -15,6 +15,7 @@ import SectionTabs from "../components/SectionTabs.astro";
 import VacancyGraph from "../components/VacancyGraph.astro";
 import GraphFilters from "../components/GraphFilters.astro";
 import { cityIndex, companyIndex, uniqueSlugs } from "../lib/aggregates";
+import { buildRelated, relatedStats } from "../lib/related";
 import {
   KIND_COLORS,
   ROLE_COLORS,
@@ -55,6 +56,18 @@ const vacancies = layoutVacancies(buildVacancyGraph({ rows, roleSlugs }), {
 
 const roleCounts = new Map<string, number>();
 for (const row of rows) roleCounts.set(row.role, (roleCounts.get(row.role) ?? 0) + 1);
+
+/** Латеральные связи «Похожие»: те же данные, что на странице вакансии. */
+const relatedIndex = buildRelated(rows);
+const relStats = relatedStats(rows, relatedIndex);
+const companyHubs = new Set(companies.map((item) => item.company));
+const withoutCompanyHub = rows.filter(
+  (row) => !companyHubs.has(row.company.trim() || "Без компании"),
+).length;
+const reasonPairs = {
+  company: relStats.byReason.company / 2,
+  "city-role": relStats.byReason["city-role"] / 2,
+};
 
 const marketLegend = [
   {
@@ -122,6 +135,27 @@ const jsonLd = [
       <div class="card-cell"><b>{companies.length}</b><span>компаний-хабов</span></div>
     </div>
 
+    <section class="graph-links">
+      <h2>Как связаны вакансии</h2>
+      <p>
+        Латеральная связь — блок «Похожие» на странице вакансии. Причина связи не
+        угадывается, а берётся из данных снимка: та же компания, тот же город и роль,
+        та же роль и опыт, та же роль. Связь двусторонняя по построению: если A
+        показывает B, то B показывает A — иначе половина ссылок вела бы в одну сторону.
+      </p>
+      <div class="card-grid">
+        <div class="card-cell"><b>{relStats.linked}</b><span>вакансий со связью</span></div>
+        <div class="card-cell"><b>{relStats.orphans}</b><span>без латеральной связи</span></div>
+        <div class="card-cell"><b>{relStats.medianDegree}</b><span>связей у вакансии, медиана</span></div>
+        <div class="card-cell"><b>{withoutCompanyHub}</b><span>без страницы компании</span></div>
+      </div>
+      <p class="graph-links-note">
+        {relStats.edges} пар связей. По компании — {reasonPairs.company}, по городу и
+        роли — {reasonPairs["city-role"]}; остальные держатся на роли и опыте. Вакансия
+        без страницы компании остаётся в графе связей: причину даёт роль, а не работодатель.
+      </p>
+    </section>
+
     {/* Разделы — тот же паттерн, что на `/eda/` и `/changes/`: в HTML лежат
         все три панели и якорные ссылки, `SectionTabs` превращает список в
         `role="tablist"` и прячет неактивные. Без JS страница читается сверху
@@ -188,6 +222,9 @@ const jsonLd = [
       <ul>
         <li>Узел — заметка: вакансия, роль, город или компания. Клик открывает её страницу.</li>
         <li>Рёбро — связь, а не сходство: оно либо иерархическое, либо посчитано по вакансиям.</li>
+        <li>Рыночный граф не содержит вакансий: там вакансия — не узел, а голос за
+          связь между компанией, городом и ролью. Связи самих вакансий — во вкладке
+          «Вакансии» (роль) и в блоке «Похожие» на странице вакансии (причина и соседи).</li>
         <li>Фильтры стоят в левой колонке рядом с разделами и меняются вместе
           с вкладкой. Они сгруппированы по осям: галочка на «Городах» убирает все
           города, галочка на «Москве» — только Москву и её рёбра. Число рядом —
@@ -255,6 +292,20 @@ const jsonLd = [
   .graph-hubs {
     display: grid;
     gap: var(--space-2);
+  }
+
+  .graph-links {
+    margin-top: var(--space-8);
+  }
+
+  .graph-links h2 {
+    margin-bottom: var(--space-2);
+  }
+
+  .graph-links-note {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    max-width: 62ch;
   }
 
   .page-note {

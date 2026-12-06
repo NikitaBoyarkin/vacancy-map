@@ -10,7 +10,7 @@
 import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import VacancyNote from "../../components/VacancyNote.astro";
-import type { Related } from "../../components/VacancyNote.astro";
+import { buildRelated } from "../../lib/related";
 import { cellFor, cityIndex, companyIndex, ROLES, uniqueSlugs, type Row } from "../../lib/aggregates";
 import { snapshotDate } from "../../lib/site";
 import { breadcrumbList, jobPosting } from "../../lib/schema";
@@ -49,19 +49,12 @@ export async function getStaticPaths() {
   const citySlugs = new Map(cityIndex(rows).map((item) => [item.city, item.slug]));
   const roleSlugs = uniqueSlugs([...ROLES]);
 
-  return rows.map((row) => {
-    const related: Related[] = [];
-    const take = (candidates: typeof rows) => {
-      for (const other of candidates) {
-        if (related.length >= 6 || other.id === row.id) continue;
-        if (related.some((item) => item.id === other.id)) continue;
-        related.push({ id: other.id, title: other.title, company: other.company, city: other.city });
-      }
-    };
-    const byPay = (a: (typeof rows)[number], b: (typeof rows)[number]) => (b.mid ?? 0) - (a.mid ?? 0);
-    if (row.company) take(rows.filter((r) => r.company === row.company).sort(byPay));
-    take(rows.filter((r) => r.city === row.city && r.role === row.role).sort(byPay));
+  // Латеральные связи считаются один раз на весь билд: `buildRelated` держит
+  // двусторонность и объясняет причину («та же компания» и т.д.), а не просто
+  // «похоже по названию». Инварианты — в `tests/related.test.ts`.
+  const relatedIndex = buildRelated(rows);
 
+  return rows.map((row) => {
     // Медиана ступени считается один раз на билд, а не на каждый рендер.
     const cell = cellFor(rows, { role: row.role, experience: row.experience });
 
@@ -73,7 +66,7 @@ export async function getStaticPaths() {
       params: { id: String(row.id) },
       props: {
         entry: row.entry,
-        related,
+        related: relatedIndex.get(row.id) ?? [],
         cell,
         companyHref: companySlug ? `/company/${companySlug}/` : null,
         roleHref: roleSlug ? `/role/${roleSlug}/` : null,
@@ -131,6 +124,13 @@ const jsonLd = [
   ogImageAlt={title}
   ogType="article"
   {jsonLd}
+  analytics={{
+    pageType: "vacancy",
+    vacancyTitle: data.title,
+    vacancyRole: data.role,
+    vacancyCity: data.city,
+    vacancyCompany: data.company,
+  }}
 >
   <VacancyNote {data} {related} {cell} {companyHref} {roleHref} {cityHref} {crumbs} backHref={`${base}#v=${data.id}`}>
     <Content />

@@ -7,6 +7,7 @@
 import type { CollectionEntry } from "astro:content";
 import type { Cell } from "../lib/aggregates";
 import type { Crumb } from "../lib/crumbs";
+import { REASON_LABEL, type RelatedItem } from "../lib/related";
 import Breadcrumbs from "./Breadcrumbs.astro";
 import contactsFile from "../data/contacts.json";
 import { snapshotDate } from "../lib/site";
@@ -18,7 +19,8 @@ import {
   type ContactsFile,
 } from "../lib/contacts";
 
-export type Related = { id: number; title: string; company: string; city: string };
+/** Сосед по латеральной связи: причина приходит из данных (`src/lib/related.ts`). */
+export type Related = RelatedItem;
 
 interface Props {
   data: CollectionEntry<"vacancies">["data"];
@@ -186,7 +188,15 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
   }
 
   <p class="vacancy-actions">
-    <a class="button button-accent" href={data.url} target="_blank" rel="noopener">Открыть на hh</a>
+    <a
+      class="button button-accent"
+      href={data.url}
+      target="_blank"
+      rel="noopener"
+      data-analytics="outbound-hh"
+      data-analytics-surface="vacancy_page"
+      data-vacancy-id={data.id}
+    >Открыть на hh</a>
     <a class="button" data-back-map href={`${base}#v=${data.id}`}>Показать на карте</a>
   </p>
 
@@ -231,6 +241,10 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
     related.length > 0 && (
       <>
         <h2>Похожие вакансии</h2>
+        <p class="vacancy-related-note">
+          Связь объяснена и двусторонняя: причина взята из данных снимка, а если эта
+          вакансия ссылается на соседнюю, то соседняя ссылается на неё.
+        </p>
         <ul class="vacancy-related">
           {related.map((item) => (
             <li>
@@ -238,6 +252,7 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
               <span>
                 {item.company || "компания не указана"} · {item.city}
               </span>
+              <em class="vacancy-related-reason">{REASON_LABEL[item.reason]}</em>
             </li>
           ))}
         </ul>
@@ -350,6 +365,18 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
     padding: 0;
     display: grid;
     gap: 0.6rem;
+  }
+  .vacancy-related-note {
+    margin: 0 0 0.8rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    max-width: 60ch;
+  }
+  .vacancy-related-reason {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-style: normal;
+    opacity: 0.8;
   }
   .vacancy-related li {
     display: flex;
