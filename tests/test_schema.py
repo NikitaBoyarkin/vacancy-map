@@ -91,10 +91,19 @@ class BuilderMatchesPageTypeTest(unittest.TestCase):
         self.assertNotIn('"Dataset"', text, "404.astro: тип Dataset в разметке")
 
     def test_not_found_links_back_to_sections(self):
+        """404 рендерит полный список разделов из навигации, а не свой огрызок.
+
+        Раньше здесь стояли четыре ссылки руками, и «Города», «Граф», «Метод»
+        и «Изменения» на странице ошибки отсутствовали. Теперь источник один —
+        `navItems()`, поэтому проверяется механизм, а не совпадение строк.
+        """
         text = page_text("404.astro")
-        for target in ("role/", "company/", "eda/"):
+        self.assertIn("navItems(", text, "404.astro: список разделов не из navItems()")
+        self.assertIn("NAV.map", text, "404.astro: разделы перечислены руками, а не из навигации")
+        nav_source = (ROOT / "src" / "lib" / "site.ts").read_text(encoding="utf-8")
+        for target in ("role/", "company/", "city/", "graph/", "eda/", "about/"):
             with self.subTest(target=target):
-                self.assertIn(target, text, f"404.astro: нет ссылки на {target}")
+                self.assertIn(f'"{target}"', nav_source, f"site.ts: navItems не содержит {target}")
 
 
 if __name__ == "__main__":

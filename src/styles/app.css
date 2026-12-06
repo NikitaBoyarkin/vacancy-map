@@ -15,6 +15,13 @@ body {
   height: 100%;
 }
 
+/* `PageBackdrop` is `position:absolute; inset:0`: без positioned-предка его
+   containing block — viewport, и градиент обрывается на 100vh посреди
+   длинной страницы. */
+html {
+  position: relative;
+}
+
 body {
   display: flex;
   flex-direction: column;
@@ -147,7 +154,6 @@ a {
   gap: var(--space-4);
   min-height: var(--topbar-h);
   padding: 0 var(--space-4);
-  padding-top: env(safe-area-inset-top);
   background: var(--background-secondary);
   border-bottom: 1px solid var(--border-color);
 }

@@ -22,13 +22,14 @@ import {
   salaryStats,
   uniqueSlugs,
   type Row,
+  ROLES,
 } from "../../lib/aggregates";
 import { money, snapshotDate, stats } from "../../lib/site";
 import { breadcrumbList, organization } from "../../lib/schema";
 import { companyCrumbs } from "../../lib/crumbs";
 
 /** Must match the roles `src/pages/role/[role].astro` builds. */
-const ROLES = ["продуктовый", "данные", "BI и веб", "системный", "другое"];
+
 
 export async function getStaticPaths() {
   const entries = await getCollection("vacancies");
@@ -169,7 +170,7 @@ const jsonLd = [
 ---
 
 <Base title={title} description={description} path={`/company/${slug}/`} ogType="article" {jsonLd}>
-  <main class="page company">
+  <main id="main" class="page company">
     <Breadcrumbs items={crumbs} />
     <a class="page-back" href={base}>
       <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>

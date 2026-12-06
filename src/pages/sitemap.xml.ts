@@ -12,12 +12,11 @@
 import type { APIContext } from "astro";
 import { getCollection } from "astro:content";
 import { hasSnapshotPair, stats } from "../lib/site";
-import { cityIndex, companyIndex, uniqueSlugs } from "../lib/aggregates";
+import { cityIndex, companyIndex, ROLES, uniqueSlugs } from "../lib/aggregates";
 
 const STATIC_PAGES = ["/", "/about/", "/eda/", "/role/", "/city/", "/company/", "/graph/"];
 
 /** Must match the roles `src/pages/role/[role].astro` builds. */
-const ROLES = ["продуктовый", "данные", "BI и веб", "системный", "другое"];
 
 export async function GET({ site }: APIContext): Promise<Response> {
   const origin = (site ?? new URL("https://nikitaboyarkin.github.io")).href.replace(/\/$/, "");
@@ -30,7 +29,7 @@ export async function GET({ site }: APIContext): Promise<Response> {
 
   // The same slug maps the pages use — a sitemap with a different slug is a
   // sitemap full of 404s.
-  const roleSlugs = uniqueSlugs(ROLES);
+  const roleSlugs = uniqueSlugs([...ROLES]);
   const rolePaths = ROLES.map((role) => `/role/${roleSlugs.get(role) ?? role}/`);
   const cityPaths = cityIndex(rows).map((city) => `/city/${city.slug}/`);
   const companyPaths = companyIndex(rows, 60).map((item) => `/company/${item.slug}/`);

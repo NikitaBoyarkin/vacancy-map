@@ -39,6 +39,9 @@ const {
 
 const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+// A path segment must be joined to a base that ends with a slash, otherwise
+// `${base}about/` ships `/vacancy-mapabout/` — a 404 on every page of the site.
+const baseSlash = `${base}/`;
 const canonical = new URL(base + path, site).href;
 const ogImage = new URL(`${base}${ogImagePath}`, site).href;
 
@@ -98,13 +101,6 @@ const blocks = Array.isArray(jsonLd)
       type="font/woff2"
       crossorigin
     />
-    <link
-      rel="preload"
-      href={`${base}/fonts/cormorant-cyrillic.woff2`.replace(/\/{2,}/g, "/")}
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
 
     {/* Theme before paint: otherwise the first frame flashes dark on a light
         profile. `data-theme` is also what the toggle and the map repaint read.
@@ -143,7 +139,7 @@ const blocks = Array.isArray(jsonLd)
               Данные hh.ru, снимок {snapshotDate(snapshot)}. Проект не аффилирован с hh.ru.
             </span>
             <span>
-              <a href={`${base}about/`}>Метод и ограничения</a>
+              <a href={`${baseSlash}about/`}>Метод и ограничения</a>
             </span>
           </div>
         </footer>

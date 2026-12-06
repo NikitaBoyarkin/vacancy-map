@@ -94,16 +94,23 @@ describe("сортировки", () => {
 });
 
 describe("медиана и группировки", () => {
-  test("медиана игнорирует прочерки", () => {
-    expect(medianSalary([{ mid: 100 }, { mid: null }, { mid: 300 }])).toBe(300);
+  test("медиана игнорирует прочерки и не считается по двум", () => {
+    expect(medianSalary([{ mid: 100 }, { mid: null }, { mid: 300 }])).toBeNull();
+    expect(medianSalary([{ mid: 100 }, { mid: 200 }, { mid: 300 }])).toBe(200);
     expect(medianSalary([{ mid: null }])).toBeNull();
+  });
+
+  test("медиана не смешивает валюты", () => {
+    expect(medianSalary([{ mid: 100, cur: "RUR" }, { mid: 900, cur: "EUR" }, { mid: 200, cur: "RUR" }])).toBeNull();
   });
 
   test("группы по роли — каноническим порядком, с медианой", () => {
     const groups = groupPoints(rows, "role", ctx);
     expect(groups.map((group) => group.label)).toEqual(["продуктовый", "данные", "BI и веб"]);
     expect(groups[0].items.length).toBe(2);
-    expect(groups[0].median).toBe(300000);
+    // В группе одна вилка (у второй вакансии прочерк) — медиана не считается:
+    // тот же порог трёх, что и на страницах. Случай «три и больше» — выше.
+    expect(groups[0].median).toBeNull();
   });
 
   test("группы по городу — от больших к малым", () => {

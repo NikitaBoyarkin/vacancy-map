@@ -1,7 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import Breadcrumbs from "../components/Breadcrumbs.astro";
-import { flowBase, money, salaryCoverage, snapshotDate, stats } from "../lib/site";
+import { flowBase, money, plural, salaryCoverage, snapshotDate, stats } from "../lib/site";
 import { breadcrumbList, webPage } from "../lib/schema";
 import { sectionCrumbs } from "../lib/crumbs";
 
@@ -26,7 +26,7 @@ const jsonLd = [
 ---
 
 <Base title={title} description={description} path="/about/" {jsonLd}>
-  <main class="page">
+  <main id="main" class="page">
     <Breadcrumbs items={crumbs} />
     <a class="page-back" href={base}>
       <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
@@ -35,13 +35,13 @@ const jsonLd = [
 
     <h1>Метод и ограничения</h1>
     <p class="page-lead">
-      Карта показывает рынок продуктовой и дата-аналитики России по срезу hh.ru. Ниже — как
+      Карта показывает рынок продуктовой и дата-аналитики России по снимку hh.ru. Ниже — как
       собраны данные, что считается медианой и где карта врёт.
     </p>
 
     <div class="card-grid">
       <div class="card-cell"><b>{snapshot.total}</b><span>вакансий в снимке {snapshotLabel}</span></div>
-      <div class="card-cell"><b>{snapshot.cities}</b><span>городов</span></div>
+      <div class="card-cell"><b>{snapshot.cities}</b><span>{plural(snapshot.cities, "город", "города", "городов")}</span></div>
       <div class="card-cell"><b>{coverage.share}%</b><span>указывают вилку</span></div>
       <div class="card-cell"><b>{money(snapshot.median_salary)}</b><span>медианная вилка, до НДФЛ</span></div>
     </div>
@@ -68,7 +68,7 @@ const jsonLd = [
     </p>
     <p>
       Правило выборки: медиана считается только там, где вилок хотя бы три, срез меньше пяти
-      вакансий не публикуется. Вилки «на руки» приведены к «до НДФЛ» множителем 1.13, валютные
+      вакансий не публикуется. Вилки «на руки» приведены к «до НДФЛ» множителем 1,13, валютные
       вакансии из медиан исключены.
     </p>
 
@@ -89,7 +89,7 @@ const jsonLd = [
       </li>
       <li>
         <strong>Геокодинг.</strong> Координаты адреса точнее города, но иногда адрес из другого
-        региона. Правило: если адрес дальше 1.5° от центра города — верим справочнику. Это убрало из
+        региона. Правило: если адрес дальше 1,5° от центра города — верим справочнику. Это убрало из
         «Москвы» точку в Лос-Анджелесе.
       </li>
       <li>
@@ -102,7 +102,7 @@ const jsonLd = [
       <li>
         <strong>Два режима.</strong> Дальний зум — города: круг пропорционален числу вакансий, цвет —
         медианной вилке. Ближний — точки вакансий с кластеризацией по экранным ячейкам, плюс кольца
-        5 и 15 км от центра города.
+        5 и 15\u00a0км от центра города.
       </li>
       <li>
         <strong>Состояние.</strong> Выбранная вакансия — в адресе (<code>#v=136810687</code>),
@@ -117,11 +117,11 @@ const jsonLd = [
         ошибка сбора. Карта показывает его честно, но выглядит как одна большая точка.
       </li>
       <li>
-        <strong>Вилка у {coverage.share}%.</strong> Медианы считаются только по ним, и выборка смещена: компании,
+        <strong>Вилку указывают {String(coverage.share).replace(".", ",")}% вакансий.</strong> Медианы считаются только по ним, и выборка смещена: компании,
         скрывающие вилку, обычно платят выше медианы.
       </li>
       <li>
-        <strong>Срез на одну дату.</strong> Вакансии живут неделями; повторный сбор покажет другую
+        <strong>Снимок на одну дату.</strong> Вакансии живут неделями; повторный сбор покажет другую
         картину.
       </li>
       <li>

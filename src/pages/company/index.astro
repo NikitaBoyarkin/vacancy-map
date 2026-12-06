@@ -22,7 +22,7 @@ import {
   companyBoard,
 } from "../../lib/company-board";
 import { collectionPage } from "../../lib/schema";
-import { money, hasSnapshotPair, snapshotDate } from "../../lib/site";
+import { money, hasSnapshotPair, plural, snapshotDate } from "../../lib/site";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const entries = await getCollection("vacancies");
@@ -57,11 +57,11 @@ const jsonLd = collectionPage({
 ---
 
 <Base {title} {description} path="/company/" {jsonLd}>
-  <main class="page page--wide">
+  <main id="main" class="page page--wide">
     <a class="page-back" href={base}>К карте</a>
     <h1>Компании</h1>
     <p class="page-lead">
-      {list.length} работодателей с тремя и более вакансиями. Из {total} вакансий снимка hh.ru
+      {list.length} {plural(list.length, "работодатель", "работодателя", "работодателей")} с тремя и более вакансиями. Из {total} вакансий снимка hh.ru
       от {snapshotLabel}. Медиана — только по рублёвым вилкам, рядом стоит <b>n</b>.
     </p>
 
@@ -277,19 +277,29 @@ const jsonLd = collectionPage({
       else url.searchParams.set("g", group);
       if (sort === "vacancies-desc") url.searchParams.delete("s");
       else url.searchParams.set("s", sort);
+      // Текстовый фильтр тоже состояние доски: без него отфильтрованную
+      // страницу нельзя было ни переслать, ни перезагрузить.
+      const filter = input.value.trim();
+      if (!filter) url.searchParams.delete("f");
+      else url.searchParams.set("f", filter);
       history.replaceState(null, "", url);
     };
 
     const fromUrl = (name: string) => new URLSearchParams(location.search).get(name) ?? "";
     const groupParam = fromUrl("g");
     const sortParam = fromUrl("s");
+    const filterParam = fromUrl("f");
     if (isCompanyGroup(groupParam)) groupSelect.value = groupParam;
     if (isCompanySort(sortParam)) sortSelect.value = sortParam;
 
     // Первый render приводит серверную разметку к состоянию из адреса: без
     // параметров он переставляет те же узлы в тот же порядок.
     render();
-    if (groupParam || sortParam) syncUrl();
+    if (filterParam) {
+      input.value = filterParam;
+      applyFilter();
+    }
+    if (groupParam || sortParam || filterParam) syncUrl();
 
     groupSelect.addEventListener("change", () => {
       render();
@@ -300,8 +310,14 @@ const jsonLd = collectionPage({
       syncUrl();
     });
 
-    input.addEventListener("input", applyFilter);
+    input.addEventListener("input", () => {
+      applyFilter();
+      syncUrl();
+    });
     // Safari очищает `type="search"` крестиком событием `search`, не `input`.
-    input.addEventListener("search", applyFilter);
+    input.addEventListener("search", () => {
+      applyFilter();
+      syncUrl();
+    });
   }
 </script>

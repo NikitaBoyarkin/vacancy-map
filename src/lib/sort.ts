@@ -12,6 +12,7 @@
  */
 
 import { compareBySalary } from "./filters";
+import { salaryStats } from "./aggregates";
 
 export type SortKey =
   | "relevance"
@@ -181,13 +182,17 @@ export type Group<T> = {
   median: number | null;
 };
 
-export function medianSalary(items: readonly { mid?: number | null }[]): number | null {
+export function medianSalary(
+  items: readonly { mid?: number | null; cur?: string | null }[],
+): number | null {
+  // То же правило, что на страницах: рубль, только настоящие числа, и медиана
+  // не считается по двум значениям. Своя копия здесь была третьим ответом на
+  // вопрос «что такое медиана» — и карта показывала другие числа, чем `/city/`.
   const values = items
+    .filter((item) => !item.cur || item.cur === "RUR")
     .map((item) => item.mid)
-    .filter((value): value is number => typeof value === "number" && value > 0)
-    .sort((a, b) => a - b);
-  if (!values.length) return null;
-  return values[Math.floor(values.length / 2)];
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+  return salaryStats(values)?.median ?? null;
 }
 
 const MONTHS = [

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import Base from "../layouts/Base.astro";
 import SectionTabs from "../components/SectionTabs.astro";
-import { snapshotDate } from "../lib/site";
+import { plural, snapshotDate } from "../lib/site";
 
 type Eda = {
   generated: string;
@@ -118,11 +118,11 @@ const eda = JSON.parse(
 
 const title = "Аналитика рынка аналитиков — вилки, компании, навыки";
 const description =
-  "Распределение вилок аналитиков России: квантили, компании-наниматели, матрица навыков по ролям, форматы работы. Снимок hh.ru.";
+  "Распределение вилок аналитиков России: квантили, компании, форматы работы и география. Снимок hh.ru.";
 
 const fmt = new Intl.NumberFormat("ru-RU");
 const money = (value: number | null) =>
-  value ? `${fmt.format(Math.round(value))} ₽` : "—";
+  value ? `${fmt.format(Math.round(value))}\u00a0₽` : "—";
 const domain = { min: 50_000, max: 500_000 };
 const place = (value: number) =>
   Math.max(0, Math.min(100, ((value - domain.min) / (domain.max - domain.min)) * 100));
@@ -130,7 +130,9 @@ const shareOf = (value: number) => place(value).toFixed(1) + "%";
 
 const hist = eda.salary.histogram;
 const histMax = Math.max(...hist.map((bin) => bin[2]), 1);
-const barWidth = 720 / hist.length;
+// Пустая гистограмма — это не «0 баров»: `720 / 0` даёт Infinity, и браузер
+// молча выбрасывает атрибут. Ширина 0 честнее выдуманной.
+const barWidth = hist.length ? 720 / hist.length : 0;
 
 const cuts = [
   { title: "Роль", rows: eda.byRole },
@@ -140,10 +142,9 @@ const cuts = [
 
 const companies = eda.companies.top.slice(0, 15);
 const cities = eda.cities.slice(0, 15);
-const skills = eda.skills;
 
 const coverage = eda.coverage;
-const coverageWidth = ((coverage.share / 100) * 720).toFixed(1);
+const coverageWidth = Number.isFinite(coverage.share) ? ((coverage.share / 100) * 720).toFixed(1) : "0";
 const expCurve = eda.expCurve;
 const expPoints = expCurve.points;
 const cappedLabels = expPoints.filter((point) => point.lowerBound).map((point) => point.label);
@@ -154,51 +155,13 @@ const warnRoles = concentration.filter((row) => row.warning).map((row) => row.ro
 const expConcentration = eda.expConcentration ?? [];
 const expWarn = expConcentration.filter((row) => row.material ?? row.warning);
 const formatRole = eda.formatRole ?? [];
-const skillRoles = skills.roles ?? [];
-const skillMatrix = skills.matrix ?? [];
 
-/**
- * Данные для d3-перерисовки трёх графиков.
- *
- * Читаются из того же `eda`, что и серверный SVG выше: один источник — два
- * рендерера, поэтому цифры не могут разойтись между «без JS» и «с JS».
- * Отдельным JSON-литералом, потому что клиентский скрипт не имеет права
- * импортировать файл из `public/`: Vite его не видит, а `fetch` на статике
- * добавляет запрос, который может не прийти.
- */
-const chartData = {
-  salary: {
-    n: eda.salary.n,
-    p25: eda.salary.p25,
-    p50: eda.salary.p50,
-    p75: eda.salary.p75,
-    histogram: eda.salary.histogram,
-  },
-  coverage: {
-    share: coverage.share,
-    withFork: coverage.withFork,
-    total: coverage.total,
-    actualMax: coverage.actualMax,
-  },
-  expCurve: {
-    points: eda.expCurve.points.map((point) => ({
-      label: point.label,
-      n: point.n,
-      median: point.median,
-    })),
-    r: eda.expCurve.r,
-  },
-};
-
-/** d3 7.9.2 вендорен в `public/`: см. комментарий у тега `<script>`. */
-const d3Url = `${base}vendor/d3.min.js`;
 
 /** Вкладки разделов: `id` совпадает с id панели, порядок — порядок чтения. */
 const TABS = [
   { id: "salary", label: "Вилки" },
   { id: "cuts", label: "Срезы" },
   { id: "companies", label: "Компании" },
-  { id: "skills", label: "Навыки" },
   { id: "geo", label: "География" },
 ];
 ---
@@ -208,9 +171,9 @@ const TABS = [
   description={description}
   path="/eda/"
   ogImage="/og/cover.png"
-  ogImageAlt="Аналитика рынка аналитиков: распределение вилок, компании, навыки"
+  ogImageAlt="Аналитика рынка аналитиков: распределение вилок, компании, города"
 >
-  <main class="page eda">
+  <main id="main" class="page eda">
     <a class="page-back" href={base}>
       <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
       К карте
@@ -218,7 +181,7 @@ const TABS = [
 
     <h1>Аналитика рынка</h1>
     <p class="page-lead">
-      Снимок {snapshotDate(eda.generated)}: {fmt.format(eda.total)} вакансий продуктовой и дата-аналитики.
+      Снимок {snapshotDate(eda.generated)}: {fmt.format(eda.total)} {plural(eda.total, "вакансия", "вакансии", "вакансий")} продуктовой и дата-аналитики.
       Вилки приведены к «до НДФЛ». Считаются только вакансии, где вилка указана; в каждой
       строке рядом стоит n — сколько наблюдений стоит за числом.
     </p>
@@ -278,6 +241,33 @@ const TABS = [
               );
             })
           }
+          {/* Квартили — статические линии: раньше их рисовал d3 поверх
+              готового SVG, и за это страница платила 93 КБ gzip. */}
+          {[
+            { value: eda.salary.p25, label: "p25" },
+            { value: eda.salary.p50, label: "p50" },
+            { value: eda.salary.p75, label: "p75" },
+          ].map(({ value, label }) =>
+            value == null ? null : (
+              <g>
+                <line
+                  class="rule"
+                  x1={(Math.min(value, 500000) / 500000) * 720}
+                  y1="0"
+                  x2={(Math.min(value, 500000) / 500000) * 720}
+                  y2="200"
+                />
+                <text
+                  class="rule-label"
+                  x={(Math.min(value, 500000) / 500000) * 720}
+                  y="12"
+                  text-anchor="middle"
+                >
+                  {label}
+                </text>
+              </g>
+            ),
+          )}
           {[0, 100000, 200000, 300000, 400000, 500000].map((tick) => (
             <text class="tick" x={(tick / 500000) * 720} y="218" text-anchor="middle">
               {tick ? `${tick / 1000}к` : "0"}
@@ -295,8 +285,8 @@ const TABS = [
       <h2>Покрытие вилками</h2>
       <p>
         Вилку указывают {coverage.withFork} из {fmt.format(coverage.total)} вакансий —
-        {coverage.share}% вакансий показывают вилку; зарплатные выводы описывают только эту
-        долю рынка.
+        это {String(coverage.share).replace(".", ",")}%; зарплатные выводы описывают
+        только эту долю рынка.
       </p>
       <figure class="eda-coverage">
         <svg
@@ -410,9 +400,9 @@ const TABS = [
       <h2>Концентрация работодателей</h2>
       <p>
         Доля вилок среза, приходящаяся на самого частого работодателя. Медиана среза и медиана
-        без этого работодателя — чтобы видеть, держится ли разрыв на одном нанимателе.
+        без этого работодателя — чтобы видеть, держится ли разрыв на одном работодателе.
       </p>
-      <table>
+      <div class="table-scroll"><table>
         <thead>
           <tr>
             <th>Роль</th>
@@ -447,7 +437,7 @@ const TABS = [
             ))
           }
         </tbody>
-      </table>
+      </table></div>
       <p class="eda-note">
         «—» в колонке «Без него» — вилок без этого работодателя меньше трёх.
         {
@@ -502,7 +492,7 @@ const TABS = [
               Сколько вакансий каждой роли приходится на офис, гибрид и удалёнку. Как и в
               остальных срезах, ячейки меньше пяти вакансий не показываются.
             </p>
-            <table>
+            <div class="table-scroll"><table>
               <thead>
                 <tr>
                   <th scope="col" data-type="text">
@@ -525,7 +515,7 @@ const TABS = [
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             <p class="eda-note">n — сколько вакансий стоит за ячейкой.</p>
           </>
         ) : (
@@ -537,11 +527,11 @@ const TABS = [
     <section>
       <h2>Компании</h2>
       <p>
-        Топ-10 нанимателей дают {eda.companies.top10Share}% всех вакансий снимка. У большинства
+        Топ-10 работодателей дают {eda.companies.top10Share}% всех вакансий снимка. У большинства
         крупнейших компаний вилки нет, поэтому зарплатная выборка смещена к тем, кто её публикует.
-        Всего нанимателей: {eda.companies.total}.
+        Всего работодателей: {eda.companies.total}.
       </p>
-      <table>
+      <div class="table-scroll"><table>
         <thead>
           <tr>
             <th scope="col" data-type="text"><button class="sort-btn" type="button">Компания</button></th>
@@ -562,50 +552,8 @@ const TABS = [
             ))
           }
         </tbody>
-      </table>
+      </table></div>
     </section>
-    </div>
-
-    <div class="section-panel" id="skills" data-tab-panel="skills">
-    {
-      skills.available ? (
-        <section>
-          <h2>Навыки</h2>
-          <p>
-            Навыки взяты из карточек вакансий через api.hh.ru. Значения — доля вакансий
-            роли, где навык упомянут: строки сравнимы между собой, столбцы — нет.
-          </p>
-          <div class="eda-skills" style={`--skill-cols:${skillRoles.length}`}>
-            <div class="eda-skill-row eda-skill-head">
-              <span />
-              {skillRoles.map((role) => <span>{role}</span>)}
-            </div>
-            {skillMatrix.map((skill) => (
-              <div class="eda-skill-row">
-                <span class="eda-skill-name">{skill.name}</span>
-                {skill.cells.map((cell) => (
-                  <span
-                    class="eda-cell"
-                    style={`background:color-mix(in srgb, var(--data-cool) ${Math.round(cell.share)}%, transparent)`}
-                    title={`${skill.name} · ${cell.role}: ${cell.n} вакансий (${cell.share}%)`}
-                  >
-                    {cell.share >= 1 ? `${cell.share}%` : ""}
-                  </span>
-                ))}
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : (
-        <section>
-          <h2>Навыки</h2>
-          <p class="eda-note">
-            Блок появится после <code>python3 data/enrich.py</code>: навыки лежат в карточках
-            вакансий, а не в выдаче.
-          </p>
-        </section>
-      )
-    }
     </div>
 
     <div class="section-panel" id="geo" data-tab-panel="geo">
@@ -615,7 +563,7 @@ const TABS = [
         Показаны города с пятью и более вакансиями. Медиана считается, если вилок не меньше
         трёх; иначе — «мало данных».
       </p>
-      <table>
+      <div class="table-scroll"><table>
         <thead>
           <tr>
             <th scope="col" data-type="text"><button class="sort-btn" type="button">Город</button></th>
@@ -638,7 +586,7 @@ const TABS = [
             ))
           }
         </tbody>
-      </table>
+      </table></div>
     </section>
     </div>
     </SectionTabs>
@@ -673,26 +621,6 @@ const TABS = [
       <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
     </defs>
   </svg>
-
-  {/* Три графика раздела перерисовываются d3 поверх серверного SVG.
-      Разметка выше — рабочая страница без JS, а не заглушка: скрипт трогает
-      svg только если `d3` действительно загрузился.
-
-      Почему файл в `public/`, а не пакет из `node_modules`: d3 нужен одной
-      странице, `import` из пакета утащил бы его в общий бандл сайта и в
-      кэш-ключ каждой страницы. `defer` не блокирует разбор страницы, а
-      классические defer-скрипты и module-скрипты выполняются в одном списке и
-      в порядке появления в документе — поэтому `window.d3` уже на месте,
-      когда `eda-charts.ts` стартует. */}
-  <script
-    type="application/json"
-    id="eda-chart-data"
-    set:html={JSON.stringify(chartData).replace(/</g, "\\u003c")}
-  ></script>
-  <script is:inline src={d3Url} defer></script>
-  <script>
-    import "../scripts/eda-charts.ts";
-  </script>
 
   <script>
     import { compareTableCells } from "../lib/sort";
@@ -763,37 +691,18 @@ const TABS = [
       stroke-width: 1;
     }
 
-    .eda-hist .tick {
+    .eda-hist .tick,
+    .eda-curve .tick {
       fill: var(--text-muted);
       font-size: 11px;
       font-variant-numeric: tabular-nums;
     }
 
-    /* ---------- d3-слой трёх графиков ----------
-       Классы ставит `src/scripts/eda-charts.ts`. Цвета — токены темы, поэтому
-       переключение темы перекрашивает графики без перерисовки: JS ничего не
-       знает про палитру.
-
-       Оси и сетку красим на детях (`.axis line`), а не на группе: d3 вешает на
-       path и line атрибут `stroke="currentColor"`, а атрибут перебивает
-       наследование от группы — правило на `g.axis` до них не доедет. */
-    .eda-hist .axis line,
-    .eda-hist .axis path,
-    .eda-curve .axis line,
-    .eda-curve .axis path {
-      stroke: var(--border-color);
-    }
-
-    .eda-hist .grid line,
-    .eda-curve .grid line {
-      stroke: var(--border-color);
-      stroke-opacity: 0.3;
-      stroke-dasharray: 2 4;
-    }
-
-    .eda-hist .grid .domain,
-    .eda-curve .grid .domain {
-      display: none;
+    /* Квартильные линии гистограммы. */
+    .rule-label {
+      fill: var(--text-muted);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
     }
 
     .eda-hist .rule {

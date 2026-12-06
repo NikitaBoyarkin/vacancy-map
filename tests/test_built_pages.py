@@ -1,0 +1,49 @@
+"""Собранные страницы несут свою schema.org-разметку, а не дефолтный `Dataset`.
+
+`tests/test_schema.py` проверяет исходники: что страница вызывает нужный
+билдер. Этого мало — если `Base.astro` перестанет печатать переданный блок,
+все его тесты останутся зелёными, а сайт будет отдавать поисковику «набор
+данных» вместо вакансии. Здесь проверяется результат сборки, то есть то, что
+реально уходит в индекс.
+
+Тест читает закоммиченный `docs/`, как `test_sitemap_parity.py`.
+"""
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = ROOT / "docs"
+
+
+def jsonld_blocks(path: Path) -> list[dict]:
+    text = path.read_text(encoding="utf-8")
+    blocks = re.findall(
+        r'<script type="application/ld\+json">(.*?)</script>', text, re.S
+    )
+    return [json.loads(block) for block in blocks]
+
+
+@unittest.skipUnless(DOCS.exists(), "нет собранного docs/ — сначала bun run build")
+class BuiltJsonLd(unittest.TestCase):
+    def first_vacancy(self) -> Path:
+        return next((DOCS / "vacancy").glob("*/index.html"))
+
+    def test_vacancy_ships_job_posting(self) -> None:
+        types = [block.get("@type") for block in jsonld_blocks(self.first_vacancy())]
+        self.assertIn("JobPosting", types, "страница вакансии без JobPosting")
+
+    def test_map_ships_dataset(self) -> None:
+        types = [block.get("@type") for block in jsonld_blocks(DOCS / "index.html")]
+        self.assertIn("Dataset", types, "карта перестала объявлять набор данных")
+
+    def test_404_is_webpage_not_dataset(self) -> None:
+        types = [block.get("@type") for block in jsonld_blocks(DOCS / "404.html")]
+        self.assertIn("WebPage", types, "404 без WebPage")
+        self.assertNotIn("Dataset", types, "404 объявляет себя набором данных")
+
+
+if __name__ == "__main__":
+    unittest.main()

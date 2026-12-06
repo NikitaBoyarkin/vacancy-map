@@ -10,7 +10,7 @@
  * (каждая вакансия привязана к своей роли, нет висячих рёбер, нет дублей)
  * проверяются bun-тестом, а не глазами на странице.
  */
-import type { CityEntry, CompanyEntry, Role, Row } from "./aggregates";
+import { ROLES, type CityEntry, type CompanyEntry, type Role, type Row } from "./aggregates";
 
 /** Запись коллекции: `Row` плюс название вакансии. `Row` его не несёт —
  *  агрегатам название не нужно, а граф подписывает лист заголовком. */
@@ -53,7 +53,7 @@ export interface GraphData {
 }
 
 /** Порядок ролей один для сайта, графа и легенды — как в `src/pages/role/`. */
-export const ROLE_ORDER: Role[] = ["продуктовый", "данные", "BI и веб", "системный", "другое"];
+export const ROLE_ORDER: Role[] = [...ROLES];
 
 /** Цвета ролей. Средняя светлота: читаются и на индиго, и на кремовой теме. */
 export const ROLE_COLORS: Record<string, string> = {
@@ -80,7 +80,7 @@ function companyName(raw: string): string {
 
 function vacancyMeta(row: Row, nf: Intl.NumberFormat): string {
   const parts = [companyName(row.company), row.city, row.experience];
-  if (row.mid != null && row.currency === "RUR") parts.push(`${nf.format(Math.round(row.mid))} ₽`);
+  if (row.mid != null && row.currency === "RUR") parts.push(`${nf.format(Math.round(row.mid))}\u00a0₽`);
   return parts.filter(Boolean).join(" · ");
 }
 

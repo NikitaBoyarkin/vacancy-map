@@ -38,16 +38,16 @@ export const MIN_COHORT = 5;
 const numberFormat = new Intl.NumberFormat("ru-RU");
 
 export function formatMoney(value: number | null): string {
-  return value == null ? "—" : `${numberFormat.format(Math.round(value))} ₽`;
+  return value == null ? "—" : `${numberFormat.format(Math.round(value))}\u00a0₽`;
 }
 
 /** Вилка в том же виде, что в карточке вакансии: «от … до …», иначе медиана. */
 export function salarySpan(row: Pick<CompareRow, "from" | "to" | "mid">): string {
   if (row.from && row.to) {
-    return `${numberFormat.format(row.from)} – ${numberFormat.format(row.to)} ₽`;
+    return `${numberFormat.format(row.from)} – ${numberFormat.format(row.to)}\u00a0₽`;
   }
-  if (row.from) return `от ${numberFormat.format(row.from)} ₽`;
-  if (row.to) return `до ${numberFormat.format(row.to)} ₽`;
+  if (row.from) return `от ${numberFormat.format(row.from)}\u00a0₽`;
+  if (row.to) return `до ${numberFormat.format(row.to)}\u00a0₽`;
   return formatMoney(row.mid);
 }
 
@@ -115,7 +115,7 @@ export function compareTable(
     line("Роль", (row) => ({ text: row.role })),
     line("Опыт", (row) => ({ text: row.experience })),
     line("Вилка", (row) => ({ text: salarySpan(row) })),
-    line("Медиана вилки", (row) => ({ text: formatMoney(row.mid) })),
+    line("Середина вилки", (row) => ({ text: formatMoney(row.mid) })),
     line("Перцентиль в роли и опыте", (row) => {
       const value = percentile(row.mid, cohorts.get(cohortKey(row.role, row.experience)));
       return value == null

@@ -38,7 +38,9 @@
   align-items: center;
   gap: var(--space-3);
   min-height: var(--nav-h);
-  padding: 0 var(--space-4);
+  /* Nav стоит первым в потоке и первым упирается в вырез: inset должен быть
+     здесь, а не на `.topbar`, который идёт ниже и добавлял отступ дважды. */
+  padding: env(safe-area-inset-top) var(--space-4) 0;
   background: color-mix(in srgb, var(--background-primary) 84%, var(--background-secondary));
   border-bottom: 1px solid var(--border-color);
 }
@@ -146,6 +148,65 @@
 /* Anchors must clear the sticky nav. */
 html {
   scroll-padding-top: calc(var(--nav-h) + var(--space-4));
+}
+
+/* Поиск в шапке: компактное поле, не спорящее с переключателем темы. */
+.site-search {
+  display: flex;
+  align-items: center;
+  margin-left: var(--space-2);
+}
+
+.site-search input {
+  width: 9rem;
+  min-height: 28px;
+  padding: 2px var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  background: var(--card-background);
+  color: var(--text-normal);
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+
+.site-search input::placeholder {
+  color: var(--text-muted);
+}
+
+.site-search input:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: 1px;
+}
+
+/* До 900px восемь ссылок не влезают в строку: полоса уезжала за край без
+   аффорданса, и пять разделов становились недостижимы на телефоне. */
+@media (max-width: 900px) {
+  .site-nav {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+    padding-bottom: var(--space-1);
+  }
+
+  .site-links {
+    order: 3;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    margin-left: 0;
+  }
+
+  .site-links a {
+    padding: 2px var(--space-2);
+    font-size: 0.8rem;
+  }
+
+  .site-search {
+    margin-left: auto;
+  }
+
+  .site-search input {
+    width: 7rem;
+  }
 }
 
 @media (max-width: 560px) {

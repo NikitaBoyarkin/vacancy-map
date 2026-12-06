@@ -9,7 +9,7 @@ import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import SectionTabs from "../../components/SectionTabs.astro";
 import { hasSnapshotPair, money, snapshotDate } from "../../lib/site";
-import { companyIndex, salaryStats, type Row } from "../../lib/aggregates";
+import { companyIndex, ROLES, salaryStats, type Row } from "../../lib/aggregates";
 import { itemList, webPage, type JsonLd } from "../../lib/schema";
 
 export function getStaticPaths() {
@@ -34,7 +34,6 @@ const currIso = hasPair ? pair[1][0] : "";
 const prevHh = hasPair ? pair[0][1] : null;
 const currHh = hasPair ? pair[1][1] : null;
 
-const ROLES = ["продуктовый", "данные", "BI и веб", "системный", "другое"] as const;
 type Role = (typeof ROLES)[number];
 
 type SnapRow = {
@@ -319,7 +318,7 @@ const sourceRows: [string, string, string][] = [
 ---
 
 <Base title={title} description={description} path="/changes/" ogType="article" {jsonLd}>
-  <main class="page changes">
+  <main id="main" class="page changes">
     <a class="page-back" href={base}>
       <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
       К карте
@@ -330,12 +329,14 @@ const sourceRows: [string, string, string][] = [
         <>
           <h1>Сравниваем {prevDate} и {currDate}</h1>
           <p class="page-lead">
-            Два снимка одного запроса hh.ru. Это не тренд: двух точек мало для линии, поэтому ниже
-            — разница между двумя датами. В каждом зарплатном числе рядом стоит n — сколько
-            вакансий с вилкой его держит; медиана по меньшему числу вилок не считается.
+            Два снимка hh.ru. Это не тренд: двух точек мало для линии, поэтому ниже — разница
+            между двумя датами. Число формулировок запроса между снимками менялось, так что
+            разница в объёме выборки — это в первую очередь сам запрос, а не рынок. В каждом
+            зарплатном числе рядом стоит n — сколько вакансий с вилкой его держит; медиана по
+            меньшему числу вилок не считается.
           </p>
           <p class="changes-note">
-            Выборка страниц: {fmtNum.format(rowsA.length)} → {fmtNum.format(rowsB.length)}.
+            Вакансий в снимке: {fmtNum.format(rowsA.length)} → {fmtNum.format(rowsB.length)}.
             Счётчик hh за 30 дней за те же даты — {fmtNum.format(prevHh ?? 0)} →{" "}
             {fmtNum.format(currHh ?? 0)}: разница — объявления, чьё название не прошло фильтр
             «аналит»/«analyst».

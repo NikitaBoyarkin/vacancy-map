@@ -4,11 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "prebuild": "bun run scripts/vacancy-notes.ts --prune --rebuild",
+    "prebuild": "bun run scripts/vacancy-notes.ts --prune",
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "test": "bun test tests",
+    "test": "bun test tests && python3 -m unittest discover tests",
     "notes:generate": "bun run scripts/vacancy-notes.ts",
     "notes:check": "bun run scripts/vacancy-notes.ts --check"
   },

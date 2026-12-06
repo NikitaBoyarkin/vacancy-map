@@ -11,7 +11,7 @@ import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import VacancyNote from "../../components/VacancyNote.astro";
 import type { Related } from "../../components/VacancyNote.astro";
-import { cellFor, cityIndex, companyIndex, uniqueSlugs, type Row } from "../../lib/aggregates";
+import { cellFor, cityIndex, companyIndex, ROLES, uniqueSlugs, type Row } from "../../lib/aggregates";
 import { snapshotDate } from "../../lib/site";
 import { breadcrumbList, jobPosting } from "../../lib/schema";
 import { vacancyCrumbs } from "../../lib/crumbs";
@@ -21,7 +21,6 @@ export async function getStaticPaths() {
    *  внутри: `getStaticPaths` уезжает в отдельный prerender-чанк, и module-scope
    *  const, на который ссылается только он, DCE вырезает — сборка падает
    *  `ROLES is not defined`. */
-  const ROLES = ["продуктовый", "данные", "BI и веб", "системный", "другое"];
 
   const entries = await getCollection("vacancies");
   const rows: (Row & { entry: (typeof entries)[number]; title: string })[] = entries.map((entry) => ({
@@ -48,7 +47,7 @@ export async function getStaticPaths() {
     companyIndex(rows, 60).map((item) => [item.company.trim() || "Без компании", item.slug]),
   );
   const citySlugs = new Map(cityIndex(rows).map((item) => [item.city, item.slug]));
-  const roleSlugs = uniqueSlugs(ROLES);
+  const roleSlugs = uniqueSlugs([...ROLES]);
 
   return rows.map((row) => {
     const related: Related[] = [];
@@ -95,10 +94,18 @@ const salary =
     ? `${data.salaryFrom ? `от ${nf.format(data.salaryFrom)}` : ""} ${data.salaryTo ? `до ${nf.format(data.salaryTo)}` : ""} ${data.currency === "RUR" ? "₽" : (data.currency ?? "")}`.trim()
     : "вилка не указана";
 
-const title = `${data.title} — ${data.company || "компания не указана"}, ${data.city}`;
-const description =
-  `Вакансия «${data.title}» в ${data.company || "неизвестной компании"}, ${data.city}: ` +
-  `${salary}, опыт ${data.experience}. Данные hh.ru, снимок ${snapshotDate(data.snapshot)}.`;
+/** `<title>` длиннее ~60 символов поиск обрезает сам, посреди слова. */
+const clamp = (text: string, max: number) =>
+  text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
+
+/** Компания в именительном падеже после «в» давала «Вакансия «…» в Государственное
+ *  бюджетное учреждение…» на всех 704 страницах, поэтому падеж убран совсем. */
+const title = clamp(`${data.title} — ${data.city}`, 60);
+const description = clamp(
+  `Вакансия «${data.title}», ${data.company || "компания не указана"}, ${data.city}: ` +
+    `${salary}. Опыт: ${data.experience}. Снимок hh.ru от ${snapshotDate(data.snapshot)}.`,
+  155,
+);
 
 // Крошка компании берётся из той же записи, что рендерит страницу, и только
 // если страница компании существует. Без неё крошка остаётся текстом.

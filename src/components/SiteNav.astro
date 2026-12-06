@@ -38,6 +38,13 @@ const isActive = (href: string) => {
     }
   </nav>
 
+  {/* Поиск был только на карте: с городской страницы или из вакансии найти
+      что-либо было нельзя. Форма обычная GET — работает без JS. */}
+  <form class="site-search" method="get" action={base} role="search">
+    <label class="visually-hidden" for="site-q">Поиск по вакансиям</label>
+    <input id="site-q" type="search" name="q" placeholder="Найти" autocomplete="off" />
+  </form>
+
   <button
     class="theme-toggle"
     id="theme-toggle"

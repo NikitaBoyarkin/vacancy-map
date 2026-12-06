@@ -29,12 +29,16 @@ import {
   toCsv,
 } from "../lib/compare";
 import { companiesWithContacts } from "../lib/contacts";
+import { salaryStats } from "../lib/aggregates";
 
 const $ = (id) => document.getElementById(id);
 const fmt = new Intl.NumberFormat("ru-RU");
 // Подпись даты рендерит сервер (`snapshotDate`); клиент её только читает.
 const snapshotLabel = document.querySelector("[data-snapshot-label]")?.getAttribute("data-snapshot-label") ?? "";
-const money = (value) => (value ? fmt.format(Math.round(value)) + " ₽" : "вилка не указана");
+const money = (value) => (value ? fmt.format(Math.round(value)) + "\u00a0₽" : "вилка не указана");
+// Валюта приходит в кортеже индексом 15: 1695 EUR не должно печататься как ₽.
+const moneyIn = (value, cur) =>
+  value ? `${fmt.format(Math.round(value))}\u00a0${cur && cur !== "RUR" ? cur : "₽"}` : "вилка не указана";
 const mobile = matchMedia("(max-width: 860px)");
 // BASE_URL has no trailing slash on a project page ("/vacancy-map").
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
@@ -311,6 +315,7 @@ async function boot() {
         to: row[7],
         mid: row[8],
         grade: row[9],
+        cur: row[15],
         role: row[13],
         exp: row[14],
         workplace: row[10],
@@ -646,7 +651,7 @@ function vacancyCard(point) {
 
   const pay = document.createElement("span");
   pay.className = "card-pay" + (point.mid ? "" : " muted");
-  pay.textContent = point.mid ? money(point.mid) : "—";
+  pay.textContent = point.mid ? moneyIn(point.mid, point.cur) : "—";
 
   card.append(title, sub, pay);
   return card;
@@ -870,14 +875,14 @@ function aggregateCities() {
       buckets.set(point.city, bucket);
     }
     bucket.count += 1;
-    if (point.mid) bucket.salaries.push(point.mid);
+    if (point.mid && point.cur === "RUR") bucket.salaries.push(point.mid);
   }
   return [...buckets.values()]
     .map((bucket) => {
       const city = state.cities[bucket.index];
-      const median = bucket.salaries.length
-        ? bucket.salaries.sort((a, b) => a - b)[Math.floor(bucket.salaries.length / 2)]
-        : city[4];
+      // Та же норма, что в `aggregates.salaryStats`: порог трёх и медиана по
+      // рублям. Иначе пузырь города спорил с его же страницей `/city/`.
+      const median = salaryStats(bucket.salaries)?.median ?? city[4];
       return {
         index: bucket.index,
         name: city[0],
@@ -1165,10 +1170,13 @@ function select(point, recenter) {
   $("d-date").textContent = point.published || "";
   $("d-salary").textContent =
     point.from || point.to
-      ? `${point.from ? "от " + fmt.format(point.from) : ""}${point.from && point.to ? " " : ""}${point.to ? "до " + fmt.format(point.to) : ""} ₽`
+      ? `${point.from ? "от " + fmt.format(point.from) : ""}${point.from && point.to ? " " : ""}${point.to ? "до " + fmt.format(point.to) : ""}\u00a0₽`
       : "";
   $("d-link").href = point.url || "#";
-  $("d-note").href = `${base}vacancy/${point.id}/`;
+  // Фильтры карты едут в ссылку: иначе возврат «К карте» открывал пустую карту
+    // и человек терял срез, к которому шёл (role/city/exp/min/max/sort).
+    const from = location.search ? `?from=${encodeURIComponent(location.search)}` : "";
+    $("d-note").href = `${base}vacancy/${point.id}/${from}`;
   const saveButton = $("d-save");
   saveButton.setAttribute("aria-pressed", String(state.saved.has(point.id)));
   saveButton.querySelector("span").textContent = state.saved.has(point.id) ? "Отложено" : "Отложить";
@@ -1200,12 +1208,17 @@ function openFromHash() {
   if (point) select(point, true);
 }
 
-/* Поиск шарится ссылкой: `?q=` рядом с `?city=`. `replaceState`, а не `push`,
- * иначе каждый keystroke добавлял бы запись в историю. Остальные параметры
- * (и `#v=`) сохраняются. */
-function syncQuery() {
+/* Поиск шарится ссылкой: `?q=` рядом с `?city=`.
+ *
+ * `push` — для дискретных действий (чип, селект, чекбокс): фильтр становится
+ * шагом истории, и «Назад» его отменяет, как ожидает человек. Для
+ * непрерывных (печать в поиске, ползунок вилки) — `replaceState`, иначе один
+ * запрос из десяти букв оставляет десять записей. */
+function syncQuery(push = true) {
   const search = buildQueryString(state, location.search);
-  history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash}`);
+  const url = `${location.pathname}${search ? `?${search}` : ""}${location.hash}`;
+  if (push) history.pushState(null, "", url);
+  else history.replaceState(null, "", url);
 }
 
 function updateSalaryLabel() {
@@ -1222,12 +1235,17 @@ function clearQuery() {
   state.query = "";
   $("search").value = "";
   applyFilters();
-  syncQuery();
+  syncQuery(false);
 }
 
 function restoreFromUrl() {
   const parsed = parseFilterParams(location.search);
 
+  // Наборы заполняются, а не заменяются: без очистки повторный вызов
+  // (popstate, повторное восстановление) склеивал бы фильтры из двух URL.
+  state.exp.clear();
+  state.roles.clear();
+  state.formats.clear();
   state.query = parsed.query;
   $("search").value = parsed.query;
   parsed.exp.forEach((value) => state.exp.add(value));
@@ -1438,11 +1456,21 @@ function setPanel(open) {
   $("scrim").classList.toggle("open", open);
 }
 
+/* `history.pushState` на фильтрах имеет смысл только если «Назад» что-то
+ * делает: иначе адрес меняется, а карта остаётся отфильтрованной. */
+window.addEventListener("popstate", () => restoreFromUrl());
+
 function bindUi() {
+  // Без дебаунса каждая буква прогоняла полный фильтр, скоринг Левенштейна и
+  // перестройку DOM. 90 мс незаметны глазом и снимают три четверти работы.
+  let searchTimer = 0;
   $("search").addEventListener("input", (event) => {
     state.query = event.target.value;
-    applyFilters();
-    syncQuery();
+    clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      applyFilters();
+      syncQuery(false);
+    }, 90);
   });
 
   // Enter открывает лучший результат, стрелка уводит фокус в список, Escape
@@ -1546,7 +1574,7 @@ function bindUi() {
       }
       updateSalaryLabel();
       applyFilters();
-      syncQuery();
+      syncQuery(false);
     });
   }
 

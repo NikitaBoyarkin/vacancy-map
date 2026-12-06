@@ -25,13 +25,15 @@ import {
   slugify,
   uniqueSlugs,
   type Row,
+  ROLES,
 } from "../../lib/aggregates";
 import { money, percent, snapshotDate, stats } from "../../lib/site";
+
 import { breadcrumbList, collectionPage } from "../../lib/schema";
 import { roleCrumbs } from "../../lib/crumbs";
 
 export async function getStaticPaths() {
-  const roles = ["продуктовый", "данные", "BI и веб", "системный", "другое"] as const;
+  const roles = ROLES;
   const slugs = uniqueSlugs([...roles]);
   return roles.map((role, index) => ({
     params: { role: slugs.get(role) ?? slugify(role) },
@@ -40,6 +42,17 @@ export async function getStaticPaths() {
 }
 
 const { role, index } = Astro.props;
+
+/** Подпись роли для человека. Имя в данных («данные», «продуктовый») — это тег
+ *  среза, а не заголовок страницы: в `<title>` и в h1 оно читалось как обрубок. */
+const ROLE_TITLES: Record<string, string> = {
+  "продуктовый": "Продуктовые аналитики",
+  "данные": "Аналитики данных",
+  "BI и веб": "BI- и веб-аналитики",
+  "системный": "Системные аналитики",
+  "другое": "Другие аналитики",
+};
+const roleTitle = ROLE_TITLES[role] ?? role;
 const slug = Astro.params.role ?? slugify(role);
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
@@ -103,11 +116,11 @@ const medPos =
     ? ((quart.median - quart.p25) / (quart.p75 - quart.p25)) * 100
     : 50;
 
-const title = `Вакансии роли «${role}» — вилки, опыт и города`;
+const title = `${roleTitle}: вилки, опыт и города`;
 const description =
   median == null
-    ? `${n} вакансий роли «${role}» в снимке hh.ru от ${snapshotLabel}: вилка в рублях указана у ${withSalary}, медиана не считается — вилок меньше трёх. Опыт, города и работодатели.`
-    : `${n} вакансий роли «${role}» в снимке hh.ru от ${snapshotLabel}: медиана вилки ${money(median)} по ${withSalary} вакансиям, p25–p75 — ${money(quart?.p25)}–${money(quart?.p75)}. Опыт, города и работодатели.`;
+    ? `${n} вакансий этой роли в снимке hh.ru от ${snapshotLabel}: вилка в рублях указана у ${withSalary}, медиана не считается — вилок меньше трёх. Опыт, города и работодатели.`
+    : `${n} вакансий этой роли в снимке hh.ru от ${snapshotLabel}: медиана вилки ${money(median)} по ${withSalary} вакансиям, p25–p75 — ${money(quart?.p25)}–${money(quart?.p75)}. Опыт, города и работодатели.`;
 
 // Полный индекс, а не только топ-5: ссылка на компанию в «свежих» обязана вести
 // на существующую страницу, а туда могут попасть работодатели вне топа.
@@ -135,16 +148,16 @@ const jsonLd = [
 ---
 
 <Base title={title} description={description} path={`/role/${slug}/`} ogType="article" {jsonLd}>
-  <main class="page">
+  <main id="main" class="page">
     <Breadcrumbs items={crumbs} />
     <a class="page-back" href={base}>
       <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
       К карте
     </a>
 
-    <h1>{role}</h1>
+    <h1>{roleTitle}</h1>
     <p class="page-lead">
-      {n} {plural(n, "вакансия", "вакансии", "вакансий")} роли «{role}» в снимке от
+      {n} {plural(n, "вакансия", "вакансии", "вакансий")} этой роли в снимке от
       {snapshotLabel}. Вилку в рублях указывают {withSalary} из {n} ({sharePct}%) — медианы и
       квантили считаются только по ним.
     </p>
@@ -295,7 +308,7 @@ const jsonLd = [
     <section>
       <h2>Работодатели</h2>
       <p>
-        Пять нанимателей с наибольшим числом вакансий роли. Доля считается от всех
+        Пять работодателей с наибольшим числом вакансий роли. Доля считается от всех
         вакансий роли, включая тех, кто не попал в топ.
       </p>
       {

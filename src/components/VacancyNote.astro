@@ -9,6 +9,7 @@ import type { Cell } from "../lib/aggregates";
 import type { Crumb } from "../lib/crumbs";
 import Breadcrumbs from "./Breadcrumbs.astro";
 import contactsFile from "../data/contacts.json";
+import { snapshotDate } from "../lib/site";
 import {
   checkedLabel,
   companyContacts,
@@ -45,13 +46,17 @@ const linkHref = (href: string) =>
 
 const nf = new Intl.NumberFormat("ru-RU");
 const money = (value: number | null) =>
-  value == null ? null : `${nf.format(Math.round(value))} ${data.currency === "RUR" || !data.currency ? "₽" : data.currency}`;
+  value == null ? null : `${nf.format(Math.round(value))}\u00a0${data.currency === "RUR" || !data.currency ? "₽" : data.currency}`;
 
 const salary =
   data.salaryFrom || data.salaryTo
-    ? [data.salaryFrom ? `от ${money(data.salaryFrom)}` : "", data.salaryTo ? `до ${money(data.salaryTo)}` : ""]
+    ? [
+        data.salaryFrom ? `от ${money(data.salaryFrom)}` : "",
+        data.salaryTo ? `до ${money(data.salaryTo)}` : "",
+      ]
         .filter(Boolean)
-        .join(" ")
+        .join(" ") +
+      (data.gross === false ? " на руки" : data.gross === true ? " до НДФЛ" : "")
     : null;
 
 const SOURCE_LABEL: Record<Cell["source"], string> = {
@@ -64,7 +69,17 @@ const SOURCE_LABEL: Record<Cell["source"], string> = {
 /** Меньше трёх вакансий — медиана не факт (тот же порог, что в `salaryStats`). */
 const market = cell && cell.n >= 3 ? cell : null;
 const marketMedian = market?.median ?? null;
-const rub = (value: number) => `${nf.format(Math.round(value))} ₽`;
+const rub = (value: number) => `${nf.format(Math.round(value))}\u00a0₽`;
+
+/** Вилка в карточке и медиана в блоке справа считаются по разным базам:
+ *  опубликованная вилка — «на руки», а `mid` уже приведён к gross (×1.13 в
+ *  `data/build_web.py`). Показываем обе цифры, иначе 120 000 рядом с 135 600
+ *  выглядят как ошибка арифметики. */
+const salaryFact = salary
+  ? data.gross === false && data.mid
+    ? `${salary} · середина до НДФЛ ≈ ${rub(data.mid)}`
+    : salary
+  : "не указана";
 
 /** «На уровне» — полоса ±2%: иначе любое округление читается как разрыв.
  *  Вердикт говорит о вилке вакансии, а не о читателе: страница не знает, кто её открыл. */
@@ -75,8 +90,8 @@ const verdict = (() => {
   if (Math.abs(pct) < NEAR_PCT) return { tone: "flat" as const, text: "вилка на уровне медианы" };
   const share = Math.round(Math.abs(pct));
   return pct > 0
-    ? { tone: "good" as const, text: `вилка на ${share}% выше медианы` }
-    : { tone: "warn" as const, text: `вилка на ${share}% ниже медианы` };
+    ? { tone: "good" as const, text: `середина вилки на ${share}% выше медианы` }
+    : { tone: "warn" as const, text: `середина вилки на ${share}% ниже медианы` };
 })();
 
 /** Строка факта либо ссылка: ссылка ставится только на существующую страницу. */
@@ -97,9 +112,9 @@ const facts: [string, FactValue][] = [
   ["Опыт", data.experience],
   ["Формат", data.workplace],
   ["Грейд по названию", data.grade ?? "не выведен"],
-  ["Вилка", salary ?? "не указана"],
-  ["Опубликована", data.published],
-  ["Снимок", data.snapshot],
+  ["Вилка", salaryFact],
+  ["Опубликована", snapshotDate(data.published)],
+  ["Снимок", snapshotDate(data.snapshot)],
 ];
 
 /** Контакты — у компании, не у вакансии: 250 работодателей снимка имеют одну
@@ -110,9 +125,9 @@ const contactList = companyRecord ? sortContacts(companyRecord.contacts) : [];
 const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
 ---
 
-<main class="page vacancy">
+<main id="main" class="page vacancy">
   <Breadcrumbs items={crumbs} />
-  <a class="page-back" href={backHref}>
+  <a class="page-back" data-back-map href={backHref}>
     <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
     К карте
   </a>
@@ -120,7 +135,7 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
   <p class="vacancy-company">
     {
       companyHref ? (
-        <a href={companyHref}>{data.company || "Компания не указана"}</a>
+        <a href={linkHref(companyHref)}>{data.company || "Компания не указана"}</a>
       ) : (
         data.company || "Компания не указана"
       )
@@ -136,8 +151,8 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
       )
     }
     {' · '}
-    {data.workplace} · опыт {data.experience} ·{' '}
-    {roleHref ? <a href={roleHref}>{data.role}</a> : data.role}
+    {data.workplace} · {data.experience} ·{' '}
+    {roleHref ? <a href={linkHref(roleHref)}>{data.role}</a> : data.role}
   </p>
 
   <div class="vacancy-facts">
@@ -163,7 +178,7 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
           )}
         </div>
         <p class="vacancy-market-meta">
-          n = {market.n} · вилки у {market.withSalary} из {market.n}
+          n\u00a0=\u00a0{market.n} · вилки у {market.withSalary} из {market.n}
         </p>
         {verdict && <p class={`vacancy-market-verdict is-${verdict.tone}`}>{verdict.text}</p>}
       </aside>
@@ -172,7 +187,7 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
 
   <p class="vacancy-actions">
     <a class="button button-accent" href={data.url} target="_blank" rel="noopener">Открыть на hh</a>
-    <a class="button" href={`${base}#v=${data.id}`}>Показать на карте</a>
+    <a class="button" data-back-map href={`${base}#v=${data.id}`}>Показать на карте</a>
   </p>
 
   <slot />
@@ -230,6 +245,21 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
     )
   }
 </main>
+
+{/* Возврат «К карте» должен вернуть тот срез, из которого человек пришёл:
+    `?from=` кладёт карта, страница статическая, поэтому подстановка клиентская.
+    Без параметра обе ссылки работают как раньше — на карту без фильтров. */}
+<script is:inline>
+  (() => {
+    const from = new URLSearchParams(location.search).get("from");
+    if (!from || !from.startsWith("?")) return;
+    for (const link of document.querySelectorAll("[data-back-map]")) {
+      const url = new URL(link.href, location.origin);
+      url.search = from;
+      link.href = url.href;
+    }
+  })();
+</script>
 
 <style>
   .vacancy-company {

@@ -6,6 +6,7 @@
  */
 import Base from "../layouts/Base.astro";
 import { webPage } from "../lib/schema";
+import { navItems } from "../lib/site";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const title = "Страница не найдена — карта вакансий аналитиков";
@@ -14,11 +15,12 @@ const description = "Такой страницы нет. Найдите роль
 const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
 const canonical = new URL(`${base}404.html`, site).href;
 const jsonLd = webPage({ name: title, description, url: canonical });
+const NAV = navItems();
 ---
 
 <Base {title} {description} path="/404.html" noindex {jsonLd}>
-  <main class="page">
-    <h1>404</h1>
+  <main id="main" class="page">
+    <h1>Страница не найдена</h1>
     <p class="page-lead">Такой страницы нет. Карта на месте.</p>
 
     <form class="index-tools not-found-search" method="get" action={base} role="search">
@@ -33,11 +35,10 @@ const jsonLd = webPage({ name: title, description, url: canonical });
       <button class="button button-accent" type="submit">Найти на карте</button>
     </form>
 
+    {/* Список берётся из навигации, а не переписывается руками: раньше здесь
+        было 4 раздела из 8, и «Города»/«Граф» на странице ошибки отсутствовали. */}
     <nav class="not-found-links" aria-label="Разделы сайта">
-      <a class="button" href={base}>Карта</a>
-      <a class="button" href={`${base}role/`}>Роли</a>
-      <a class="button" href={`${base}company/`}>Компании</a>
-      <a class="button" href={`${base}eda/`}>Аналитика</a>
+      {NAV.map((item) => <a class="button" href={`${base}${item.href}`}>{item.label}</a>)}
     </nav>
   </main>
 

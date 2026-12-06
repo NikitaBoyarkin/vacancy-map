@@ -21,6 +21,7 @@ import {
   salaryStats,
   type Experience,
   type Role,
+  ROLES,
 } from "../../lib/aggregates";
 import type { VacancyRow } from "../../lib/vacancy-graph";
 import { breadcrumbList, collectionPage } from "../../lib/schema";
@@ -58,7 +59,7 @@ const quart = salaryStats(mids);
 const withSalary = mids.length;
 const sharePct = percent(n, rows.length);
 
-const ROLES: Role[] = ["продуктовый", "данные", "BI и веб", "системный", "другое"];
+
 const EXP_ORDER: Experience[] = ["без опыта", "1–3 года", "3–6 лет", "6+ лет"];
 
 const roleRows = ROLES.map((role) => {
@@ -110,9 +111,9 @@ const plural = (value: number, one: string, few: string, many: string) => {
   return last >= 2 && last <= 4 ? few : many;
 };
 
-const title = `Вакансии аналитиков в городе ${city} — медиана и роли`;
+const title = `Вакансии аналитиков: ${city} — медиана вилки и роли`;
 const description =
-  `${n} ${plural(n, "вакансия", "вакансии", "вакансий")} в городе ${city} в снимке hh.ru от ${snapshotLabel}: ` +
+  `${city}: ${n} ${plural(n, "вакансия", "вакансии", "вакансий")} в снимке hh.ru от ${snapshotLabel}: ` +
   (quart
     ? `медиана вилки ${money(quart.median)}, вилок ${withSalary}.`
     : `рублёвых вилок ${withSalary}, медиана не считается.`) +
@@ -133,7 +134,7 @@ const jsonLd = [
 ---
 
 <Base title={title} description={description} path={`/city/${slug}/`} ogType="article" {jsonLd}>
-  <main class="page">
+  <main id="main" class="page">
     <Breadcrumbs items={crumbs} />
     <a class="page-back" href={`${base}city/`}>
       <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
@@ -266,7 +267,7 @@ const jsonLd = [
             <li>
               <a href={`${base}vacancy/${row.id}/`}>{row.title}</a>
               <span>
-                {row.company || "компания не указана"} · {row.role} · опыт {row.experience}
+                {row.company || "компания не указана"} · {row.role} · {row.experience}
               </span>
             </li>
           ))

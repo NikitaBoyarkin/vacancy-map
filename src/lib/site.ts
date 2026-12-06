@@ -79,7 +79,7 @@ export function snapshotDate(iso: string = stats().generated): string {
 const numberFormat = new Intl.NumberFormat("ru-RU");
 
 export function money(value: number | null | undefined): string {
-  return value == null ? "—" : `${numberFormat.format(Math.round(value))} ₽`;
+  return value == null ? "—" : `${numberFormat.format(Math.round(value))}\u00a0₽`;
 }
 
 /** Whole percent of the snapshot; the default denominator is the snapshot total. */
@@ -94,6 +94,47 @@ export function percent(part: number, total: number = stats().total): number {
 export function salaryCoverage(): { withSalary: number; share: number } {
   const current = stats();
   return { withSalary: current.with_salary, share: percent(current.with_salary, current.total) };
+}
+
+/** Русская форма при числе: 1 вакансия, 2 вакансии, 704 вакансии. */
+export function plural(n: number, one: string, few: string, many: string): string {
+  const tail = n % 100;
+  if (tail >= 11 && tail <= 14) return many;
+  const last = n % 10;
+  if (last === 1) return one;
+  return last >= 2 && last <= 4 ? few : many;
+}
+
+export interface TopVacancy {
+  id: number;
+  title: string;
+  company: string;
+  city: string;
+}
+
+/**
+ * Первые N вакансий снимка по дате публикации — для `<noscript>` на главной.
+ *
+ * Карта рисует список скриптом, поэтому у входа на сайт не было ни одной
+ * статической ссылки на 704 страницы вакансий: ни краулер, ни читатель без JS
+ * не могли пройти дальше. Двадцать ссылок — минимальная подложка, а не дубль
+ * списка.
+ */
+export function topVacancies(limit = 20): TopVacancy[] {
+  const file = path.join(process.cwd(), "public/assets/vacancies.json");
+  const data = JSON.parse(fs.readFileSync(file, "utf-8")) as {
+    vacancies: (number | string | null)[][];
+    cities: [string, ...unknown[]][];
+  };
+  return [...data.vacancies]
+    .sort((a, b) => String(b[12] ?? "").localeCompare(String(a[12] ?? "")))
+    .slice(0, limit)
+    .map((row) => ({
+      id: row[0] as number,
+      title: String(row[1] ?? ""),
+      company: String(row[5] ?? ""),
+      city: String(data.cities[row[2] as number]?.[0] ?? ""),
+    }));
 }
 
 export interface NavItem {
