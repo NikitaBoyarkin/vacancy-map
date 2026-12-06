@@ -1,0 +1,172 @@
+---
+/**
+ * Разделы страницы как ARIA-вкладки — тот же паттерн на `/eda/` и `/changes/`.
+ *
+ * Разметка — прогрессивное улучшение: в HTML лежат навигация якорными
+ * ссылками и все панели подряд, поэтому без JS страница читается сверху вниз
+ * и `#anchor` работает. `src/scripts/section-tabs.ts` превращает список в
+ * `role="tablist"`, вешает клавиатуру и прячет неактивные панели.
+ *
+ * На широком экране меню — боковая колонка слева, на узком — горизонтальная
+ * полоса над панелью.
+ *
+ * Ширину страницы компонент задать не может (он лежит внутри `.page`), а она
+ * нужна: у `.page` `max-width: 760px`, и боковое меню сжимает контент до
+ * нечитаемого. Подключающая страница добавляет себе
+ * `.page.<раздел> { width: 100%; max-width: 1040px }` — `width` обязателен,
+ * иначе `.page` в колоночном body схлопывается к min-content.
+ */
+interface Props {
+  /** Подпись навигации: `aria-label`, он же виден скринридеру. */
+  label: string;
+  /** Порядок и подписи вкладок; `id` совпадает с id панели. */
+  items: { id: string; label: string }[];
+}
+
+const { label, items } = Astro.props;
+---
+
+<div class="section-body" data-tabs>
+  <nav class="section-tabs" aria-label={label}>
+    <div class="section-tablist" data-tablist>
+      {
+        items.map((item) => (
+          <a class="section-tab" href={`#${item.id}`} data-tab={item.id}>
+            {item.label}
+          </a>
+        ))
+      }
+    </div>
+  </nav>
+
+  <div class="section-panels">
+    <slot />
+  </div>
+</div>
+
+<script>
+  import "../scripts/section-tabs.ts";
+</script>
+
+<style is:global>
+  /* `is:global`, а не скоуп: панели приходят слотом из страницы, у них чужой
+     `data-astro-cid`, и скоупленный селектор компонента до них не доедет. */
+
+  .section-body {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: start;
+    margin-top: var(--space-4);
+  }
+
+  .section-tabs {
+    position: sticky;
+    top: calc(var(--nav-h) + var(--space-4));
+    align-self: start;
+  }
+
+  .section-panels {
+    min-width: 0;
+  }
+
+  .section-tablist {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-left: 1px solid var(--border-color);
+  }
+
+  .section-tab {
+    margin-left: -1px;
+    padding: var(--space-2) var(--space-3);
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-decoration: none;
+    border-left: 2px solid transparent;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    transition:
+      color var(--dur-fast) ease,
+      background-color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease;
+  }
+
+  .section-tab:hover {
+    color: var(--text-normal);
+    background: var(--interactive-hover);
+  }
+
+  .section-tab:focus-visible {
+    outline: 2px solid var(--text-accent);
+    outline-offset: -2px;
+    border-radius: 2px;
+  }
+
+  .section-tab[aria-selected="true"] {
+    color: var(--text-normal);
+    border-left-color: var(--text-accent);
+  }
+
+  /* Панель уезжает под липкую шапку при переходе по хешу. */
+  .section-panel {
+    scroll-margin-top: calc(var(--nav-h) + var(--space-10));
+  }
+
+  .section-panel > section:first-child h2 {
+    margin-top: 0;
+  }
+
+  /* Узкий экран: меню возвращается наверх горизонтальной полосой. */
+  @media (max-width: 860px) {
+    .section-body {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-4);
+    }
+
+    .section-tabs {
+      top: var(--nav-h);
+      z-index: var(--z-sticky);
+      margin-inline: calc(-1 * var(--space-5));
+      padding-inline: var(--space-5);
+      background: var(--background-primary);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .section-tablist {
+      flex-direction: row;
+      gap: var(--space-1);
+      overflow-x: auto;
+      scrollbar-width: none;
+      border-left: 0;
+    }
+
+    .section-tablist::-webkit-scrollbar {
+      display: none;
+    }
+
+    .section-tab {
+      flex: none;
+      margin-left: 0;
+      padding: var(--space-3) var(--space-3) calc(var(--space-3) - 2px);
+      white-space: nowrap;
+      border-left: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+    }
+
+    .section-tab[aria-selected="true"] {
+      border-bottom-color: var(--text-accent);
+    }
+  }
+
+  /* Печать и «поделиться ссылкой» должны отдавать всё, а не одну вкладку. */
+  @media print {
+    .section-tabs {
+      display: none;
+    }
+
+    .section-panel[hidden] {
+      display: block !important;
+    }
+  }
+</style>

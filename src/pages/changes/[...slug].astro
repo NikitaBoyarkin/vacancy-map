@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
+import SectionTabs from "../../components/SectionTabs.astro";
 import { hasSnapshotPair, money, snapshotDate } from "../../lib/site";
 import { companyIndex, salaryStats, type Row } from "../../lib/aggregates";
 import { itemList, webPage, type JsonLd } from "../../lib/schema";
@@ -256,6 +257,7 @@ const vacancyLists = [
 
 const driftTables = [
   {
+    id: "roles",
     title: "Медиана по ролям",
     keyLabel: "Роль",
     lead: "Медиана середины вилки в рублях, «до НДФЛ». «Вакансий» — весь срез, «Вилок» — n за медианой; меньше трёх вилок медиану не получают.",
@@ -263,12 +265,22 @@ const driftTables = [
     source: `data/snapshots/${prevIso}/raw и ${currIso}/raw, salary_from/salary_to → середина; gross=false ×1.13; только RUR.`,
   },
   {
+    id: "cities",
     title: "Медиана по городам",
     keyLabel: "Город",
     lead: "Города с пятью и более вакансиями хотя бы в одном снимке, топ-8 по сумме. Прочерк в дельте — в одном из снимков вилок не хватило.",
     rows: cityRows,
     source: `data/snapshots/${prevIso}/raw и ${currIso}/raw, поле area_name и вилка.`,
   },
+];
+
+/** Вкладки разделов: `id` совпадает с id панели, порядок — порядок чтения. */
+const TABS = [
+  { id: "vacancies", label: "Вакансии" },
+  { id: "roles", label: "Роли" },
+  { id: "cities", label: "Города" },
+  { id: "employers", label: "Работодатели" },
+  { id: "source", label: "Источник" },
 ];
 
 const employerLists = [
@@ -353,6 +365,8 @@ const sourceRows: [string, string, string][] = [
             </div>
           </div>
 
+          <SectionTabs label="Разделы изменений" items={TABS}>
+          <div class="section-panel" id="vacancies" data-tab-panel="vacancies">
           <section>
             <h2>Новые и выпавшие вакансии</h2>
             <p>
@@ -404,8 +418,10 @@ const sourceRows: [string, string, string][] = [
               </details>
             ))}
           </section>
+          </div>
 
           {driftTables.map((table) => (
+            <div class="section-panel" id={table.id} data-tab-panel={table.id}>
             <section>
               <h2>{table.title}</h2>
               <p>{table.lead}</p>
@@ -440,8 +456,10 @@ const sourceRows: [string, string, string][] = [
               </div>
               <p class="changes-note">Источник: {table.source}</p>
             </section>
+            </div>
           ))}
 
+          <div class="section-panel" id="employers" data-tab-panel="employers">
           <section>
             <h2>Работодатели: вход и выход</h2>
             <p>
@@ -479,7 +497,9 @@ const sourceRows: [string, string, string][] = [
               ))}
             </div>
           </section>
+          </div>
 
+          <div class="section-panel" id="source" data-tab-panel="source">
           <section>
             <h2>Источник</h2>
             <div class="table-scroll">
@@ -507,6 +527,8 @@ const sourceRows: [string, string, string][] = [
               <a href={`${base}about/`}>Метод и ограничения</a>
             </p>
           </section>
+          </div>
+          </SectionTabs>
         </>
       ) : (
         <p class="page-lead">Нужно минимум два снимка — страница появится после следующего сбора.</p>
@@ -521,6 +543,10 @@ const sourceRows: [string, string, string][] = [
   </svg>
 
   <style>
+    /* `.page` в колоночном body схлопывается к min-content без `width`: на
+       узком экране полоса вкладок выпихнула бы страницу за экран. Раскладка
+       вкладок — в `SectionTabs.astro`, ширина нужна именно здесь. */
+    .page.changes{width:100%;max-width:1040px}
     .changes-note{font-size:.8rem;color:var(--text-muted)}
     .card-cell b.is-up,td.is-up{color:var(--state-good)}
     .card-cell b.is-down,td.is-down{color:var(--state-bad)}

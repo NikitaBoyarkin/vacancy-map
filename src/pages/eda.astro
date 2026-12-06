@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import Base from "../layouts/Base.astro";
+import SectionTabs from "../components/SectionTabs.astro";
 import { snapshotDate } from "../lib/site";
 
 type Eda = {
@@ -191,6 +192,15 @@ const chartData = {
 
 /** d3 7.9.2 вендорен в `public/`: см. комментарий у тега `<script>`. */
 const d3Url = `${base}vendor/d3.min.js`;
+
+/** Вкладки разделов: `id` совпадает с id панели, порядок — порядок чтения. */
+const TABS = [
+  { id: "salary", label: "Вилки" },
+  { id: "cuts", label: "Срезы" },
+  { id: "companies", label: "Компании" },
+  { id: "skills", label: "Навыки" },
+  { id: "geo", label: "География" },
+];
 ---
 
 <Base
@@ -227,23 +237,12 @@ const d3Url = `${base}vendor/d3.min.js`;
     </div>
 
     {/* Вкладки — прогрессивное улучшение. В HTML лежат все пять панелей и
-        все якорные ссылки; скрипт ниже превращает список ссылок в
+        все якорные ссылки; `SectionTabs` превращает список ссылок в
         `role="tablist"` и прячет неактивные панели. Без JS страница читается
         сверху вниз, как раньше. На широком экране список — боковое меню
         слева, на узком — горизонтальная полоса. */}
-    <div class="eda-body">
-    <nav class="eda-tabs" aria-label="Разделы аналитики">
-      <div class="eda-tablist" data-tablist>
-        <a class="eda-tab" href="#salary" data-tab="salary">Вилки</a>
-        <a class="eda-tab" href="#cuts" data-tab="cuts">Срезы</a>
-        <a class="eda-tab" href="#companies" data-tab="companies">Компании</a>
-        <a class="eda-tab" href="#skills" data-tab="skills">Навыки</a>
-        <a class="eda-tab" href="#geo" data-tab="geo">География</a>
-      </div>
-    </nav>
-
-    <div class="eda-panels">
-    <div class="eda-panel" id="salary" data-tab-panel="salary">
+    <SectionTabs label="Разделы аналитики" items={TABS}>
+    <div class="section-panel" id="salary" data-tab-panel="salary">
     <section>
       <h2>Распределение вилок</h2>
       <p>
@@ -329,7 +328,7 @@ const d3Url = `${base}vendor/d3.min.js`;
     </section>
     </div>
 
-    <div class="eda-panel" id="cuts" data-tab-panel="cuts">
+    <div class="section-panel" id="cuts" data-tab-panel="cuts">
     <section>
       <h2>Опыт и медиана</h2>
       <p>
@@ -493,7 +492,7 @@ const d3Url = `${base}vendor/d3.min.js`;
     }
     </div>
 
-    <div class="eda-panel" id="companies" data-tab-panel="companies">
+    <div class="section-panel" id="companies" data-tab-panel="companies">
     <section>
       <h2>Роль × формат</h2>
       {
@@ -567,7 +566,7 @@ const d3Url = `${base}vendor/d3.min.js`;
     </section>
     </div>
 
-    <div class="eda-panel" id="skills" data-tab-panel="skills">
+    <div class="section-panel" id="skills" data-tab-panel="skills">
     {
       skills.available ? (
         <section>
@@ -609,7 +608,7 @@ const d3Url = `${base}vendor/d3.min.js`;
     }
     </div>
 
-    <div class="eda-panel" id="geo" data-tab-panel="geo">
+    <div class="section-panel" id="geo" data-tab-panel="geo">
     <section>
       <h2>Города</h2>
       <p>
@@ -642,8 +641,7 @@ const d3Url = `${base}vendor/d3.min.js`;
       </table>
     </section>
     </div>
-    </div>
-    </div>
+    </SectionTabs>
 
     <section class="eda-read">
       <h2>Как это читать</h2>
@@ -728,223 +726,17 @@ const d3Url = `${base}vendor/d3.min.js`;
         });
       });
     }
-
-    // Вкладки разделов. Прогрессивное улучшение: разметка — якорные ссылки на
-    // панели, и без JS она остаётся рабочей (прыжок к секции). Здесь список
-    // превращается в ARIA-вкладки, неактивные панели скрываются.
-    const tablist = document.querySelector<HTMLElement>("[data-tablist]");
-    const tabs = [...document.querySelectorAll<HTMLAnchorElement>("[data-tab]")];
-    const panels = [...document.querySelectorAll<HTMLElement>("[data-tab-panel]")];
-    const keyOf = (tab: HTMLAnchorElement) => tab.dataset.tab ?? "";
-
-    if (tablist && tabs.length && panels.length === tabs.length) {
-      tablist.setAttribute("role", "tablist");
-
-      // Меню вертикальное на широком экране и горизонтальное на узком —
-      // `aria-orientation` должен это повторять.
-      const wide = window.matchMedia("(min-width: 861px)");
-      const syncOrientation = () =>
-        tablist.setAttribute("aria-orientation", wide.matches ? "vertical" : "horizontal");
-      syncOrientation();
-      wide.addEventListener("change", syncOrientation);
-
-      const activate = (id: string, focus = false) => {
-        tabs.forEach((tab) => {
-          const active = keyOf(tab) === id;
-          tab.setAttribute("role", "tab");
-          tab.id = `tab-${keyOf(tab)}`;
-          tab.setAttribute("aria-selected", String(active));
-          tab.setAttribute("aria-controls", keyOf(tab));
-          tab.tabIndex = active ? 0 : -1;
-          if (active && focus) tab.focus();
-        });
-
-        panels.forEach((panel) => {
-          const key = panel.dataset.tabPanel ?? "";
-          panel.hidden = key !== id;
-          panel.setAttribute("role", "tabpanel");
-          panel.setAttribute("aria-labelledby", `tab-${key}`);
-          panel.tabIndex = 0;
-        });
-      };
-
-      // Хеш — единственный источник состояния: `#geo` открывает «Географию»,
-      // мусорный хеш откатывается к первой вкладке.
-      const fromHash = () => {
-        const id = location.hash.replace(/^#/, "");
-        return tabs.some((tab) => keyOf(tab) === id) ? id : keyOf(tabs[0]);
-      };
-
-      const show = (id: string, focus = false) => {
-        activate(id, focus);
-        const panel = panels.find((item) => item.dataset.tabPanel === id);
-        // Если читатель ушёл вниз по длинной панели, смена вкладки должна
-        // вернуть его к началу новой, иначе он окажется в середине чужого текста.
-        if (panel && panel.getBoundingClientRect().top < 0) {
-          panel.scrollIntoView({ block: "start" });
-        }
-      };
-
-      activate(fromHash());
-
-      tabs.forEach((tab, index) => {
-        tab.addEventListener("click", (event) => {
-          event.preventDefault();
-          show(keyOf(tab), true);
-          history.replaceState(null, "", `#${keyOf(tab)}`);
-        });
-
-        tab.addEventListener("keydown", (event) => {
-          const step =
-            event.key === "ArrowRight" || event.key === "ArrowDown"
-              ? 1
-              : event.key === "ArrowLeft" || event.key === "ArrowUp"
-                ? -1
-                : 0;
-          let next = -1;
-          if (step) next = (index + step + tabs.length) % tabs.length;
-          else if (event.key === "Home") next = 0;
-          else if (event.key === "End") next = tabs.length - 1;
-          if (next < 0) return;
-
-          event.preventDefault();
-          show(keyOf(tabs[next]), true);
-          history.replaceState(null, "", `#${keyOf(tabs[next])}`);
-        });
-      });
-
-      window.addEventListener("hashchange", () => activate(fromHash()));
-    }
   </script>
 
   <style is:global>
     /* `.page` — flex-элемент с `margin: 0 auto` внутри колоночного body: без
        явной ширины его размер схлопывается к min-content, и на 380px полоса
        вкладок (и матрица навыков) выпихивает страницу за экран. Ширина 100%
-       возвращает колонку, а широкое содержимое скроллится внутри себя. */
+       возвращает колонку, а широкое содержимое скроллится внутри себя.
+       Сама раскладка вкладок живёт в `SectionTabs.astro`. */
     .page.eda {
       width: 100%;
       max-width: 1040px;
-    }
-
-    /* ---------- вкладки разделов: боковое меню ---------- */
-
-    .eda-body {
-      display: grid;
-      grid-template-columns: 200px minmax(0, 1fr);
-      gap: var(--space-8);
-      align-items: start;
-      margin-top: var(--space-4);
-    }
-
-    .eda-tabs {
-      position: sticky;
-      top: calc(var(--nav-h) + var(--space-4));
-      align-self: start;
-    }
-
-    .eda-panels {
-      min-width: 0;
-    }
-
-    .eda-tablist {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      border-left: 1px solid var(--border-color);
-    }
-
-    .eda-tab {
-      margin-left: -1px;
-      padding: var(--space-2) var(--space-3);
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      text-decoration: none;
-      border-left: 2px solid transparent;
-      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-      transition:
-        color var(--dur-fast) ease,
-        background-color var(--dur-fast) ease,
-        border-color var(--dur-fast) ease;
-    }
-
-    .eda-tab:hover {
-      color: var(--text-normal);
-      background: var(--interactive-hover);
-    }
-
-    .eda-tab:focus-visible {
-      outline: 2px solid var(--text-accent);
-      outline-offset: -2px;
-      border-radius: 2px;
-    }
-
-    .eda-tab[aria-selected="true"] {
-      color: var(--text-normal);
-      border-left-color: var(--text-accent);
-    }
-
-    /* Панель уезжает под липкую шапку при переходе по хешу. */
-    .eda-panel {
-      scroll-margin-top: calc(var(--nav-h) + var(--space-10));
-    }
-
-    .eda-panel > section:first-child h2 {
-      margin-top: 0;
-    }
-
-    /* Узкий экран: меню возвращается наверх горизонтальной полосой. */
-    @media (max-width: 860px) {
-      .eda-body {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-4);
-      }
-
-      .eda-tabs {
-        top: var(--nav-h);
-        z-index: var(--z-sticky);
-        margin-inline: calc(-1 * var(--space-5));
-        padding-inline: var(--space-5);
-        background: var(--background-primary);
-        border-bottom: 1px solid var(--border-color);
-      }
-
-      .eda-tablist {
-        flex-direction: row;
-        gap: var(--space-1);
-        overflow-x: auto;
-        scrollbar-width: none;
-        border-left: 0;
-      }
-
-      .eda-tablist::-webkit-scrollbar {
-        display: none;
-      }
-
-      .eda-tab {
-        flex: none;
-        margin-left: 0;
-        padding: var(--space-3) var(--space-3) calc(var(--space-3) - 2px);
-        white-space: nowrap;
-        border-left: 0;
-        border-bottom: 2px solid transparent;
-        border-radius: 0;
-      }
-
-      .eda-tab[aria-selected="true"] {
-        border-bottom-color: var(--text-accent);
-      }
-    }
-
-    /* Печать и «поделиться ссылкой» должны отдавать всё, а не одну вкладку. */
-    @media print {
-      .eda-tabs {
-        display: none;
-      }
-
-      .eda-panel[hidden] {
-        display: block !important;
-      }
     }
 
     .eda-hist {
