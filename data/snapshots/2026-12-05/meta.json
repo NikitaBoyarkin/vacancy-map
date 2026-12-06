@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-05",
+  "query": "(\"продуктовый аналитик\" OR \"аналитик данных\" OR \"product analyst\" OR \"data analyst\" OR \"аналитик продукта\" OR \"BI аналитик\" OR \"веб-аналитик\" OR \"продуктовый аналитик данных\" OR \"маркетинговый аналитик\" OR \"marketing analyst\" OR \"marketing data analyst\" OR \"аналитик маркетинга\" OR \"маркетинг-аналитик\" OR \"growth analyst\" OR \"аналитик роста\" OR \"cjm аналитик\" OR \"аналитик клиентского опыта\" OR \"BI-аналитик\" OR \"BI-разработчик\" OR \"BI разработчик\" OR \"BI analyst\" OR \"аналитик BI\" OR \"руководитель продуктовой аналитики\" OR \"лид продуктовой аналитики\" OR \"team lead product analytics\" OR \"head of product analytics\" OR \"product data analyst\" OR \"web analyst\")",
+  "periodTotals": {
+    "1": null,
+    "3": null,
+    "7": null,
+    "30": null
+  },
+  "flow": []
+}
