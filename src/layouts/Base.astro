@@ -23,6 +23,18 @@ interface Props {
   ogImage?: string;
   /** Alt text for the OG image; defaults to the site-wide line. */
   ogImageAlt?: string;
+  /**
+   * Дополнительные свойства pageview. `page_type` и `vacancy_id` скрипт
+   * выводит из пути сам; здесь — то, чего в адресе нет: название, компания,
+   * город и роль вакансии.
+   */
+  analytics?: {
+    pageType?: string;
+    vacancyTitle?: string;
+    vacancyRole?: string;
+    vacancyCity?: string;
+    vacancyCompany?: string;
+  };
 }
 
 const {
@@ -35,6 +47,7 @@ const {
   ogType = "website",
   ogImage: ogImagePath = "/og/cover.png",
   ogImageAlt = "Карта вакансий аналитиков: снимок hh.ru",
+  analytics,
 } = Astro.props;
 
 const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
@@ -46,6 +59,23 @@ const canonical = new URL(base + path, site).href;
 const ogImage = new URL(`${base}${ogImagePath}`, site).href;
 
 const snapshot = stats().generated;
+
+/**
+ * Свойства, которые страница знает о себе и которых нет в адресе. `page_type`
+ * и `vacancy_id` дописывает `analytics.ts` из пути — так новый шаблон не может
+ * «забыть» их передать. Пустые значения отбрасываются: в PostHog пустое
+ * свойство хуже отсутствующего.
+ */
+const analyticsProps = Object.fromEntries(
+  Object.entries({
+    page_type: analytics?.pageType,
+    vacancy_title: analytics?.vacancyTitle,
+    vacancy_role: analytics?.vacancyRole,
+    vacancy_city: analytics?.vacancyCity,
+    vacancy_company: analytics?.vacancyCompany,
+    snapshot,
+  }).filter(([, value]) => value !== undefined && value !== ""),
+);
 
 // Dataset is the truth only for the map and /eda/: those two publish the
 // snapshot itself. Every other page is a different kind of thing (a posting,
@@ -145,5 +175,18 @@ const blocks = Array.isArray(jsonLd)
         </footer>
       )
     }
+    {/* Свойства страницы для `analytics.ts`. JSON в `<script>` — единственный
+        способ отдать их без инлайна в логику; `<` экранируется, иначе название
+        вакансии с `</script>` закрыло бы документ раньше времени. */}
+    <script
+      type="application/json"
+      id="analytics-config"
+      is:inline
+      set:html={JSON.stringify(analyticsProps).replace(/</g, "\\u003c")}
+    ></script>
+    <script>
+      import { initAnalytics } from "../scripts/analytics.ts";
+      initAnalytics();
+    </script>
   </body>
 </html>

@@ -30,6 +30,11 @@ import {
 } from "../lib/compare";
 import { companiesWithContacts } from "../lib/contacts";
 import { salaryStats } from "../lib/aggregates";
+import {
+  captureFiltersApplied,
+  captureVacancyCardOpened,
+  captureVacancySaved,
+} from "./analytics";
 
 const $ = (id) => document.getElementById(id);
 const fmt = new Intl.NumberFormat("ru-RU");
@@ -548,7 +553,7 @@ function resetFilters() {
   updateSalaryLabel();
   document.querySelectorAll(".chip").forEach((chip) => chip.setAttribute("aria-pressed", "false"));
   applyFilters();
-  syncQuery();
+  syncQuery(true, "reset");
   fitWorld(true);
 }
 
@@ -627,7 +632,22 @@ function vacancyCard(point) {
   card.className = "card";
   card.dataset.id = String(point.id);
   card.setAttribute("aria-current", String(state.selected === point));
-  card.addEventListener("click", () => select(point, true));
+  card.addEventListener("click", () => {
+    // Карточка — второй вход в ту же вакансию, что и маркер; `source`
+    // разделяет «нашли в списке» и «ткнули в точку».
+    captureVacancyCardOpened(
+      {
+        id: point.id,
+        name: point.name,
+        company: point.company,
+        city: state.cities[point.city]?.[0],
+        role: state.roleNames[point.role],
+        workplace: point.workplace,
+      },
+      "list",
+    );
+    select(point, true);
+  });
   card.addEventListener("pointerenter", () => setCardHover(point));
   card.addEventListener("pointerleave", () => clearCardHover(point));
   // Фокус с клавиатуры подсвечивает так же, как курсор: список листают
@@ -1184,7 +1204,11 @@ function select(point, recenter) {
     point.from || point.to
       ? `${point.from ? "от " + fmt.format(point.from) : ""}${point.from && point.to ? " " : ""}${point.to ? "до " + fmt.format(point.to) : ""}\u00a0₽`
       : "";
-  $("d-link").href = point.url || "#";
+  const outbound = $("d-link");
+  outbound.href = point.url || "#";
+  // id уезжает в data-атрибут: делегированный обработчик в analytics.ts читает
+  // его и привязывает клик к вакансии, ничего не зная о `state`.
+  outbound.dataset.vacancyId = String(point.id);
   // Фильтры карты едут в ссылку: иначе возврат «К карте» открывал пустую карту
     // и человек терял срез, к которому шёл (role/city/exp/min/max/sort).
     const from = location.search ? `?from=${encodeURIComponent(location.search)}` : "";
@@ -1220,17 +1244,40 @@ function openFromHash() {
   if (point) select(point, true);
 }
 
+/* Снимок фильтров для аналитики: индексы превращаются в те подписи, которые
+ * человек видит на чипах, — «данные», «3–6 лет», «удалённо». Считать их потом
+ * из URL пришлось бы тем же кодом, только в SQL. */
+function filterProps(cause) {
+  return {
+    cause,
+    city: state.city,
+    roles: [...state.roles].map((index) => state.roleNames[index]),
+    experience: [...state.exp].map((index) => state.experienceMeta[index]),
+    formats: [...state.formats],
+    salary_min: state.salaryMin,
+    salary_max: state.salaryMax,
+    salary_only: state.salaryOnly,
+    shortlist_only: state.shortlistOnly,
+    sort: state.sort,
+    group: state.group,
+    query: state.query.trim().slice(0, 80),
+    results: state.filtered.length,
+    total: state.points.length,
+  };
+}
+
 /* Поиск шарится ссылкой: `?q=` рядом с `?city=`.
  *
  * `push` — для дискретных действий (чип, селект, чекбокс): фильтр становится
  * шагом истории, и «Назад» его отменяет, как ожидает человек. Для
  * непрерывных (печать в поиске, ползунок вилки) — `replaceState`, иначе один
  * запрос из десяти букв оставляет десять записей. */
-function syncQuery(push = true) {
+function syncQuery(push = true, cause = "filter") {
   const search = buildQueryString(state, location.search);
   const url = `${location.pathname}${search ? `?${search}` : ""}${location.hash}`;
   if (push) history.pushState(null, "", url);
   else history.replaceState(null, "", url);
+  captureFiltersApplied(filterProps(cause));
 }
 
 function updateSalaryLabel() {
@@ -1247,7 +1294,7 @@ function clearQuery() {
   state.query = "";
   $("search").value = "";
   applyFilters();
-  syncQuery(false);
+  syncQuery(false, "search_clear");
 }
 
 function restoreFromUrl() {
@@ -1481,7 +1528,7 @@ function bindUi() {
     clearTimeout(searchTimer);
     searchTimer = window.setTimeout(() => {
       applyFilters();
-      syncQuery(false);
+      syncQuery(false, "search");
     }, 90);
   });
 
@@ -1549,7 +1596,7 @@ function bindUi() {
         if (pressed) set.delete(value);
         else set.add(value);
         applyFilters();
-        syncQuery();
+        syncQuery(true, "chip");
       });
     });
   }
@@ -1557,17 +1604,17 @@ function bindUi() {
   $("salary-only").addEventListener("change", (event) => {
     state.salaryOnly = event.target.checked;
     applyFilters();
-    syncQuery();
+    syncQuery(true, "salary_only");
   });
   $("shortlist-only").addEventListener("change", (event) => {
     state.shortlistOnly = event.target.checked;
     applyFilters();
-    syncQuery();
+    syncQuery(true, "shortlist_only");
   });
   $("city").addEventListener("change", (event) => {
     state.city = event.target.value;
     applyFilters();
-    syncQuery();
+    syncQuery(true, "city");
     if (state.city) zoomToCity(state.city);
     else fitWorld(true);
   });
@@ -1586,20 +1633,20 @@ function bindUi() {
       }
       updateSalaryLabel();
       applyFilters();
-      syncQuery(false);
+      syncQuery(false, "salary");
     });
   }
 
   $("sort").addEventListener("change", (event) => {
     state.sort = isSortKey(event.target.value) ? event.target.value : "relevance";
     applyFilters();
-    syncQuery();
+    syncQuery(true, "sort");
   });
 
   $("group").addEventListener("change", (event) => {
     state.group = isGroupKey(event.target.value) ? event.target.value : "none";
     applyFilters();
-    syncQuery();
+    syncQuery(true, "group");
   });
 
   $("reset").addEventListener("click", resetFilters);
@@ -1626,6 +1673,7 @@ function bindUi() {
     if (state.saved.has(id)) state.saved.delete(id);
     else state.saved.add(id);
     persist();
+    captureVacancySaved(id, state.saved.has(id));
     select(state.selected, false);
   });
 
@@ -1863,6 +1911,17 @@ function centeredMarker() {
 
 function activate(marker) {
   if (marker.type === "point") {
+    captureVacancyCardOpened(
+      {
+        id: marker.point.id,
+        name: marker.point.name,
+        company: marker.point.company,
+        city: state.cities[marker.point.city]?.[0],
+        role: state.roleNames[marker.point.role],
+        workplace: marker.point.workplace,
+      },
+      "marker",
+    );
     select(marker.point, false);
   } else if (marker.type === "cluster") {
     zoomAt(2.2, marker.x, marker.y);

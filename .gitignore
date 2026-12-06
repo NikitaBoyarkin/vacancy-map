@@ -11,3 +11,9 @@ __pycache__/
 node_modules/
 .astro/
 .DS_Store
+
+# Аналитика: ключ PostHog живёт только здесь (`docs/` собран с ним, но исходник
+# без него собирается и работает). `.env.example` — шаблон, его коммитим.
+.env
+.env.*
+!.env.example
