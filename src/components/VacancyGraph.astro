@@ -52,6 +52,10 @@ const {
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const href = (url: string) => (url.startsWith("http") ? url : `${base}${url}`);
 
+/** Латеральные рёбра есть только у графа рынка: у графа вакансий фильтр
+ *  нечего скрывать, поэтому переключатель не рендерится. */
+const hasSignal = graph.links.some((link) => link.type === "signal");
+
 const nodes = graph.nodes as (GraphNode & { x: number; y: number })[];
 const nodeById = new Map(nodes.map((node) => [node.id, node]));
 const colorOf = (node: GraphNode) =>
@@ -128,6 +132,7 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
         autocomplete="off"
         data-vg-search
       />
+      <span class="vg-count" data-vg-count title="Совпадений в поиске" aria-hidden="true"></span>
     </label>
 
     <div class="vg-legend" role="group" aria-label="Легенда графа">
@@ -144,9 +149,59 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
     </div>
 
     <div class="vg-controls" role="group" aria-label="Управление графом">
-      <button type="button" class="vg-btn" data-vg-action="zoom-in" aria-label="Приблизить">+</button>
-      <button type="button" class="vg-btn" data-vg-action="zoom-out" aria-label="Отдалить">−</button>
-      <button type="button" class="vg-btn" data-vg-action="reset" aria-label="Сбросить масштаб">⟲</button>
+      <button
+        type="button"
+        class="vg-btn vg-btn-text"
+        data-vg-action="focus"
+        aria-pressed="false"
+        title="Фокус: подсветить узел и его связи при наведении"
+        aria-label="Фокус: подсветить узел и его связи при наведении"
+      >Фокус</button>
+
+      {
+        hasSignal && (
+          <label class="vg-toggle" title="Скрыть связи, посчитанные по вакансиям">
+            <input type="checkbox" checked data-vg-edge="signal" />
+            <span>Связи по вакансиям</span>
+          </label>
+        )
+      }
+
+      <button type="button" class="vg-btn" data-vg-action="zoom-in" aria-label="Приблизить" title="Приблизить">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <circle cx="8" cy="8" r="5.4"></circle>
+          <path d="M8 5.5v5M5.5 8h5"></path>
+        </svg>
+      </button>
+      <button type="button" class="vg-btn" data-vg-action="zoom-out" aria-label="Отдалить" title="Отдалить">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <circle cx="8" cy="8" r="5.4"></circle>
+          <path d="M5.5 8h5"></path>
+        </svg>
+      </button>
+      <button type="button" class="vg-btn" data-vg-action="reset" aria-label="Сбросить масштаб и положение" title="Сбросить масштаб и положение">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path d="M13.4 8a5.4 5.4 0 1 1-5.4-5.4c1.5 0 2.9.6 3.9 1.6L13.4 5.6"></path>
+          <path d="M13.4 2.6v3h-3"></path>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="vg-btn"
+        data-vg-action="fullscreen"
+        aria-pressed="false"
+        aria-label="Во весь экран"
+        title="Во весь экран"
+        data-label-fs="Во весь экран"
+        data-label-fs-exit="Выйти из полноэкранного режима"
+      >
+        <svg class="vg-icon-expand" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path d="M2.6 6V2.6H6M10 2.6h3.4V6M13.4 10v3.4H10M6 13.4H2.6V10"></path>
+        </svg>
+        <svg class="vg-icon-collapse" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path d="M6 2.6V6H2.6M10 2.6V6h3.4M13.4 10H10v3.4M6 10H2.6v3.4"></path>
+        </svg>
+      </button>
     </div>
   </div>
 
@@ -229,7 +284,10 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
 
     <div class="vg-tip" data-vg-tip hidden></div>
     <p class="visually-hidden" data-vg-live aria-live="polite"></p>
-    <p class="vg-hint">Колесо или пинч — масштаб, перетаскивание — сдвиг. Клик по узлу открывает страницу.</p>
+    <p class="vg-hint">
+      Колесо или пинч — масштаб, перетаскивание — сдвиг, двойной клик — сброс. Enter в
+      поиске переходит по совпадениям. Клик по узлу открывает страницу.
+    </p>
   </div>
 
   <details class="vg-index">
@@ -280,6 +338,13 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
     background: var(--surface-secondary);
   }
 
+  .vg-search {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
   .vg-search input {
     width: min(22rem, 60vw);
     padding: 0.5rem 0.7rem;
@@ -294,6 +359,17 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
   .vg-search input:focus-visible {
     outline: 2px solid var(--border-active);
     outline-offset: 2px;
+  }
+
+  /* Счётчик живёт рядом с полем и не двигает макет: ширина зарезервирована
+     под самую длинную форму («704 из 704»), иначе строка управления прыгает
+     на каждом введённом символе. */
+  .vg-count {
+    min-width: 5.5rem;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .vg-legend {
@@ -331,24 +407,121 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
 
   .vg-controls {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.25rem;
+    align-items: center;
   }
 
   .vg-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 2rem;
     height: 2rem;
+    padding: 0;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-full, 999px);
     background: var(--card-background);
     color: var(--text-normal);
+    font: inherit;
     font-size: 1rem;
     line-height: 1;
     cursor: pointer;
+    transition:
+      color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease;
+  }
+
+  .vg-btn svg {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Кнопка-слово: у «Фокуса» нет общепонятного значка, поэтому подпись
+     честнее пиктограммы. */
+  .vg-btn-text {
+    width: auto;
+    padding: 0 0.75rem;
+    font-size: 0.78rem;
   }
 
   .vg-btn:hover {
     border-color: var(--border-active);
     color: var(--text-accent);
+  }
+
+  .vg-btn:focus-visible {
+    outline: 2px solid var(--text-accent);
+    outline-offset: 2px;
+  }
+
+  .vg-btn[aria-pressed="true"] {
+    color: var(--text-accent);
+    border-color: var(--border-active);
+    background: color-mix(in srgb, var(--text-accent) 12%, var(--card-background));
+  }
+
+  .vg-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .vg-toggle input {
+    accent-color: var(--text-accent);
+  }
+
+  /* Значок «во весь экран» меняется на «свернуть» по состоянию корня —
+     кнопка одна, и её `aria-pressed` совпадает с классом. */
+  .vg-icon-collapse {
+    display: none;
+  }
+
+  .vg.is-fullscreen .vg-icon-expand {
+    display: none;
+  }
+
+  .vg.is-fullscreen .vg-icon-collapse {
+    display: inline;
+  }
+
+  /* Полноэкранный режим — не браузерный Fullscreen API: тот требует жеста и
+     разрешения, а читателю нужен просто граф на весь экран и Esc на выход. */
+  .vg.is-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-dialog);
+    display: flex;
+    flex-direction: column;
+    border: 0;
+    border-radius: 0;
+    background: var(--background-primary);
+  }
+
+  .vg.is-fullscreen .vg-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  .vg.is-fullscreen .vg-svg {
+    max-height: none;
+    height: 100%;
+  }
+
+  .vg.is-fullscreen .vg-hint,
+  .vg.is-fullscreen .vg-index {
+    display: none;
   }
 
   .vg-stage {
@@ -391,6 +564,12 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
 
   .vg-edge[data-dim="1"] {
     opacity: 0.08;
+  }
+
+  /* Фильтр «Связи по вакансиям»: рёбра скрыты, но остаются в DOM — снять
+     галочку дешевле, чем пересобирать SVG. */
+  .vg-edge[data-muted="1"] {
+    opacity: 0;
   }
 
   .vg-node {
@@ -458,6 +637,44 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
 
   .vg-node[data-dim="1"] {
     opacity: 0.12;
+  }
+
+  /* Совпадение поиска подписано, даже если узел не хаб: иначе «найдено 12»
+     отвечает числом, но не говорит, какие именно. */
+  .vg-node[data-hit="1"] .vg-label {
+    opacity: 1;
+  }
+
+  /* Фокус: узел и его соседи по одному шагу. Гасим и узлы, и рёбра, чтобы
+     на 700 листьях было видно именно окружение, а не весь сектор. */
+  .vg[data-focus-mode="1"] .vg-node[data-focus="0"] {
+    opacity: 0.1;
+  }
+
+  .vg[data-focus-mode="1"] .vg-edge[data-focus="0"] {
+    opacity: 0.04;
+  }
+
+  .vg[data-focus-mode="1"] .vg-node[data-focus="1"] .vg-label {
+    opacity: 1;
+  }
+
+  /* Центрированный поиском узел коротко пульсирует: без этого Enter лишь
+     сдвигал камеру, и было непонятно, куда смотреть. */
+  .vg-node.is-flash .vg-ring {
+    animation: vg-flash 0.9s var(--ease-out) 2;
+  }
+
+  @keyframes vg-flash {
+    0%,
+    100% {
+      stroke: var(--card-background);
+    }
+    40% {
+      stroke: var(--text-accent);
+      stroke-width: 3;
+      filter: drop-shadow(0 0 8px color-mix(in srgb, var(--text-accent) 70%, transparent));
+    }
   }
 
   .vg-node[data-hidden="1"] {
@@ -559,19 +776,40 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       order: 3;
       width: 100%;
     }
+    .vg-search {
+      flex: 1 1 100%;
+      order: 1;
+    }
     .vg-search input {
       width: 100%;
+      min-width: 0;
     }
-    .vg-search {
-      flex: 1;
+    .vg-count {
+      min-width: 0;
+    }
+    .vg-controls {
+      order: 2;
+      width: 100%;
+    }
+    .vg-toggle span {
+      /* На узком экране подпись фильтра занимает строку целиком; короткая
+         форма всё равно читается рядом с галочкой. */
+      max-width: 12rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .vg-svg {
       max-height: 64vh;
+    }
+    .vg.is-fullscreen .vg-svg {
+      max-height: none;
     }
   }
 </style>
 
 <script>
+  import { clampPan, nextMatchIndex } from "../lib/graph-view";
+
   type Viewer = {
     root: HTMLElement;
     svg: SVGSVGElement;
@@ -595,6 +833,7 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
     const tip = root.querySelector<HTMLElement>("[data-vg-tip]");
     const live = root.querySelector<HTMLElement>("[data-vg-live]");
     const search = root.querySelector<HTMLInputElement>("[data-vg-search]");
+    const count = root.querySelector<HTMLElement>("[data-vg-count]");
     if (!svg || !viewport || !stage) return;
 
     const searchText = new Map<string, string>();
@@ -618,7 +857,32 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       edges: [...root.querySelectorAll<SVGLineElement>(".vg-edge")],
     };
 
+    // Соседство по одному шагу для режима «Фокус». Считается один раз на
+    // инициализацию из тех же рёбер, что уже в DOM: второй источник связей
+    // разошёлся бы с картинкой при первой же правке данных.
+    const adjacency = new Map<string, Set<string>>();
+    const neighbours = (id: string) => {
+      let set = adjacency.get(id);
+      if (!set) {
+        set = new Set<string>();
+        adjacency.set(id, set);
+      }
+      return set;
+    };
+    for (const edge of viewer.edges) {
+      const source = edge.dataset.sid ?? "";
+      const target = edge.dataset.tid ?? "";
+      if (!source || !target) continue;
+      neighbours(source).add(target);
+      neighbours(target).add(source);
+    }
+
+    /** Единственная запись трансформации: `clampPan` не даёт утащить граф за
+     *  кадр, поэтому пустой сцены после резкого жеста не бывает. */
     const apply = () => {
+      const pan = clampPan(viewer.tx, viewer.ty, viewer.k, viewer.worldW, viewer.worldH);
+      viewer.tx = pan.tx;
+      viewer.ty = pan.ty;
       viewport.setAttribute(
         "transform",
         `translate(${viewer.tx.toFixed(2)} ${viewer.ty.toFixed(2)}) scale(${viewer.k.toFixed(3)})`,
@@ -633,10 +897,17 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       apply();
     };
 
+    const resetView = () => {
+      viewer.k = 1;
+      viewer.tx = 0;
+      viewer.ty = 0;
+      apply();
+    };
+
     const centerOn = (node: HTMLElement) => {
       const nx = Number(node.dataset.x ?? 0);
       const ny = Number(node.dataset.y ?? 0);
-      viewer.k = 1.8;
+      viewer.k = Math.max(viewer.k, 1.8);
       viewer.tx = viewer.worldW / 2 - nx * viewer.k;
       viewer.ty = viewer.worldH / 2 - ny * viewer.k;
       apply();
@@ -656,6 +927,14 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       },
       { passive: false },
     );
+
+    // Двойной клик по фону возвращает масштаб: на увеличенном графе это
+    // быстрее, чем искать кнопку сброса в панели.
+    stage.addEventListener("dblclick", (event) => {
+      const target = event.target as Element | null;
+      if (target?.closest?.(".vg-node")) return;
+      resetView();
+    });
 
     // Панорамирование и пинч. Порог в 4px отделяет клик по узлу от
     // перетаскивания: иначе любое микро-движение открывало бы ссылку.
@@ -744,6 +1023,12 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
     };
     stage.addEventListener("pointerup", endDrag);
     stage.addEventListener("pointercancel", endDrag);
+    // Перетаскивание, начатое на узле-ссылке, браузер трактует как нативный
+    // drag ссылки: жест перестаёт быть паном, а под курсором едет призрак
+    // адреса. Гасим только drag — клик по узлу остаётся переходом.
+    stage.addEventListener("dragstart", (event) => {
+      if ((event.target as Element | null)?.closest?.(".vg-node")) event.preventDefault();
+    });
     stage.addEventListener("click", (event) => {
       if (moved) {
         event.preventDefault();
@@ -751,21 +1036,67 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       }
     });
 
+    // ---------- Кнопки панели ----------
+
+    const fullscreenButton = root.querySelector<HTMLButtonElement>('[data-vg-action="fullscreen"]');
+    const setFullscreen = (on: boolean) => {
+      root.classList.toggle("is-fullscreen", on);
+      // Фон не должен скроллиться под графом: иначе колесо уводит страницу
+      // вместо камеры.
+      document.documentElement.style.overflow = on ? "hidden" : "";
+      if (!fullscreenButton) return;
+      fullscreenButton.setAttribute("aria-pressed", String(on));
+      const label = on ? fullscreenButton.dataset.labelFsExit : fullscreenButton.dataset.labelFs;
+      if (label) {
+        fullscreenButton.setAttribute("aria-label", label);
+        fullscreenButton.setAttribute("title", label);
+      }
+    };
+
     root.querySelectorAll<HTMLElement>("[data-vg-action]").forEach((button) => {
       button.addEventListener("click", () => {
         const action = button.dataset.vgAction;
         if (action === "zoom-in") setZoom(viewer.k * 1.35, viewer.worldW / 2, viewer.worldH / 2);
         else if (action === "zoom-out") setZoom(viewer.k / 1.35, viewer.worldW / 2, viewer.worldH / 2);
-        else {
-          viewer.k = 1;
-          viewer.tx = 0;
-          viewer.ty = 0;
-          apply();
-        }
+        else if (action === "fullscreen") setFullscreen(!root.classList.contains("is-fullscreen"));
+        else resetView();
       });
     });
 
-    // Легенда: скрывает группу узлов и все рёбра, касающиеся её.
+    // ---------- Фокус: узел и его соседи ----------
+
+    let focusMode = false;
+    const clearFocus = () => {
+      root.dataset.focusMode = "0";
+      for (const node of viewer.nodes) delete node.dataset.focus;
+      for (const edge of viewer.edges) delete edge.dataset.focus;
+    };
+    const setFocus = (id: string) => {
+      if (!focusMode || !id) return;
+      root.dataset.focusMode = "1";
+      const near = adjacency.get(id) ?? new Set<string>();
+      for (const node of viewer.nodes) {
+        const key = node.dataset.id ?? "";
+        node.dataset.focus = key === id || near.has(key) ? "1" : "0";
+      }
+      for (const edge of viewer.edges) {
+        edge.dataset.focus = edge.dataset.sid === id || edge.dataset.tid === id ? "1" : "0";
+      }
+    };
+    const focusButton = root.querySelector<HTMLButtonElement>('[data-vg-action="focus"]');
+    focusButton?.addEventListener("click", () => {
+      focusMode = !focusMode;
+      focusButton.setAttribute("aria-pressed", String(focusMode));
+      if (!focusMode) clearFocus();
+      if (live) {
+        live.textContent = focusMode
+          ? "Режим фокуса включён: наведите на узел, чтобы увидеть его связи"
+          : "Режим фокуса выключен";
+      }
+    });
+
+    // ---------- Легенда ----------
+
     const legendInputs = [...root.querySelectorAll<HTMLInputElement>("[data-vg-group]")];
     const updateVisibility = () => {
       viewer.hidden.clear();
@@ -782,15 +1113,51 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       updateSearch();
     };
 
-    // Поиск: гасит всё, что не совпало. Enter центрирует первый результат.
+    // ---------- Фильтр латеральных рёбер ----------
+
+    const edgeFilter = root.querySelector<HTMLInputElement>("[data-vg-edge]");
+    const applyEdgeFilter = () => {
+      const hide = !edgeFilter || !edgeFilter.checked;
+      for (const edge of viewer.edges) {
+        edge.dataset.muted = hide && edge.classList.contains("is-signal") ? "1" : "0";
+      }
+    };
+    edgeFilter?.addEventListener("change", applyEdgeFilter);
+
+    // ---------- Поиск: счётчик, подсветка подписей, Enter по кругу ----------
+
+    const labelOf = (node: HTMLElement) =>
+      node.getAttribute("aria-label") ?? node.querySelector("title")?.textContent ?? "";
+
+    const setCount = (text: string) => {
+      if (count) count.textContent = text;
+    };
+
     let matches: HTMLElement[] = [];
+    let matchIndex = -1;
+    let flashNode: HTMLElement | null = null;
+    let flashTimer = 0;
+
+    const flash = (node: HTMLElement) => {
+      flashNode?.classList.remove("is-flash");
+      window.clearTimeout(flashTimer);
+      flashNode = node;
+      node.classList.add("is-flash");
+      flashTimer = window.setTimeout(() => node.classList.remove("is-flash"), 1900);
+    };
+
     const updateSearch = () => {
       const query = (search?.value ?? "").trim().toLowerCase();
+      matchIndex = -1;
       if (!query) {
         matches = [];
-        for (const node of viewer.nodes) node.dataset.dim = "0";
+        for (const node of viewer.nodes) {
+          node.dataset.dim = "0";
+          delete node.dataset.hit;
+        }
         for (const edge of viewer.edges) edge.dataset.dim = "0";
         if (live) live.textContent = "";
+        setCount("");
         return;
       }
       const dim = new Map<string, boolean>();
@@ -799,6 +1166,8 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
         const hidden = node.dataset.hidden === "1";
         const hit = !hidden && (searchText.get(node.dataset.id ?? "") ?? "").includes(query);
         node.dataset.dim = hit ? "0" : "1";
+        if (hit) node.dataset.hit = "1";
+        else delete node.dataset.hit;
         dim.set(node.dataset.id ?? "", !hit);
         if (hit) matches.push(node);
       }
@@ -809,29 +1178,43 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
         const off = edge.dataset.off === "1" || dimmed;
         edge.dataset.dim = off ? "1" : "0";
       }
-      if (live) live.textContent = matches.length ? `Совпадений: ${matches.length}` : "Ничего не найдено";
+      setCount(matches.length ? `${matches.length} из ${viewer.nodes.length}` : "0");
+      if (live) {
+        live.textContent = matches.length
+          ? `Совпадений: ${matches.length}. Enter — перейти к первому`
+          : "Ничего не найдено";
+      }
+    };
+
+    const jumpToMatch = (step: number) => {
+      if (!matches.length) return;
+      matchIndex = nextMatchIndex(matchIndex, matches.length, step);
+      const target = matches[matchIndex];
+      centerOn(target);
+      flash(target);
+      setCount(`${matchIndex + 1} из ${matches.length}`);
+      if (live) live.textContent = `Совпадение ${matchIndex + 1} из ${matches.length}: ${labelOf(target)}`;
     };
 
     search?.addEventListener("input", updateSearch);
     search?.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && matches.length > 0) {
         event.preventDefault();
-        centerOn(matches[0]);
+        jumpToMatch(event.shiftKey ? -1 : 1);
       }
       if (event.key === "Escape") {
+        event.preventDefault();
         search.value = "";
         updateSearch();
         search.blur();
       }
     });
 
-    // Подсказка: нативный <title> есть всегда, но он медленный; дублируем.
+    // ---------- Подсказка ----------
+
     const showTip = (node: HTMLElement, clientX: number, clientY: number) => {
       if (!tip) return;
-      const label =
-        node.getAttribute("aria-label") ??
-        node.querySelector("title")?.textContent ??
-        "";
+      const label = labelOf(node);
       const [titleText, ...rest] = label.split(" — ");
       // textContent, не innerHTML: название компании приходит из выдачи hh и
       // не должно уметь вставлять разметку.
@@ -857,17 +1240,41 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       node.addEventListener("pointerenter", (event) => {
         if (node.dataset.hidden === "1") return;
         showTip(node, (event as PointerEvent).clientX, (event as PointerEvent).clientY);
+        if (focusMode) setFocus(node.dataset.id ?? "");
       });
-      node.addEventListener("pointerleave", hideTip);
+      node.addEventListener("pointerleave", () => {
+        hideTip();
+        if (focusMode) clearFocus();
+      });
       node.addEventListener("focus", () => {
         const rect = node.getBoundingClientRect();
         showTip(node, rect.left + rect.width / 2, rect.top);
+        if (focusMode) setFocus(node.dataset.id ?? "");
       });
-      node.addEventListener("blur", hideTip);
+      node.addEventListener("blur", () => {
+        hideTip();
+        if (focusMode) clearFocus();
+      });
+    });
+
+    // Esc: сначала уводит из полноэкранного режима, потом чистит поиск.
+    // Один слушатель на документ: два графа на странице не должны спорить.
+    window.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      if (root.classList.contains("is-fullscreen")) {
+        setFullscreen(false);
+        fullscreenButton?.focus();
+        return;
+      }
+      if (search && search.value && root.contains(document.activeElement)) {
+        search.value = "";
+        updateSearch();
+      }
     });
 
     legendInputs.forEach((input) => input.addEventListener("change", updateVisibility));
     updateVisibility();
+    applyEdgeFilter();
     apply();
   }
 
