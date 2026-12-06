@@ -11,19 +11,8 @@
  * подписаны только на hover/focus: 60 подписей на дуге и 704 названия
  * вакансий превратили бы карту в кашу.
  */
-import {
-  KIND_COLORS,
-  ROLE_COLORS,
-  type GraphData,
-  type GraphNode,
-} from "../lib/vacancy-graph";
-
-export interface LegendItem {
-  key: string;
-  label: string;
-  color: string;
-  count: number;
-}
+import type { GraphData, GraphNode } from "../lib/vacancy-graph";
+import { type LegendItem, filterKeyOf, nodeColor } from "../lib/graph-filters";
 
 interface Props {
   graph: GraphData;
@@ -58,11 +47,7 @@ const hasSignal = graph.links.some((link) => link.type === "signal");
 
 const nodes = graph.nodes as (GraphNode & { x: number; y: number })[];
 const nodeById = new Map(nodes.map((node) => [node.id, node]));
-const colorOf = (node: GraphNode) =>
-  legend.find((item) => item.key === node.group)?.color ??
-  ROLE_COLORS[node.group] ??
-  KIND_COLORS[node.kind] ??
-  "#8fa3b8";
+const colorOf = (node: GraphNode) => nodeColor(node, legend);
 
 const radiusOf = (node: GraphNode) => node.size ?? (node.kind === "vacancy" ? 2.6 : 6);
 const maxRadius = Math.max(
@@ -118,6 +103,10 @@ const indexGroups = legend.map((item) => ({
   nodes: nodes.filter((node) => node.group === item.key),
 }));
 
+/** Узел → значение фильтра. Пустая строка — узел не фильтруется (корень, оси).
+ *  Сама панель фильтров живёт в левой колонке разделов (`GraphFilters`). */
+const filterKeyById = new Map(nodes.map((node) => [node.id, filterKeyOf(node)]));
+
 const counts = legend.map((item) => `${item.label}: ${item.count}`).join(", ");
 const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${counts}.`;
 ---
@@ -134,19 +123,6 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       />
       <span class="vg-count" data-vg-count title="Совпадений в поиске" aria-hidden="true"></span>
     </label>
-
-    <div class="vg-legend" role="group" aria-label="Легенда графа">
-      {
-        legend.map((item) => (
-          <label class="vg-legend-item">
-            <input type="checkbox" checked data-vg-group={item.key} />
-            <i style={`background:${item.color}`} aria-hidden="true"></i>
-            <span>{item.label}</span>
-            <b>{item.count}</b>
-          </label>
-        ))
-      }
-    </div>
 
     <div class="vg-controls" role="group" aria-label="Управление графом">
       <button
@@ -255,6 +231,7 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
                   href={href(node.url)}
                   data-group={node.group}
                   data-kind={node.kind}
+                  data-fkey={filterKeyById.get(node.id) || undefined}
                   data-x={node.x}
                   data-y={node.y}
                   data-id={node.id}
@@ -372,42 +349,12 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
     white-space: nowrap;
   }
 
-  .vg-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-left: auto;
-  }
-
-  .vg-legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-size: 0.78rem;
-    color: var(--text-muted);
-    cursor: pointer;
-  }
-
-  .vg-legend-item input {
-    accent-color: var(--text-accent);
-  }
-
-  .vg-legend-item i {
-    width: 0.65rem;
-    height: 0.65rem;
-    border-radius: 50%;
-    display: inline-block;
-  }
-
-  .vg-legend-item b {
-    font-variant-numeric: tabular-nums;
-    color: var(--text-muted);
-    font-weight: 500;
-  }
-
+  /* Фильтры живут в левой колонке разделов (`GraphFilters.astro`): тулбар
+     держит только поиск и управление просмотром. */
   .vg-controls {
     display: flex;
     flex-wrap: wrap;
+    margin-left: auto;
     gap: 0.25rem;
     align-items: center;
   }
@@ -771,11 +718,6 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
   }
 
   @media (max-width: 720px) {
-    .vg-legend {
-      margin-left: 0;
-      order: 3;
-      width: 100%;
-    }
     .vg-search {
       flex: 1 1 100%;
       order: 1;
@@ -819,7 +761,6 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
     k: number;
     tx: number;
     ty: number;
-    hidden: Set<string>;
     nodes: HTMLElement[];
     edges: SVGLineElement[];
   };
@@ -834,6 +775,7 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
     const live = root.querySelector<HTMLElement>("[data-vg-live]");
     const search = root.querySelector<HTMLInputElement>("[data-vg-search]");
     const count = root.querySelector<HTMLElement>("[data-vg-count]");
+    const id = root.dataset.vg ?? "";
     if (!svg || !viewport || !stage) return;
 
     const searchText = new Map<string, string>();
@@ -852,7 +794,6 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       k: 1,
       tx: 0,
       ty: 0,
-      hidden: new Set(),
       nodes: [...root.querySelectorAll<HTMLElement>(".vg-node")],
       edges: [...root.querySelectorAll<SVGLineElement>(".vg-edge")],
     };
@@ -1095,23 +1036,70 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       }
     });
 
-    // ---------- Легенда ----------
+    // ---------- Фильтры по осям ----------
 
-    const legendInputs = [...root.querySelectorAll<HTMLInputElement>("[data-vg-group]")];
+    // Панель фильтров живёт в левой колонке разделов (`GraphFilters`), поэтому
+    // ищется по id графа, а не внутри корня. Нет панели — фильтровать нечего.
+    const panel = document.querySelector<HTMLElement>(`[data-vg-filters-for="${id}"]`);
+    // Галочка скрывает значение оси (`data-vg-value` = `data-fkey` узла), а не
+    // весь тип: на рынке 60 компаний, и снять одну дешевле, чем всю ось.
+    const valueInputs = panel ? [...panel.querySelectorAll<HTMLInputElement>("[data-vg-value]")] : [];
+    const axisInputs = panel
+      ? [...panel.querySelectorAll<HTMLInputElement>("[data-vg-axis]:not([data-vg-value])")]
+      : [];
+    const filterState = panel?.querySelector<HTMLElement>("[data-vg-filter-state]") ?? null;
+    const hiddenNodeIds = new Map<string, boolean>();
+    let visibleCount = viewer.nodes.length;
+
+    /** Мастер-галочка: все включены / часть / ни одной. Тристейт показывает
+     *  «часть оси скрыта», иначе «Роли» выглядели бы выключенными целиком. */
+    const syncAxis = (axis: string) => {
+      const master = axisInputs.find((input) => input.dataset.vgAxis === axis);
+      if (!master) return;
+      const values = valueInputs.filter((input) => input.dataset.vgAxis === axis);
+      const on = values.filter((input) => input.checked).length;
+      master.checked = on > 0;
+      master.indeterminate = on > 0 && on < values.length;
+    };
+
     const updateVisibility = () => {
-      viewer.hidden.clear();
-      for (const input of legendInputs) {
-        if (!input.checked) viewer.hidden.add(input.dataset.vgGroup ?? "");
+      const hidden = new Set<string>();
+      for (const input of valueInputs) {
+        if (!input.checked) hidden.add(input.dataset.vgValue ?? "");
       }
+      hiddenNodeIds.clear();
+      visibleCount = 0;
       for (const node of viewer.nodes) {
-        node.dataset.hidden = viewer.hidden.has(node.dataset.group ?? "") ? "1" : "0";
+        const hid = hidden.has(node.dataset.fkey ?? "");
+        hiddenNodeIds.set(node.dataset.id ?? "", hid);
+        node.dataset.hidden = hid ? "1" : "0";
+        if (!hid) visibleCount += 1;
       }
+      // Ребро гаснет, если погас любой из концов: то же правило, что у поиска.
       for (const edge of viewer.edges) {
-        const off = viewer.hidden.has(edge.dataset.s ?? "") || viewer.hidden.has(edge.dataset.t ?? "");
+        const off = hiddenNodeIds.get(edge.dataset.sid ?? "") || hiddenNodeIds.get(edge.dataset.tid ?? "");
         edge.dataset.off = off ? "1" : "0";
+      }
+      for (const axis of new Set(valueInputs.map((input) => input.dataset.vgAxis ?? ""))) syncAxis(axis);
+      if (filterState) {
+        const hiddenCount = viewer.nodes.length - visibleCount;
+        filterState.textContent = hiddenCount ? `скрыто ${hiddenCount}` : "все узлы";
       }
       updateSearch();
     };
+
+    // Мастер-галочка оси ставит и снимает все её значения; конкретные
+    // значения остаются точкой входа для «скрыть только Москву».
+    for (const master of axisInputs) {
+      master.addEventListener("change", () => {
+        const axis = master.dataset.vgAxis ?? "";
+        for (const input of valueInputs) {
+          if (input.dataset.vgAxis === axis) input.checked = master.checked;
+        }
+        updateVisibility();
+      });
+    }
+    valueInputs.forEach((input) => input.addEventListener("change", updateVisibility));
 
     // ---------- Фильтр латеральных рёбер ----------
 
@@ -1178,7 +1166,7 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
         const off = edge.dataset.off === "1" || dimmed;
         edge.dataset.dim = off ? "1" : "0";
       }
-      setCount(matches.length ? `${matches.length} из ${viewer.nodes.length}` : "0");
+      setCount(matches.length ? `${matches.length} из ${visibleCount}` : "0");
       if (live) {
         live.textContent = matches.length
           ? `Совпадений: ${matches.length}. Enter — перейти к первому`
@@ -1272,7 +1260,6 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       }
     });
 
-    legendInputs.forEach((input) => input.addEventListener("change", updateVisibility));
     updateVisibility();
     applyEdgeFilter();
     apply();

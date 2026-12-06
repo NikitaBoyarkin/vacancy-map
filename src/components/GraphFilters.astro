@@ -1,0 +1,281 @@
+---
+/**
+ * Фильтры графа для левой колонки разделов.
+ *
+ * Панель живёт рядом со списком «Рынок / Вакансии / Как читать», а не в
+ * тулбаре своего графа: так фильтры видны вместе с навигацией и не отнимают
+ * высоту у самой карты. `data-vg-filters-for` связывает панель с графом, а
+ * `data-tab-extra` переключает её вместе с вкладкой (`section-tabs.ts`).
+ *
+ * Разметка серверная: без JS это просто список чекбоксов. Клиент графа
+ * (`VacancyGraph.astro`) находит панель по id и применяет фильтр.
+ */
+import { buildGraphFilters, nodeColor, type LegendItem } from "../lib/graph-filters";
+import type { GraphData } from "../lib/vacancy-graph";
+
+interface Props {
+  /** id графа: `market` или `vacancies`. */
+  id: string;
+  graph: GraphData;
+  legend: LegendItem[];
+}
+
+const { id, graph, legend } = Astro.props;
+
+const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
+const filters = buildGraphFilters(graph).map((axis) => ({
+  ...axis,
+  values: axis.values.map((value) => {
+    const node = nodeById.get(value.key);
+    return { ...value, color: node ? nodeColor(node, legend) : "#8fa3b8" };
+  }),
+}));
+---
+
+<div class="graph-filters" data-vg-filters-for={id} data-tab-extra={id}>
+  <details>
+    <summary>
+      <span>Фильтры</span>
+      <span class="graph-filters-state" data-vg-filter-state aria-live="polite">все узлы</span>
+    </summary>
+
+    <div class="graph-filter-groups">
+      {
+        filters.map((axis) => (
+          <fieldset class="graph-filter-group">
+            <legend>
+              {axis.label} <b>{axis.values.length}</b>
+            </legend>
+            <label class="graph-filter-master" title="Показать или скрыть всю ось">
+              <input type="checkbox" checked data-vg-axis={axis.key} />
+              <span>Все</span>
+            </label>
+            <div class="graph-filter-scroll">
+              <ul class="graph-filter-list">
+                {axis.values.map((value) => (
+                  <li>
+                    <label class="graph-filter-value" title={`${value.label} — ${value.count}`}>
+                      <input type="checkbox" checked data-vg-axis={axis.key} data-vg-value={value.key} />
+                      <i style={`background:${value.color}`} aria-hidden="true" />
+                      <span>{value.label}</span>
+                      <b>{value.count}</b>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              {/* Полоса прокрутки своя: на macOS нативная оверлейная прячется,
+                  и список из 44 компаний выглядел просто обрезанным. */}
+              <span class="graph-filter-rail" aria-hidden="true">
+                <span class="graph-filter-thumb" data-graph-thumb />
+              </span>
+            </div>
+          </fieldset>
+        ))
+      }
+    </div>
+  </details>
+</div>
+
+<style>
+  .graph-filters {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .graph-filters summary {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.25rem 0;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-muted);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .graph-filters summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .graph-filters summary:hover,
+  .graph-filters[open] > summary {
+    color: var(--text-accent);
+  }
+
+  .graph-filters-state {
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+
+  .graph-filter-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+  }
+
+  .graph-filter-group {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .graph-filter-group legend {
+    padding: 0;
+    color: var(--text-normal);
+    font-weight: 600;
+  }
+
+  .graph-filter-group legend b {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+
+  .graph-filter-master,
+  .graph-filter-value {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    cursor: pointer;
+  }
+
+  .graph-filter-master {
+    margin-top: 0.2rem;
+  }
+
+  .graph-filter-scroll {
+    position: relative;
+    margin-top: 0.35rem;
+  }
+
+  .graph-filter-list {
+    display: grid;
+    gap: 0.15rem;
+    max-height: 11rem;
+    margin: 0;
+    padding: 0 0.6rem 0 0;
+    list-style: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* Нативная полоса спрятана: её место занимает рельс с бегунком ниже,
+       который видно на всех платформах. */
+    scrollbar-width: none;
+    /* Тени у краёв видны, только когда есть куда скроллить: слой `local` едет
+       с контентом, `scroll` стоит на месте — на краю списка тень пропадает.
+       Цвет — от текста, а не чёрный: на тёмной теме чёрная тень исчезает. */
+    background:
+      linear-gradient(var(--background-primary) 30%, transparent) top / 100% 1rem no-repeat local,
+      linear-gradient(transparent, var(--background-primary) 70%) bottom / 100% 1rem no-repeat local,
+      radial-gradient(farthest-side at 50% 0, color-mix(in srgb, var(--text-normal) 22%, transparent), transparent)
+        top / 100% 0.5rem no-repeat scroll,
+      radial-gradient(
+          farthest-side at 50% 100%,
+          color-mix(in srgb, var(--text-normal) 22%, transparent),
+          transparent
+        )
+        bottom / 100% 0.5rem no-repeat scroll;
+  }
+
+  .graph-filter-list::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+
+  .graph-filter-rail {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    bottom: 2px;
+    width: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text-muted) 16%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-fast, 120ms) ease;
+  }
+
+  .graph-filter-scroll[data-scrollable="1"] .graph-filter-rail {
+    opacity: 1;
+  }
+
+  .graph-filter-thumb {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 14px;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--text-muted) 70%, transparent);
+  }
+
+  .graph-filter-value span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .graph-filter-value b {
+    margin-left: auto;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+
+  .graph-filter-value i {
+    display: inline-block;
+    flex: none;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+  }
+
+  .graph-filter-master input,
+  .graph-filter-value input {
+    flex: none;
+    accent-color: var(--text-accent);
+  }
+</style>
+
+<script>
+  // Раскрытие по ширине: в боковой колонке фильтры видны сразу, на телефоне
+  // свёрнуты — иначе три оси списков уводят граф на экран вниз. `<details>`
+  // остаётся рабочей кнопкой; без скрипта панель просто закрыта.
+  const wide = window.matchMedia("(min-width: 861px)");
+  document.querySelectorAll<HTMLDetailsElement>("[data-vg-filters-for] > details").forEach((details) => {
+    if (wide.matches) details.open = true;
+  });
+
+  // Рельс прокрутки: высота и положение бегунка считаются из размеров списка.
+  // Без этого на macOS список из 44 компаний выглядит обрезанным — нативной
+  // полосы не видно, пока не начнёшь скроллить.
+  document.querySelectorAll<HTMLElement>("[data-vg-filters-for] .graph-filter-scroll").forEach((wrap) => {
+    const list = wrap.querySelector<HTMLElement>(".graph-filter-list");
+    const thumb = wrap.querySelector<HTMLElement>("[data-graph-thumb]");
+    if (!list || !thumb) return;
+
+    const measure = () => {
+      const visible = list.clientHeight;
+      const total = list.scrollHeight;
+      const scrollable = visible > 0 && total > visible + 1;
+      wrap.dataset.scrollable = scrollable ? "1" : "0";
+      if (!scrollable) return;
+      // 2px — зазор рельса сверху и снизу; минимум 14px, чтобы бегунок
+      // оставался заметным на длинном списке.
+      const track = visible - 4;
+      const height = Math.min(track, Math.max(14, Math.round((visible / total) * track)));
+      const max = Math.max(0, track - height);
+      const top = Math.round((list.scrollTop / (total - visible)) * max);
+      thumb.style.height = `${height}px`;
+      thumb.style.transform = `translateY(${top}px)`;
+    };
+
+    list.addEventListener("scroll", measure, { passive: true });
+    // Список меняет высоту при открытии `<details>` и переключении вкладки:
+    // ResizeObserver ловит и то, и другое без слушателя на каждое событие.
+    new ResizeObserver(measure).observe(list);
+    measure();
+  });
+</script>

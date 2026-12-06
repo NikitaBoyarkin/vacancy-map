@@ -21,23 +21,29 @@ interface Props {
   label: string;
   /** Порядок и подписи вкладок; `id` совпадает с id панели. */
   items: { id: string; label: string }[];
+  /** Липкое меню на широком экране. На `/graph/` рядом с меню стоят фильтры,
+   *  и липкая узкая колонка спорит с длинной панелью — там её отключают. */
+  sticky?: boolean;
 }
 
-const { label, items } = Astro.props;
+const { label, items, sticky = true } = Astro.props;
 ---
 
 <div class="section-body" data-tabs>
-  <nav class="section-tabs" aria-label={label}>
-    <div class="section-tablist" data-tablist>
-      {
-        items.map((item) => (
-          <a class="section-tab" href={`#${item.id}`} data-tab={item.id}>
-            {item.label}
-          </a>
-        ))
-      }
-    </div>
-  </nav>
+  <div class="section-side">
+    <nav class:list={["section-tabs", { "is-sticky": sticky }]} aria-label={label}>
+      <div class="section-tablist" data-tablist>
+        {
+          items.map((item) => (
+            <a class="section-tab" href={`#${item.id}`} data-tab={item.id}>
+              {item.label}
+            </a>
+          ))
+        }
+      </div>
+    </nav>
+    <slot name="side" />
+  </div>
 
   <div class="section-panels">
     <slot />
@@ -60,10 +66,26 @@ const { label, items } = Astro.props;
     margin-top: var(--space-4);
   }
 
+  /* Левая колонка: меню разделов и, если страница его прислала, её слот
+     (`slot="side"`) — фильтры графа. Слот лежит рядом с меню, а не внутри
+     липкого `nav`: панель выше экрана не должна упираться в `top`. */
+  .section-side {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+    align-self: start;
+  }
+
   .section-tabs {
+    align-self: start;
+  }
+
+  /* Липкое меню включается пропом `sticky` (по умолчанию). На `/graph/` его
+     выключают: рядом высокая панель фильтров, и прилипшее меню перекрывает
+     то, что читатель как раз открыл. */
+  .section-tabs.is-sticky {
     position: sticky;
     top: calc(var(--nav-h) + var(--space-4));
-    align-self: start;
   }
 
   .section-panels {
@@ -123,6 +145,10 @@ const { label, items } = Astro.props;
       gap: var(--space-4);
     }
 
+    .section-side {
+      gap: var(--space-3);
+    }
+
     .section-tabs {
       top: var(--nav-h);
       z-index: var(--z-sticky);
@@ -161,7 +187,8 @@ const { label, items } = Astro.props;
 
   /* Печать и «поделиться ссылкой» должны отдавать всё, а не одну вкладку. */
   @media print {
-    .section-tabs {
+    .section-tabs,
+    .section-side [data-tab-extra] {
       display: none;
     }
 

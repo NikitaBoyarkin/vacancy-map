@@ -34,6 +34,8 @@ export interface GraphNode {
   meta?: string;
   /** Подпись видна всегда (хаб), а не только на hover. */
   anchorLabel?: boolean;
+  /** Сколько вакансий стоит за хабом: число в фильтре и в индексе. */
+  count?: number;
   size?: number;
   x?: number;
   y?: number;
@@ -133,6 +135,7 @@ export function buildMarketGraph(input: MarketInputs): GraphData {
     group: "root",
     url: "",
     meta: `вакансий: ${rows.length}`,
+    count: rows.length,
     size: 18,
   });
 
@@ -149,6 +152,7 @@ export function buildMarketGraph(input: MarketInputs): GraphData {
       group: "type",
       url: type.url,
       meta: `${type.label}: ${type.count}`,
+      count: type.count,
       size: 14,
     });
     addLink("root", type.id, 1, "core");
@@ -165,6 +169,7 @@ export function buildMarketGraph(input: MarketInputs): GraphData {
       group: "role",
       url: `role/${roleSlugs.get(role)}/`,
       meta: `вакансий: ${n}`,
+      count: n,
       size: 9 + 7 * Math.sqrt(n / maxRole),
     });
     addLink("type:role", id, 1, "core");
@@ -182,6 +187,7 @@ export function buildMarketGraph(input: MarketInputs): GraphData {
       // Подписываем только города с пятью и более вакансиями: 15 подписей на
       // дуге сливаются, а остальные доступны наведением и в индексе.
       anchorLabel: city.n >= 5,
+      count: city.n,
       size: 6 + 6 * Math.sqrt(city.n / maxCity),
     });
     addLink("type:city", id, 1, "core");
@@ -196,6 +202,7 @@ export function buildMarketGraph(input: MarketInputs): GraphData {
       group: "company",
       url: `company/${company.slug}/`,
       meta: `вакансий: ${company.n}`,
+      count: company.n,
       size: 3.5 + 3 * Math.sqrt(company.n / maxCompany),
     });
     addLink("type:company", id, 1, "core");
@@ -281,6 +288,7 @@ export function buildVacancyGraph(input: VacancyInputs): GraphData {
       group: role,
       url: `role/${roleSlugs.get(role) ?? role}/`,
       meta: `вакансий: ${list.length}`,
+      count: list.length,
       size: 10 + 8 * Math.sqrt(list.length / maxRole),
     });
     for (const row of list) {

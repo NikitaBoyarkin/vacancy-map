@@ -12,8 +12,9 @@
  *    `replaceState`: `href="#geo"` без `preventDefault` перезагрузил бы
  *    страницу и потерял позицию.
  * 3. **Модуль не знает ни одного id раздела.** Группа — это `[data-tabs]`,
- *    внутри неё `[data-tablist]`, ссылки `[data-tab]` и панели
- *    `[data-tab-panel]`. Разметку и стили даёт
+ *    внутри неё `[data-tablist]`, ссылки `[data-tab]`, панели
+ *    `[data-tab-panel]` и спутники вкладки `[data-tab-extra]` (фильтры в
+ *    левой колонке). Разметку и стили даёт
  *    `src/components/SectionTabs.astro`, поэтому вторая страница подключает
  *    файл без изменений.
  */
@@ -26,6 +27,9 @@ groups.forEach((group, groupIndex) => {
   const tablist = group.querySelector<HTMLElement>("[data-tablist]");
   const tabs = [...group.querySelectorAll<HTMLAnchorElement>("[data-tab]")];
   const panels = [...group.querySelectorAll<HTMLElement>("[data-tab-panel]")];
+  // Спутники вкладки в левой колонке (фильтры графа): не панели, поэтому в
+  // счётчик `panels` не входят, но переключаются вместе с разделом.
+  const extras = [...group.querySelectorAll<HTMLElement>("[data-tab-extra]")];
   if (!tablist || !tabs.length || panels.length !== tabs.length) return;
 
   const keyOf = (tab: HTMLAnchorElement) => tab.dataset.tab ?? "";
@@ -63,6 +67,12 @@ groups.forEach((group, groupIndex) => {
       panel.setAttribute("role", "tabpanel");
       panel.setAttribute("aria-labelledby", tabId(key));
       panel.tabIndex = 0;
+    });
+
+    // Спутники раздела — фильтры в левой колонке: у «Рынка» свои оси, у
+    // «Вакансий» свои, и висеть одновременно они не должны.
+    extras.forEach((extra) => {
+      extra.hidden = (extra.dataset.tabExtra ?? "") !== id;
     });
   };
 
