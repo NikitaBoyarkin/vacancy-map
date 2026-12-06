@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Аналитика рынка аналитиков — d3</title>
+    <style>
+      /* Палитра — те же токены, что у сайта (src/styles/tokens.css), но
+         продублированные здесь: артефакт обязан открываться двойным кликом,
+         без сборки и без запроса за CSS. */
+      :root {
+        --ground: #1400c3;
+        --card: #0d0068;
+        --ink: #f8f2da;
+        --ink-muted: #b3b3ba;
+        --hairline: #8076d7;
+        --data: #5fd3c4;
+        --data-warm: #ffb84d;
+        --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 32px 24px 64px;
+        background: var(--ground);
+        color: var(--ink);
+        font: 15px/1.55 "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      main {
+        max-width: 1000px;
+        margin: 0 auto;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-family: "Cormorant", Georgia, serif;
+        font-size: 2.1rem;
+        font-weight: 600;
+        line-height: 1.1;
+      }
+
+      h2 {
+        margin: 0 0 6px;
+        font-size: 1.05rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+
+      .lead {
+        max-width: 66ch;
+        margin: 0 0 12px;
+        color: var(--ink-muted);
+      }
+
+      .check {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        margin: 0 0 28px;
+        padding: 10px 14px;
+        font-size: 0.82rem;
+        color: var(--ink-muted);
+        background: rgba(0, 0, 0, 0.18);
+        border: 1px solid var(--hairline);
+        border-radius: 8px;
+      }
+
+      .check b {
+        color: var(--data);
+        font-weight: 600;
+      }
+
+      .check.is-failed b {
+        color: #ff7d90;
+      }
+
+      figure {
+        margin: 0 0 36px;
+        padding: 20px 20px 14px;
+        background: var(--card);
+        border: 1px solid var(--hairline);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      figure p {
+        max-width: 70ch;
+        margin: 0 0 10px;
+        color: var(--ink-muted);
+        font-size: 0.9rem;
+      }
+
+      figcaption {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid rgba(128, 118, 215, 0.35);
+        color: var(--ink-muted);
+        font-size: 0.82rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        overflow: visible;
+      }
+
+      .bar {
+        fill: var(--data);
+        opacity: 0.88;
+      }
+
+      .bar:hover {
+        opacity: 1;
+      }
+
+      .bar.is-thin {
+        opacity: 0.55;
+      }
+
+      .axis line,
+      .axis path {
+        stroke: var(--hairline);
+        stroke-width: 1;
+      }
+
+      .axis text {
+        fill: var(--ink-muted);
+        font-size: 11px;
+      }
+
+      .grid line {
+        stroke: var(--hairline);
+        stroke-width: 1;
+        stroke-opacity: 0.22;
+        stroke-dasharray: 2 4;
+      }
+
+      .grid .domain {
+        display: none;
+      }
+
+      .rule {
+        stroke: var(--data-warm);
+        stroke-width: 1.5;
+        stroke-dasharray: 4 3;
+      }
+
+      .rule-p25,
+      .rule-p75 {
+        stroke: var(--ink-muted);
+        stroke-width: 1;
+        stroke-dasharray: 2 3;
+      }
+
+      .rule-label {
+        fill: var(--data-warm);
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .rule-label.is-soft {
+        fill: var(--ink-muted);
+        font-weight: 400;
+      }
+
+      .value {
+        fill: var(--ink);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .label {
+        fill: var(--ink);
+        font-size: 12px;
+      }
+
+      .n {
+        fill: var(--ink-muted);
+        font-size: 11px;
+      }
+
+      .note {
+        margin: 0;
+        color: var(--ink-muted);
+        font-size: 0.82rem;
+      }
+
+      footer {
+        max-width: 70ch;
+        color: var(--ink-muted);
+        font-size: 0.82rem;
+      }
+
+      code {
+        padding: 1px 5px;
+        color: var(--ink);
+        font-family: "SF Mono", Monaco, "Roboto Mono", monospace;
+        font-size: 0.85em;
+        background: rgba(0, 0, 0, 0.25);
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Аналитика рынка</h1>
+      <p class="lead">
+        Два графика раздела «Аналитика» — распределение вилок и медиана вилки по уровням
+        опыта. Агрегаты считает d3 из сырых строк снимка (<code>d3.bin</code>,
+        <code>d3.rollup</code>, <code>d3.quantile</code>), а не страница-источник: под
+        графиками стоит сверка с <code>public/assets/eda.json</code>.
+      </p>
+
+      <p class="check" id="check" data-check>
+        <span>сверка с <code>eda.json</code>: <b>считаю…</b></span>
+      </p>
+
+      <figure id="fig-salary">
+        <h2>Распределение вилок</h2>
+        <p>
+          Каждый столбец — диапазон в 25 000 ₽; последний — всё, что 500 000 ₽ и выше.
+          Вилка есть у меньшинства вакансий, поэтому график описывает не рынок, а ту его
+          часть, что называет цифру.
+        </p>
+        <div id="plot-salary"></div>
+        <figcaption id="cap-salary">
+          <span>n = 0 вилок</span>
+        </figcaption>
+      </figure>
+
+      <figure id="fig-exp">
+        <h2>Опыт и медиана</h2>
+        <p>
+          Медиана вилки по уровням опыта. Столбца нет, если вилок меньше трёх: медиана по
+          одной-двум вакансиям — шум, а не ставка уровня.
+        </p>
+        <div id="plot-exp"></div>
+        <figcaption id="cap-exp">
+          <span>срезов нет</span>
+        </figcaption>
+      </figure>
+
+      <footer>
+        Собрано <code>design-plans/d3-eda/build_chart.py</code> из
+        <code>public/assets/vacancies.json</code>; эталон — <code>public/assets/eda.json</code>.
+        Вилки приведены к «до НДФЛ». d3 вендорен рядом (<code>d3.min.js</code>), страница
+        открывается с <code>file://</code> без сети.
+      </footer>
+    </main>
+
+    <script>
+      window.__EDA__ = {"generated":"2026-12-04","roles":["продуктовый","данные","BI и веб","системный","другое"],"experience":["без опыта","1–3 года","3–6 лет","6+ лет"],"rows":[[50000,1,1],[209200,1,2],[135600,4,1],[135600,4,1],[null,2,1],[null,2,1],[null,2,1],[null,0,2],[null,2,1],[null,1,2],[null,1,1],[null,1,2],[226000,2,2],[null,1,3],[null,1,2],[null,2,1],[null,4,2],[113000,2,1],[null,1,2],[null,1,1],[null,2,2],[null,1,1],[null,2,2],[null,0,1],[226000,2,2],[null,0,3],[192000.0,0,1],[null,4,2],[null,4,1],[null,0,2],[282500,2,1],[null,1,1],[169500,2,1],[null,3,1],[null,0,2],[null,1,1],[75000.0,1,1],[null,3,2],[null,0,2],[200000,1,1],[110000,4,0],[null,0,1],[161025,3,2],[152550,2,3],[null,2,1],[null,2,2],[null,2,2],[null,1,1],[null,0,1],[null,0,1],[null,1,0],[null,2,2],[130000.0,2,2],[null,2,2],[null,0,2],[null,1,2],[null,1,1],[null,2,2],[null,1,2],[null,4,1],[null,0,2],[259900,1,2],[null,1,2],[null,2,1],[null,1,2],[null,1,1],[null,0,1],[null,1,2],[231650,1,2],[null,0,2],[245000.0,1,2],[null,1,1],[null,1,3],[null,4,2],[90400,1,1],[null,2,0],[null,4,2],[null,1,1],[null,0,2],[null,0,2],[null,0,2],[250000,0,1],[null,1,2],[226000,1,2],[316400,1,2],[null,2,2],[203400,0,1],[null,0,2],[null,2,1],[null,4,2],[135600,2,1],[null,0,2],[226000,2,1],[null,1,2],[226000,2,2],[null,2,1],[null,2,1],[null,1,1],[56500,1,1],[null,1,1],[149725,1,1],[null,0,1],[146900,1,1],[226000,1,2],[null,2,1],[null,0,2],[129950,2,1],[null,1,2],[null,0,1],[null,1,2],[null,1,1],[null,1,1],[137000.0,1,2],[null,1,2],[null,1,1],[169500,2,2],[null,0,2],[89000,1,2],[169500,3,3],[null,1,1],[null,0,2],[null,1,2],[120000.0,4,2],[null,2,0],[null,0,2],[null,1,1],[null,1,0],[350000,0,2],[350000,0,2],[350000,0,2],[null,1,2],[null,1,1],[null,1,1],[null,0,2],[59325,2,0],[null,0,2],[null,2,1],[null,0,2],[169500,0,1],[169500,0,1],[null,2,1],[null,2,1],[73450,4,1],[null,0,2],[null,1,1],[null,1,2],[null,4,1],[null,2,1],[null,2,2],[null,2,1],[null,0,1],[null,1,1],[88000,1,1],[180800,4,2],[180800,4,2],[null,1,1],[226000,2,1],[null,1,3],[null,2,1],[null,1,1],[null,1,1],[null,4,2],[null,0,1],[null,4,1],[180000,2,1],[null,3,1],[null,0,2],[null,1,2],[null,0,2],[null,0,2],[null,1,2],[null,0,2],[null,2,2],[null,4,1],[null,0,2],[null,0,1],[79100,1,1],[null,1,3],[null,1,2],[null,1,2],[null,0,2],[null,1,2],[null,0,2],[null,0,2],[null,0,2],[null,2,1],[null,4,2],[null,2,1],[null,0,2],[null,2,2],[null,1,2],[null,0,2],[null,3,2],[345000.0,1,2],[null,2,0],[null,2,1],[null,4,1],[null,1,1],[158200,1,1],[null,3,2],[null,4,2],[52500.0,1,0],[101700,4,1],[null,1,1],[null,1,1],[null,2,2],[null,1,1],[null,0,2],[null,1,3],[null,0,1],[null,2,1],[null,2,1],[null,4,2],[null,1,2],[null,1,1],[null,0,2],[146900,2,1],[null,1,2],[null,0,2],[null,4,2],[null,4,1],[271200,1,1],[null,1,2],[null,0,2],[null,0,1],[200000.0,2,2],[null,0,2],[null,1,2],[null,0,2],[null,0,2],[null,0,2],[null,1,0],[null,0,2],[null,1,1],[null,2,2],[null,4,2],[null,1,2],[null,0,2],[null,1,1],[null,2,2],[null,1,2],[null,1,2],[null,2,1],[null,1,1],[null,0,2],[null,4,2],[null,0,2],[null,0,2],[null,2,2],[300000,0,1],[null,0,1],[null,0,1],[null,4,2],[null,2,2],[null,2,1],[null,2,1],[279675,4,1],[null,0,2],[null,2,3],[null,0,2],[129950,1,1],[null,0,2],[144075,2,1],[null,2,1],[null,2,1],[null,0,2],[null,1,1],[null,1,1],[null,0,3],[null,1,2],[null,2,2],[null,1,1],[105000.0,4,2],[null,2,3],[null,1,1],[197750,0,2],[null,4,1],[null,1,2],[null,1,3],[135600,2,2],[135600,2,2],[null,1,1],[null,0,2],[null,2,2],[null,2,1],[null,0,2],[124300,1,1],[56500,4,1],[null,2,1],[null,4,1],[null,2,1],[null,0,3],[237300,1,2],[282500,2,2],[135600,1,2],[null,1,2],[null,3,2],[null,2,1],[null,1,1],[null,0,2],[null,0,2],[141250,4,2],[null,1,1],[135600,1,1],[135600,1,1],[null,1,1],[135600,0,1],[79100,1,1],[null,1,2],[null,0,2],[114130,2,1],[169500,1,1],[null,2,2],[40000,1,0],[null,1,1],[null,2,1],[null,0,2],[null,2,2],[null,0,2],[113000,4,1],[null,1,2],[64975,4,0],[242950,1,2],[null,0,2],[null,1,2],[null,0,1],[null,1,1],[null,2,2],[null,0,2],[null,2,1],[95000.0,4,1],[null,0,1],[null,2,2],[null,1,0],[165000,1,1],[null,2,1],[null,1,3],[null,0,2],[null,1,2],[null,4,3],[null,0,2],[null,2,1],[null,2,2],[null,0,2],[null,1,1],[107350,4,1],[null,1,1],[null,1,1],[null,1,1],[null,1,2],[null,1,2],[null,2,1],[79100,4,1],[null,2,1],[null,4,1],[null,0,2],[null,1,2],[null,1,1],[null,0,2],[null,0,1],[null,1,1],[null,0,1],[null,4,2],[null,4,1],[316400,2,2],[null,1,1],[null,1,1],[158200,4,1],[null,0,2],[null,3,2],[null,0,2],[null,1,2],[null,2,2],[null,1,3],[null,1,1],[null,2,2],[101700,1,1],[null,0,2],[null,1,2],[null,2,1],[null,0,2],[220000,3,1],[96050,2,1],[135600,1,1],[null,1,0],[null,0,2],[null,2,2],[null,1,2],[null,1,1],[null,0,2],[180800,4,1],[null,2,2],[null,0,1],[null,3,2],[null,0,2],[null,1,2],[null,0,2],[null,4,1],[null,2,1],[null,0,1],[158200,4,1],[null,4,1],[null,1,2],[90400,4,1],[null,2,1],[null,0,2],[null,1,3],[null,2,0],[null,2,2],[null,2,2],[null,1,2],[null,2,1],[null,4,2],[null,4,1],[135600,4,1],[null,0,1],[null,0,2],[null,4,2],[null,0,2],[124300,4,1],[null,2,2],[null,1,1],[null,2,2],[null,2,2],[null,1,3],[null,1,2],[null,2,2],[55000,1,0],[null,1,1],[null,1,2],[113000,2,2],[null,4,2],[98875,4,1],[100000,2,1],[null,0,2],[null,1,2],[null,1,2],[90400,4,1],[169500,4,1],[null,1,1],[null,1,2],[null,1,3],[null,0,1],[null,0,2],[null,2,1],[null,4,2],[344824.0,2,2],[null,1,1],[null,2,1],[197750,4,2],[null,1,2],[null,1,2],[null,0,1],[null,2,2],[null,1,1],[198000,1,1],[null,0,2],[null,4,1],[null,0,3],[null,1,2],[null,2,2],[null,4,1],[null,1,2],[null,2,3],[null,0,2],[null,0,3],[170000,1,1],[null,1,2],[282500,1,2],[null,1,1],[null,1,1],[113000,1,2],[158200,3,2],[null,0,3],[282500,2,1],[null,1,2],[null,1,2],[null,1,0],[null,2,1],[null,1,1],[null,1,1],[null,2,2],[null,1,2],[null,1,2],[null,1,2],[null,1,2],[null,0,2],[null,1,2],[77000,1,1],[null,2,1],[null,1,1],[null,2,1],[null,2,1],[null,1,1],[67800,4,0],[null,0,2],[null,1,1],[null,1,1],[null,0,1],[null,3,2],[null,0,1],[null,1,2],[null,1,1],[146900,0,1],[151020.0,2,2],[null,0,3],[192100,2,2],[null,2,2],[null,1,0],[null,0,2],[null,2,2],[null,0,1],[211875,1,3],[null,0,2],[null,2,1],[null,1,1],[null,0,2],[null,2,2],[null,1,2],[null,0,1],[null,0,1],[50850,4,2],[null,4,1],[169500,2,1],[115000,1,2],[120000,1,1],[null,0,1],[null,2,2],[null,0,2],[null,2,2],[null,1,2],[null,1,2],[null,0,1],[null,1,2],[null,1,1],[113000,2,2],[113000,2,2],[113000,2,2],[113000,2,2],[113000,2,2],[113000,2,2],[113000,2,2],[113000,2,2],[113000,2,2],[113000,2,2],[113000,2,2],[113000,2,2],[113000,2,2],[113000,2,2],[113000,2,1],[73450,2,1],[null,1,1],[null,0,3],[55000,1,1],[null,1,3],[null,1,2],[null,1,1],[null,0,1],[null,0,2],[null,4,1],[null,1,2],[null,2,3],[null,2,2],[null,0,1],[null,0,2],[113000,1,1],[null,1,2],[null,4,2],[null,1,1],[90400,4,1],[null,1,1],[null,0,3],[null,0,2],[null,1,2],[null,3,2],[null,2,1],[null,1,1],[null,0,0],[null,1,2],[null,1,2],[null,0,3],[96050,1,1],[null,1,1],[162101.0,2,2],[null,1,2],[73450,1,1],[null,2,1],[null,1,2],[null,2,1],[null,1,3],[null,2,1],[169500,0,1],[null,0,2],[56500,2,1],[84750,1,1],[null,1,1],[180000,3,2],[null,0,3],[null,1,2],[450000,1,3],[450000,1,3],[450000,1,3],[450000,1,3],[450000,1,3],[450000,1,3],[450000,1,3],[450000,1,3],[450000,1,3],[450000,1,3],[450000,1,3],[450000,1,3],[450000,1,3],[450000,1,3],[450000,1,3],[450000,1,3],[null,0,3],[null,0,3],[null,0,3],[null,0,2],[null,2,1],[null,1,0],[null,0,2],[null,1,1],[null,0,1],[null,0,1],[null,0,1],[null,0,2],[null,0,1],[169500,0,1],[169500,0,1],[169500,0,1],[169500,0,1],[169500,0,1],[null,1,3],[null,1,2],[null,2,2],[124300,2,1],[null,0,2],[null,0,1],[null,0,1],[null,1,2],[508500,2,3],[null,1,3],[null,2,2],[null,2,2],[93451,3,1],[null,0,3],[null,0,1],[null,1,1],[null,0,2],[null,0,2],[null,4,2],[null,0,0],[null,4,2],[null,0,1],[null,1,2],[null,1,1],[null,1,0],[null,0,0],[null,1,2],[null,1,2],[null,1,2],[null,1,1],[null,1,1],[200000,1,2],[null,0,1],[67800,2,0],[null,1,1],[220000,2,2],[135000.0,4,1],[null,3,2],[null,2,1],[null,1,2],[null,0,1],[null,2,1],[null,0,2],[90400,2,2],[null,0,2],[null,1,2],[null,1,2],[null,0,2],[null,1,1],[67800,4,1],[null,3,2],[113000,4,1],[null,0,2],[169500,0,1],[null,4,1],[null,2,1],[null,0,2],[176000,4,3],[null,2,2],[null,1,1],[null,1,2],[90400,0,1],[160000.0,4,1],[null,1,1],[null,0,2],[null,1,2],[null,1,2],[null,1,1],[226000,1,1],[null,1,3],[null,1,2]]};
+      window.__EXPECTED__ = {"total":704,"histogram":[0,1,16,19,34,22,26,11,8,12,3,5,3,2,3,0,0,0,16,0,1],"salary":{"n":182,"p10":77210,"p25":113000,"p50":148312,"p75":220000,"p90":350000},"expPoints":[{"label":"без опыта","n":8,"median":62150},{"label":"1–3 года","n":91,"median":135600},{"label":"3–6 лет","n":62,"median":161563},{"label":"6+ лет","n":21,"median":450000}],"r":0.678,"coverage":{"total":704,"withFork":182,"share":25.9,"ceiling":500000,"atCeiling":0,"ceilingShare":0.0,"actualMax":508500,"medianIsLowerBound":false}};
+    </script>
+    <script src="d3.min.js"></script>
+    <script>
+      // Ошибка внутри скрипта обязана быть видна гейту: пустой svg и упавший
+      // скрипт выглядят в DOM одинаково, если никто не оставит следа.
+      addEventListener("error", (event) => {
+        document.documentElement.dataset.error = event.message;
+      });
+
+      const { generated, experience, rows } = window.__EDA__;
+      const expected = window.__EXPECTED__;
+
+      const STEP = 25000;
+      const TOP = 500000;
+      const MIN_MEDIAN = 3; // тот же порог, что `MIN_MEDIAN` в data/eda.py
+      const money = new Intl.NumberFormat("ru-RU");
+
+      // `Math.round` округляет половину вверх, Python `round` — к чётному.
+      // Медиана 182 значений даёт ровно .5, и без этого на графике стояло бы
+      // 148 313 ₽ там, где /eda/ показывает 148 312 ₽. Один рубль — но это
+      // расхождение артефакта с разделом, который он иллюстрирует.
+      const pround = (value) => {
+        const floor = Math.floor(value);
+        const diff = value - floor;
+        if (diff > 0.5) return floor + 1;
+        if (diff < 0.5) return floor;
+        return floor % 2 === 0 ? floor : floor + 1;
+      };
+
+      const rub = (value) => (value == null ? "—" : `${money.format(pround(value))} ₽`);
+      const compact = (value) => (value === 0 ? "0" : `${value / 1000}к`);
+
+      // Сырьё: [вилка | null, индекс роли, индекс опыта]. Ноль и null здесь —
+      // разные вещи, поэтому фильтр по `!= null`, а не по истинности: вилка
+      // 0 ₽ не существует, но привычка `if (mid)` ломается на первом же нуле.
+      const forks = rows.filter((row) => row[0] != null).map((row) => row[0]);
+
+      // ---------- агрегаты d3 ----------
+
+      const binner = d3
+        .bin()
+        .domain([0, d3.max(forks)])
+        .thresholds(d3.range(STEP, TOP + STEP, STEP));
+      const bins = binner(forks).map((bin) => ({ x0: bin.x0, x1: bin.x1, n: bin.length }));
+
+      const quantile = (share) => d3.quantile(forks, share);
+      const salary = {
+        n: forks.length,
+        p10: quantile(0.1),
+        p25: quantile(0.25),
+        p50: quantile(0.5),
+        p75: quantile(0.75),
+        p90: quantile(0.9),
+      };
+
+      const byExperience = d3.rollup(
+        rows.filter((row) => row[0] != null),
+        (group) => group.map((row) => row[0]),
+        (row) => row[2],
+      );
+      const expPoints = experience.map((label, index) => {
+        const values = byExperience.get(index) ?? [];
+        return {
+          label,
+          n: values.length,
+          median: values.length >= MIN_MEDIAN ? d3.median(values) : null,
+        };
+      });
+
+      const pearson = (pairs) => {
+        if (pairs.length < 2) return null;
+        const mx = d3.mean(pairs, (pair) => pair[0]);
+        const my = d3.mean(pairs, (pair) => pair[1]);
+        let num = 0;
+        let dx = 0;
+        let dy = 0;
+        for (const [x, y] of pairs) {
+          num += (x - mx) * (y - my);
+          dx += (x - mx) ** 2;
+          dy += (y - my) ** 2;
+        }
+        return dx && dy ? num / Math.sqrt(dx * dy) : null;
+      };
+      const pairs = rows.filter((row) => row[0] != null).map((row) => [row[2], row[0]]);
+      const r = pearson(pairs);
+
+      // ---------- сверка с eda.json ----------
+      //
+      // Страница сама объявляет себя неверной, если d3 насчитал другое. Это и
+      // есть смысл гейта: «svg не пустой» доказывает рендер, а не правду.
+
+      const failures = [];
+      const same = (name, got, want, tolerance = 0) => {
+        // null здесь — законное значение («мало данных»), и сравнивать его как
+        // число нельзя: `Math.round(null)` даёт 0 и прячет реальное расхождение.
+        const mismatch =
+          got == null || want == null
+            ? got !== want
+            : typeof got === "number" && typeof want === "number"
+              ? Math.abs(got - want) > tolerance
+              : got !== want;
+        if (mismatch) failures.push(`${name}: d3 ${got} ≠ eda.json ${want}`);
+      };
+
+      same("n вилок", salary.n, expected.salary.n);
+      for (const key of ["p10", "p25", "p50", "p75", "p90"]) {
+        same(key, pround(salary[key]), expected.salary[key]);
+      }
+      same("бинов", bins.length, expected.histogram.length);
+      bins.forEach((bin, index) => same(`бин ${bin.x0}`, bin.n, expected.histogram[index]));
+      same("уровней опыта", expPoints.length, expected.expPoints.length);
+      expPoints.forEach((point, index) => {
+        same(`${point.label}: n`, point.n, expected.expPoints[index].n);
+        same(`${point.label}: медиана`, pround(point.median), expected.expPoints[index].median);
+      });
+      if (r != null && expected.r != null) same("r", Math.round(r * 1000) / 1000, expected.r, 0.002);
+
+      const checkBox = document.getElementById("check");
+      const coverage = Math.round((salary.n / rows.length) * 100);
+      if (failures.length) {
+        checkBox.classList.add("is-failed");
+        checkBox.innerHTML = `<span>расхождение с eda.json: <b>${failures.join("; ")}</b></span>`;
+        document.documentElement.dataset.error = `cross-check failed: ${failures[0]}`;
+      } else {
+        checkBox.innerHTML = `<span>сверка с <code>eda.json</code>: <b>сошлось</b></span>
+          <span>${bins.length} бинов</span>
+          <span>квантили 5/5</span>
+          <span>уровни опыта ${expPoints.length}/${expPoints.length}</span>
+          ${r == null ? "" : `<span>r = ${r.toFixed(3)}</span>`}
+          <span>вилка у ${salary.n} из ${rows.length} (${coverage}%)</span>`;
+        document.documentElement.dataset.verified = "1";
+      }
+
+      // ---------- общий каркас ----------
+
+      const frame = (selector, height, margin, aria) => {
+        const svg = d3
+          .select(selector)
+          .append("svg")
+          .attr("viewBox", `0 0 960 ${height}`)
+          .attr("role", "img")
+          .attr("aria-label", aria)
+          .attr("height", height);
+        return {
+          svg,
+          inner: svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`),
+          width: 960 - margin.left - margin.right,
+          height: height - margin.top - margin.bottom,
+        };
+      };
+
+      // ---------- график 1: распределение вилок ----------
+
+      const s = frame(
+        "#plot-salary",
+        400,
+        { top: 52, right: 22, bottom: 46, left: 54 },
+        "Гистограмма вилок, шаг 25 тысяч рублей, с линиями p25, медианы и p75",
+      );
+
+      const x = d3.scaleLinear().domain([0, d3.max(forks)]).range([0, s.width]);
+      const maxCount = d3.max(bins, (bin) => bin.n);
+      const y = d3.scaleLinear().domain([0, maxCount]).nice(4).range([s.height, 0]);
+
+      s.inner
+        .append("g")
+        .attr("class", "grid")
+        .call(
+          d3
+            .axisLeft(y)
+            .ticks(5)
+            .tickSize(-s.width)
+            .tickFormat(""),
+        )
+        .call((group) => group.select(".domain").remove());
+
+      s.inner
+        .append("g")
+        .attr("class", "axis")
+        .attr("transform", `translate(0,${s.height})`)
+        .call(
+          d3
+            .axisBottom(x)
+            .tickValues(d3.range(0, TOP + 1, 100000))
+            .tickFormat(compact)
+            .tickSizeOuter(0),
+        )
+
+      s.inner
+        .append("g")
+        .attr("class", "axis")
+        .call(d3.axisLeft(y).ticks(5).tickSizeOuter(0))
+
+      const bars = s.inner
+        .append("g")
+        .selectAll("rect")
+        .data(bins)
+        .join((enter) =>
+          enter
+            .append("rect")
+            .attr("class", "bar")
+            .attr("x", (bin) => x(bin.x0))
+            .attr("width", (bin) => Math.max(1.5, x(bin.x1) - x(bin.x0) - 1.5))
+            .attr("rx", 2)
+            // Финальная геометрия ставится сразу, без transition: скриншот
+            // снимается на первом кадре, и «столбцы в середине анимации» —
+            // это чарт, который врёт о высоте. Анимация тут ничего не
+            // доказывает, а детерминизм гейта ломает.
+            .attr("y", (bin) => y(bin.n))
+            .attr("height", (bin) => Math.max(0, s.height - y(bin.n)))
+            .attr("tabindex", 0)
+            .attr("role", "graphics-symbol")
+            .attr("aria-label", (bin) => `${rub(bin.x0)}–${rub(bin.x1)}: ${bin.n} вилок`),
+        )
+        .call((selection) =>
+          selection
+            .append("title")
+            .text(
+              (bin) =>
+                `${money.format(bin.x0)} – ${bin.x1 >= TOP ? "и выше" : money.format(bin.x1)} ₽: ${bin.n}`,
+            ),
+        );
+
+      // Три вертикали в один ряд не влезают: p25 и медиана отстоят на 35 000 ₽,
+      // это ~60 px. Поэтому медиана идёт верхней строкой во всю сумму, а
+      // квартили — нижней строкой в сокращённом виде и наружу от медианы.
+      const rules = [
+        { value: salary.p25, cls: "rule-p25", label: `p25 ${compact(pround(salary.p25))}`, row: -26, soft: true },
+        { value: salary.p50, cls: "rule", label: `медиана ${rub(salary.p50)}`, row: -8, soft: false },
+        { value: salary.p75, cls: "rule-p75", label: `p75 ${compact(pround(salary.p75))}`, row: -26, soft: true },
+      ];
+
+      s.inner
+        .append("g")
+        .selectAll("line")
+        .data(rules)
+        .join("line")
+        .attr("class", (rule) => rule.cls)
+        .attr("x1", (rule) => x(rule.value))
+        .attr("x2", (rule) => x(rule.value))
+        .attr("y1", 0)
+        .attr("y2", s.height);
+
+      s.inner
+        .append("g")
+        .selectAll("text")
+        .data(rules)
+        .join("text")
+        .attr("class", (rule) => (rule.soft ? "rule-label is-soft" : "rule-label"))
+        .attr("x", (rule) => x(rule.value) + (rule.cls === "rule-p75" ? -5 : 5))
+        .attr("y", (rule) => rule.row)
+        .attr("text-anchor", (rule) => (rule.cls === "rule-p75" ? "end" : "start"))
+        .text((rule) => rule.label);
+
+      d3.select("#cap-salary").html(
+        [
+          `<span>вилок ${salary.n} из ${rows.length} — ${coverage}%</span>`,
+          `<span>p10 ${rub(salary.p10)}</span>`,
+          `<span>p25 ${rub(salary.p25)}</span>`,
+          `<span>p50 ${rub(salary.p50)}</span>`,
+          `<span>p75 ${rub(salary.p75)}</span>`,
+          `<span>p90 ${rub(salary.p90)}</span>`,
+        ].join(""),
+      );
+      // ---------- график 2: опыт и медиана ----------
+
+      const e = frame(
+        "#plot-exp",
+        360,
+        { top: 34, right: 22, bottom: 62, left: 54 },
+        "Столбцы медианы вилки по уровням опыта с числом вилок под каждым уровнем",
+      );
+      const maxMedian = d3.max(expPoints, (point) => point.median ?? 0);
+
+      const bx = d3
+        .scaleBand()
+        .domain(experience)
+        .range([0, e.width])
+        .paddingInner(0.42)
+        .paddingOuter(0.08);
+      const by = d3.scaleLinear().domain([0, maxMedian]).nice(3).range([e.height, 0]);
+
+      e.inner
+        .append("g")
+        .attr("class", "grid")
+        .call(
+          d3
+            .axisLeft(by)
+            .ticks(4)
+            .tickSize(-e.width)
+            .tickFormat(""),
+        )
+        .call((group) => group.select(".domain").remove());
+
+      e.inner
+        .append("g")
+        .attr("class", "axis")
+        .attr("transform", `translate(0,${e.height})`)
+        .call(d3.axisBottom(bx).tickSizeOuter(0))
+        .call((group) => group.selectAll("text").attr("y", 18));
+
+      e.inner
+        .append("g")
+        .attr("class", "axis")
+        .call(d3.axisLeft(by).ticks(4).tickFormat(compact).tickSizeOuter(0))
+
+      const groups = e.inner
+        .append("g")
+        .selectAll("g")
+        .data(expPoints)
+        .join("g");
+
+      groups
+        .filter((point) => point.median != null)
+        .append("rect")
+        .attr("class", "bar")
+        .attr("x", (point) => bx(point.label))
+        .attr("width", bx.bandwidth())
+        .attr("rx", 3)
+        // Как и в гистограмме: финальная высота сразу, без анимации, иначе
+        // скриншот фиксирует столбец в середине роста.
+        .attr("y", (point) => by(point.median))
+        .attr("height", (point) => e.height - by(point.median))
+        .attr("tabindex", 0)
+        .attr("role", "graphics-symbol")
+        .attr("aria-label", (point) => `${point.label}: медиана ${rub(point.median)}, вилок ${point.n}`);
+
+      groups
+        .filter((point) => point.median != null)
+        .append("text")
+        .attr("class", "value")
+        .attr("x", (point) => bx(point.label) + bx.bandwidth() / 2)
+        .attr("y", (point) => by(point.median) - 9)
+        .attr("text-anchor", "middle")
+        .text((point) => rub(point.median));
+
+      // Срез без медианы не исчезает молча: пустое место читается как «0 ₽»,
+      // а это неправда — там просто нет наблюдений.
+      groups
+        .filter((point) => point.median == null)
+        .append("text")
+        .attr("class", "n")
+        .attr("x", (point) => bx(point.label) + bx.bandwidth() / 2)
+        .attr("y", e.height - 10)
+        .attr("text-anchor", "middle")
+        .text("мало данных");
+
+      groups
+        .append("text")
+        .attr("class", "n")
+        .attr("x", (point) => bx(point.label) + bx.bandwidth() / 2)
+        .attr("y", e.height + 38)
+        .attr("text-anchor", "middle")
+        .text((point) => `n = ${point.n}`);
+
+      d3.select("#cap-exp").html(
+        [
+          `<span>${experience.length} уровня опыта</span>`,
+          `<span>медиан ${expPoints.filter((point) => point.median != null).length}</span>`,
+          r == null
+            ? "<span>корреляция не считается</span>"
+            : `<span>r = ${r.toFixed(2)} — корреляция Пирсона кода опыта и вилки</span>`,
+          `<span>снимок ${generated}</span>`,
+        ].join(""),
+      );
+
+      document.documentElement.dataset.rendered = "1";
+    </script>
+  </body>
+</html>
