@@ -155,6 +155,42 @@ const expWarn = expConcentration.filter((row) => row.material ?? row.warning);
 const formatRole = eda.formatRole ?? [];
 const skillRoles = skills.roles ?? [];
 const skillMatrix = skills.matrix ?? [];
+
+/**
+ * Данные для d3-перерисовки трёх графиков.
+ *
+ * Читаются из того же `eda`, что и серверный SVG выше: один источник — два
+ * рендерера, поэтому цифры не могут разойтись между «без JS» и «с JS».
+ * Отдельным JSON-литералом, потому что клиентский скрипт не имеет права
+ * импортировать файл из `public/`: Vite его не видит, а `fetch` на статике
+ * добавляет запрос, который может не прийти.
+ */
+const chartData = {
+  salary: {
+    n: eda.salary.n,
+    p25: eda.salary.p25,
+    p50: eda.salary.p50,
+    p75: eda.salary.p75,
+    histogram: eda.salary.histogram,
+  },
+  coverage: {
+    share: coverage.share,
+    withFork: coverage.withFork,
+    total: coverage.total,
+    actualMax: coverage.actualMax,
+  },
+  expCurve: {
+    points: eda.expCurve.points.map((point) => ({
+      label: point.label,
+      n: point.n,
+      median: point.median,
+    })),
+    r: eda.expCurve.r,
+  },
+};
+
+/** d3 7.9.2 вендорен в `public/`: см. комментарий у тега `<script>`. */
+const d3Url = `${base}vendor/d3.min.js`;
 ---
 
 <Base
@@ -215,7 +251,12 @@ const skillMatrix = skills.matrix ?? [];
         где начинаются самые дорогие предложения.
       </p>
       <figure class="eda-hist">
-        <svg viewBox="0 0 720 240" role="img" aria-label="Гистограмма вилок, шаг 25 тысяч рублей">
+        <svg
+          data-chart="salary"
+          viewBox="0 0 720 240"
+          role="img"
+          aria-label="Гистограмма вилок, шаг 25 тысяч рублей"
+        >
           <line class="axis" x1="0" y1="200" x2="720" y2="200"></line>
           {
             hist.map((bin, index) => {
@@ -259,7 +300,12 @@ const skillMatrix = skills.matrix ?? [];
         долю рынка.
       </p>
       <figure class="eda-coverage">
-        <svg viewBox="0 0 720 56" role="img" aria-label={`Вилка указана в ${coverage.share}% вакансий`}>
+        <svg
+          data-chart="coverage"
+          viewBox="0 0 720 56"
+          role="img"
+          aria-label={`Вилка указана в ${coverage.share}% вакансий`}
+        >
           <rect class="cov-rest" x="0" y="0" width="720" height="28" rx="4"></rect>
           <rect class="cov-fork" x="0" y="0" width={coverageWidth} height="28" rx="4"></rect>
           <text class="cov-in" x="0" y="46">с вилкой — {coverage.share}%</text>
@@ -291,7 +337,12 @@ const skillMatrix = skills.matrix ?? [];
         числом; срезы меньше трёх вилок не считаются.
       </p>
       <figure class="eda-curve">
-        <svg viewBox="0 0 720 260" role="img" aria-label="Медиана вилки по уровням опыта">
+        <svg
+          data-chart="exp"
+          viewBox="0 0 720 260"
+          role="img"
+          aria-label="Медиана вилки по уровням опыта"
+        >
           <line class="axis" x1="0" y1="200" x2="720" y2="200"></line>
           {
             expPoints.map((point, index: number) => {
@@ -625,6 +676,26 @@ const skillMatrix = skills.matrix ?? [];
     </defs>
   </svg>
 
+  {/* Три графика раздела перерисовываются d3 поверх серверного SVG.
+      Разметка выше — рабочая страница без JS, а не заглушка: скрипт трогает
+      svg только если `d3` действительно загрузился.
+
+      Почему файл в `public/`, а не пакет из `node_modules`: d3 нужен одной
+      странице, `import` из пакета утащил бы его в общий бандл сайта и в
+      кэш-ключ каждой страницы. `defer` не блокирует разбор страницы, а
+      классические defer-скрипты и module-скрипты выполняются в одном списке и
+      в порядке появления в документе — поэтому `window.d3` уже на месте,
+      когда `eda-charts.ts` стартует. */}
+  <script
+    type="application/json"
+    id="eda-chart-data"
+    set:html={JSON.stringify(chartData).replace(/</g, "\\u003c")}
+  ></script>
+  <script is:inline src={d3Url} defer></script>
+  <script>
+    import "../scripts/eda-charts.ts";
+  </script>
+
   <script>
     import { compareTableCells } from "../lib/sort";
 
@@ -904,6 +975,56 @@ const skillMatrix = skills.matrix ?? [];
       fill: var(--text-muted);
       font-size: 11px;
       font-variant-numeric: tabular-nums;
+    }
+
+    /* ---------- d3-слой трёх графиков ----------
+       Классы ставит `src/scripts/eda-charts.ts`. Цвета — токены темы, поэтому
+       переключение темы перекрашивает графики без перерисовки: JS ничего не
+       знает про палитру.
+
+       Оси и сетку красим на детях (`.axis line`), а не на группе: d3 вешает на
+       path и line атрибут `stroke="currentColor"`, а атрибут перебивает
+       наследование от группы — правило на `g.axis` до них не доедет. */
+    .eda-hist .axis line,
+    .eda-hist .axis path,
+    .eda-curve .axis line,
+    .eda-curve .axis path {
+      stroke: var(--border-color);
+    }
+
+    .eda-hist .grid line,
+    .eda-curve .grid line {
+      stroke: var(--border-color);
+      stroke-opacity: 0.3;
+      stroke-dasharray: 2 4;
+    }
+
+    .eda-hist .grid .domain,
+    .eda-curve .grid .domain {
+      display: none;
+    }
+
+    .eda-hist .rule {
+      stroke: var(--text-normal);
+      stroke-width: 1.5;
+      stroke-dasharray: 4 3;
+    }
+
+    .eda-hist .rule.is-soft {
+      stroke: var(--text-muted);
+      stroke-width: 1;
+      stroke-dasharray: 2 3;
+    }
+
+    .eda-hist .rule-text {
+      fill: var(--text-normal);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eda-hist .rule-text.is-soft {
+      fill: var(--text-muted);
+      font-size: 9px;
     }
 
     .eda-hist figcaption {
