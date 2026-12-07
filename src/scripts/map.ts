@@ -1628,6 +1628,34 @@ function drawFocusRing(cities) {
 /* Врезка — второй кадр Москвы: 468 вакансий на 264 разные точки в общем кадре
  * выглядят одним кружком. Широта/долгота врезки — из плана, не из данных. */
 const MOSCOW_BOX = { lonMin: 36.0, lonMax: 38.8, latMin: 55.15, latMax: 56.1 };
+// Городок из одной-двух точек не должен схлопнуться в пиксель: у врезки есть
+// минимальный охват, иначе лупа показывала бы пустую карточку.
+const INSET_MIN_SPAN = { lon: 0.06, lat: 0.04 };
+const INSET_PAD = 1.25;
+
+/** Рамка врезки по точкам города: bbox с запасом и минимальным охватом. */
+function cityBox(points) {
+  let lonMin = Infinity;
+  let lonMax = -Infinity;
+  let latMin = Infinity;
+  let latMax = -Infinity;
+  for (const point of points) {
+    lonMin = Math.min(lonMin, point.lng);
+    lonMax = Math.max(lonMax, point.lng);
+    latMin = Math.min(latMin, point.lat);
+    latMax = Math.max(latMax, point.lat);
+  }
+  const lonSpan = Math.max(lonMax - lonMin, INSET_MIN_SPAN.lon) * INSET_PAD;
+  const latSpan = Math.max(latMax - latMin, INSET_MIN_SPAN.lat) * INSET_PAD;
+  const lonMid = (lonMin + lonMax) / 2;
+  const latMid = (latMin + latMax) / 2;
+  return {
+    lonMin: lonMid - lonSpan / 2,
+    lonMax: lonMid + lonSpan / 2,
+    latMin: latMid - latSpan / 2,
+    latMax: latMid + latSpan / 2,
+  };
+}
 
 function drawInset(cities) {
   const group = scene.inset;
@@ -1635,10 +1663,17 @@ function drawInset(cities) {
   // Врезка — привилегия широкого кадра (CSS тоже её гасит на ≤ 860): на узком
   // она съела бы четверть карты, а зум даёт тот же город крупно.
   if (width <= NARROW_WIDTH) return;
-  const index = state.cities.findIndex((city) => city[0] === "Москва");
-  const capital = cities.find((city) => city.index === index);
-  const points = index < 0 ? [] : state.filtered.filter((point) => point.city === index);
-  if (!capital || !points.length) return;
+  // При выбранном городе врезка не нужна: кадр уже показывает его крупно.
+  if (state.city) return;
+  const moscowIndex = state.cities.findIndex((city) => city[0] === "Москва");
+  // Лупа следует за городом под курсором; без наведения — Москва, которая
+  // перевешивает рынок и в общем кружке нечитаема.
+  const hovered = state.hover?.type === "city" ? state.hover.city : null;
+  const target = hovered ?? cities.find((city) => city.index === moscowIndex) ?? null;
+  if (!target) return;
+  const points = state.filtered.filter((point) => point.city === target.index);
+  if (!points.length) return;
+  const bbox = target.index === moscowIndex ? MOSCOW_BOX : cityBox(points);
 
   // Правый борт, между колонкой инструментов сверху и легендой снизу: углы
   // заняты управлением, а море восточнее Камчатки — нет.
@@ -1653,8 +1688,8 @@ function drawInset(cities) {
   };
   const plot = { x: box.x + 8, y: box.y + 42, w: box.w - 16, h: box.h - 50 };
   const project = (lng, lat) => [
-    plot.x + ((lng - MOSCOW_BOX.lonMin) / (MOSCOW_BOX.lonMax - MOSCOW_BOX.lonMin)) * plot.w,
-    plot.y + ((MOSCOW_BOX.latMax - lat) / (MOSCOW_BOX.latMax - MOSCOW_BOX.latMin)) * plot.h,
+    plot.x + ((lng - bbox.lonMin) / (bbox.lonMax - bbox.lonMin)) * plot.w,
+    plot.y + ((bbox.latMax - lat) / (bbox.latMax - bbox.latMin)) * plot.h,
   ];
   const bins = hexbins(
     points.map((point) => project(point.lng, point.lat)),
@@ -1683,7 +1718,7 @@ function drawInset(cities) {
     .attr("class", "inset-title")
     .attr("x", box.x + 10)
     .attr("y", box.y + 20)
-    .text(`Москва · ${fmt.format(capital.count)}`);
+    .text(`${target.name} · ${fmt.format(target.count)}`);
   group
     .append("text")
     .attr("class", "inset-sub")
@@ -1710,17 +1745,25 @@ function drawInset(cities) {
     .attr("fill-opacity", (bin) => (0.2 + 0.62 * (Math.log1p(bin.n) / Math.log1p(peak))).toFixed(3));
 
   // Выноска: без неё непонятно, что это за лупа в море и к чему она.
+  // Город за кадром (панорама увели) — выноску не рисуем, иначе она уходит
+  // в отрицательные координаты и торчит из угла.
+  const onScreen =
+    target.screen.x >= 0 &&
+    target.screen.y >= 0 &&
+    target.screen.x <= width &&
+    target.screen.y <= height;
+  if (!onScreen) return;
   const anchorX = box.x + box.w;
   const anchorY = box.y + box.h;
-  const dx = anchorX - capital.screen.x;
-  const dy = anchorY - capital.screen.y;
+  const dx = anchorX - target.screen.x;
+  const dy = anchorY - target.screen.y;
   const length = Math.hypot(dx, dy) || 1;
-  const start = radius(capital.count) + 6;
+  const start = radius(target.count) + 6;
   group
     .insert("line", ":first-child")
     .attr("class", "leader")
-    .attr("x1", capital.screen.x + (dx / length) * start)
-    .attr("y1", capital.screen.y + (dy / length) * start)
+    .attr("x1", target.screen.x + (dx / length) * start)
+    .attr("y1", target.screen.y + (dy / length) * start)
     .attr("x2", anchorX)
     .attr("y2", anchorY);
 }
