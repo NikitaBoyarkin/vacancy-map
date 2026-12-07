@@ -14,7 +14,7 @@ import { getCollection } from "astro:content";
 import { hasSnapshotPair, stats } from "../lib/site";
 import { cityIndex, companyIndex, ROLES, uniqueSlugs } from "../lib/aggregates";
 
-const STATIC_PAGES = ["/", "/about/", "/eda/", "/role/", "/city/", "/company/", "/graph/"];
+const STATIC_PAGES = ["/", "/about/", "/eda/", "/role/", "/city/", "/company/", "/graph/", "/vacancy/"];
 
 /** Must match the roles `src/pages/role/[role].astro` builds. */
 

@@ -14,9 +14,12 @@
  */
 
 import type { CompanyEntry } from "./aggregates";
+import { companiesWord, vacanciesWord } from "./plural";
 
 /** Реэкспорт: страница импортирует тип из этого модуля, чтобы не тянуть агрегаты. */
 export type { CompanyEntry };
+/** Склонения живут в `plural.ts`: те же формы нужны доске вакансий. */
+export { companiesWord, vacanciesWord };
 
 export type CompanyGroupKey = "size" | "median" | "coverage" | "letter" | "none";
 
@@ -54,28 +57,6 @@ export function isCompanyGroup(value: string): value is CompanyGroupKey {
 
 export function isCompanySort(value: string): value is CompanySortKey {
   return (SORT_KEYS as string[]).includes(value);
-}
-
-/**
- * Русские формы слова: 1 компания, 2 компании, 5 компаний, 11 компаний,
- * 21 компания. Число 11–14 — всегда «компаний», поэтому проверка идёт по
- * остатку от 100 раньше, чем по остатку от 10.
- */
-function plural(count: number, one: string, few: string, many: string): string {
-  const mod100 = Math.abs(count) % 100;
-  const mod10 = Math.abs(count) % 10;
-  if (mod100 >= 11 && mod100 <= 14) return many;
-  if (mod10 === 1) return one;
-  if (mod10 >= 2 && mod10 <= 4) return few;
-  return many;
-}
-
-export function companiesWord(count: number): string {
-  return plural(count, "компания", "компании", "компаний");
-}
-
-export function vacanciesWord(count: number): string {
-  return plural(count, "вакансия", "вакансии", "вакансий");
 }
 
 /** Название компании без учёта регистра и «ё» — как в фильтре таблицы. */

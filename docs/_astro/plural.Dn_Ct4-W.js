@@ -1,0 +1,1 @@
+function e(e,t,n,r){let i=Math.abs(e)%100,a=Math.abs(e)%10;return i>=11&&i<=14?r:a===1?t:a>=2&&a<=4?n:r}function t(t){return e(t,`компания`,`компании`,`компаний`)}function n(t){return e(t,`вакансия`,`вакансии`,`вакансий`)}export{n,t};

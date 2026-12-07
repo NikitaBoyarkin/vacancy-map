@@ -1,0 +1,61 @@
+---
+/**
+ * Карточка вакансии на доске `/vacancy/` и в списках вкладок «Свежие» и
+ * «Без вилки».
+ *
+ * Карточка — единственный источник данных для клиентского скрипта: при смене
+ * группировки или сортировки он переставляет уже отрендеренные узлы, а не
+ * собирает разметку заново, поэтому ссылка и подписи остаются теми же.
+ * `data-*` повторяют поля `VacancyItem` — меняются только вместе с ним.
+ */
+import type { VacancyItem } from "../lib/vacancy-board";
+
+interface Props {
+  item: VacancyItem;
+}
+
+const { item } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+
+const nf = new Intl.NumberFormat("ru-RU");
+/** Рубль — знаком, остальные валюты — кодом: 120 000 BYN не должен читаться как ₽. */
+const mark = item.currency === "RUR" || !item.currency ? "₽" : item.currency;
+
+const salary = (() => {
+  if (item.salaryFrom !== null && item.salaryTo !== null) {
+    return `${nf.format(item.salaryFrom)} – ${nf.format(item.salaryTo)}\u00a0${mark}`;
+  }
+  if (item.salaryFrom !== null) return `от ${nf.format(item.salaryFrom)}\u00a0${mark}`;
+  if (item.salaryTo !== null) return `до ${nf.format(item.salaryTo)}\u00a0${mark}`;
+  return "вилку не назвали";
+})();
+
+const meta = [item.company || "компания не указана", item.city, item.role, item.experience]
+  .filter(Boolean)
+  .join(" · ");
+
+const missing = salary === "вилку не назвали";
+---
+
+<a
+  class="vacancy-card"
+  href={`${base}vacancy/${item.id}/`}
+  data-id={item.id}
+  data-title={item.title}
+  data-company={item.company}
+  data-city={item.city}
+  data-role={item.role}
+  data-experience={item.experience}
+  data-workplace={item.workplace}
+  data-published={item.published}
+  data-mid={item.mid ?? ""}
+  data-from={item.salaryFrom ?? ""}
+  data-to={item.salaryTo ?? ""}
+  data-currency={item.currency ?? ""}
+>
+  <span class="vacancy-card-top">
+    <span class="vacancy-title">{item.title}</span>
+    <span class:list={["vacancy-salary", { "is-missing": missing }]}>{salary}</span>
+  </span>
+  <span class="vacancy-meta">{meta}</span>
+</a>

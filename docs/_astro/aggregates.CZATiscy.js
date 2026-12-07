@@ -1,0 +1,1 @@
+var e=[`продуктовый`,`данные`,`BI и веб`,`системный`,`другое`];function t(e,t){let n=(e.length-1)*t,r=Math.floor(n),i=Math.ceil(n);return r===i?e[r]:e[r]+(e[i]-e[r])*(n-r)}function n(e){let n=e.filter(e=>Number.isFinite(e)).sort((e,t)=>e-t),r=n.length;return r<3?null:{n:r,p25:t(n,.25),median:t(n,.5),p75:t(n,.75)}}export{n,e as t};

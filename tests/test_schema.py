@@ -32,6 +32,7 @@ EXPECTED_BUILDER = {
     "role/[role].astro": "collectionPage",
     "role/index.astro": "collectionPage",
     "vacancy/[id].astro": "jobPosting",
+    "vacancy/index.astro": "collectionPage",
 }
 
 BASE_TAG = re.compile(r"<Base\b[^>]*>", re.DOTALL)

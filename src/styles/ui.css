@@ -520,6 +520,145 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* --------------------------------------------------------- vacancy board --- */
+
+/* `/vacancy/` — доска на всю ширину, как `/company/`; `width` обязателен,
+   иначе `.page` в колоночном body схлопывается к min-content. */
+.page.vacancy-index {
+  width: 100%;
+}
+
+/* Колонки — h3: на странице есть h2 панели, и заголовок группы не должен
+   спорить с ним за уровень. */
+.page .board-col-head h3 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+/* Инструменты доски в левой колонке разделов: три поля и счётчик. */
+.vacancy-tools {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.vacancy-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  color: inherit;
+  text-decoration: none;
+  background: var(--card-background);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  transition:
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
+}
+
+.vacancy-card:hover {
+  border-color: var(--border-active);
+  box-shadow: var(--shadow-sm);
+}
+
+.vacancy-card:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: 2px;
+}
+
+.vacancy-card-top {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.vacancy-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.vacancy-salary {
+  color: var(--text-accent);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* «Вилку не назвали» — состояние, а не ноль: приглушено, но не спрятано. */
+.vacancy-salary.is-missing {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.vacancy-meta {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+.vacancy-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Список на всю ширину — три-четыре колонки карточек, а не одна строка на
+   1200px: та же плотность, что у доски. */
+@media (min-width: 861px) {
+  .vacancy-list {
+    grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  }
+}
+
+.vacancy-list > li {
+  min-width: 0;
+}
+
+/* На широком экране доска занимает экран, а не несколько: 150 карточек в
+   колонке иначе растягивают страницу на 10 000px. Прокручивается только тело
+   колонки, заголовок группы остаётся на месте. */
+@media (min-width: 861px) {
+  .vacancy-board .board-col {
+    grid-template-rows: auto minmax(0, 1fr);
+    max-height: calc(100dvh - var(--nav-h) - var(--space-8));
+  }
+
+  .vacancy-board .board-col-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: var(--space-1);
+  }
+}
+
+/* Печать отдаёт все панели и все карточки: потолок высоты и внутренняя
+   прокрутка обрезали бы доску. */
+@media print {
+  .vacancy-board .board-col {
+    max-height: none;
+    grid-template-rows: auto;
+  }
+
+  .vacancy-board .board-col-body {
+    overflow: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vacancy-card {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .vacancy-card {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+}
+
 .index-count {
   color: var(--text-muted);
   font-size: 0.82rem;

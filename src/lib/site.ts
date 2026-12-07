@@ -154,6 +154,7 @@ export interface NavItem {
 export function navItems(): NavItem[] {
   const items: NavItem[] = [
     { href: "", label: "Карта" },
+    { href: "vacancy/", label: "Вакансии" },
     { href: "eda/", label: "Аналитика" },
     { href: "role/", label: "Роли" },
     { href: "city/", label: "Города" },
