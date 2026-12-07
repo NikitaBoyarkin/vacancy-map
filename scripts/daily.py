@@ -26,7 +26,13 @@ STATUS = STATE_DIR / "status.json"
 GIT = "/usr/bin/git"
 # cron has a minimal PATH, so the browser-less site build is invoked by absolute path.
 BUN = str(Path.home() / ".bun" / "bin" / "bun")
+# Scrapy нет в системном Python: краулер живёт в эфемерном окружении `uv --with`.
+UV = str(Path.home() / ".local" / "bin" / "uv")
 MIN_PAGES = 5
+# Больше этого — это не «пара новых вакансий», а первый прогон или смена запроса.
+# Такой краул (сотни карточек) запускается руками, а не ночью втихую.
+MAX_DESCRIPTIONS_PER_RUN = 200
+DESCRIPTIONS = "data/descriptions"
 LOG_LIMIT = 5_000_000
 
 
@@ -65,6 +71,81 @@ def pages_collected():
     return len(list(snapshot.glob("*.json"))) if snapshot.exists() else 0
 
 
+def pending_descriptions():
+    """Id снимка, для которых описания ещё нет. Описание закреплено за снимком,
+    в котором вакансия появилась: перекачивать весь рынок каждую ночь — сотни
+    лишних запросов ради текста, который меняется раз в жизни объявления."""
+    web = ROOT / "public" / "assets" / "vacancies.json"
+    if not web.exists():
+        return "", []
+    payload = json.loads(web.read_text(encoding="utf-8"))
+    snapshot = payload.get("generated", "")
+    have = set()
+    cache = ROOT / DESCRIPTIONS / f"{snapshot}.json"
+    if cache.exists():
+        have = set(json.loads(cache.read_text(encoding="utf-8")).get("items", {}))
+    return snapshot, [
+        str(row[0]) for row in payload["vacancies"] if str(row[0]) not in have
+    ]
+
+
+def refresh_descriptions(snapshot, ids):
+    """Докачивает описания новых вакансий. Best-effort: без `uv`, без сети или с
+    чужим ответом hh сайт всё равно должен собраться сегодня — описание это
+    дополнение к странице, а не её условие."""
+    if not ids:
+        log("новых вакансий нет — описания не трогаем")
+        return {"step": "descriptions", "fetched": 0}
+    if len(ids) > MAX_DESCRIPTIONS_PER_RUN:
+        log(
+            f"описаний нет у {len(ids)} вакансий — это больше {MAX_DESCRIPTIONS_PER_RUN}; "
+            "полный краул запускается руками (README → «Страницы вакансий»)"
+        )
+        return {"step": "descriptions", "skipped": "слишком много новых"}
+    if not Path(UV).exists():
+        log(f"нет uv ({UV}) — описания новых вакансий не докачаны")
+        return {"step": "descriptions", "skipped": "нет uv"}
+    try:
+        result = subprocess.run(
+            [
+                UV,
+                "run",
+                "--with",
+                "scrapy>=2.20,<3",
+                "scrapy",
+                "crawl",
+                "vacancy",
+                "-a",
+                f"ids={','.join(ids)}",
+                "-O",
+                "../raw/descriptions_daily.jsonl:jsonl",
+                "-s",
+                "LOG_LEVEL=WARNING",
+            ],
+            cwd=ROOT / "data" / "crawl",
+            capture_output=True,
+            text=True,
+        )
+        for line in (result.stdout or "").splitlines()[-5:]:
+            if line.strip():
+                print(f"    {line}")
+        if result.returncode != 0:
+            raise RuntimeError(f"scrapy вернул {result.returncode}")
+        run(
+            [
+                sys.executable,
+                "data/crawl/normalize.py",
+                "data/raw/descriptions_daily.jsonl",
+                "--prune",
+            ]
+        )
+        log(f"описания докачаны: {len(ids)} карточек")
+        return {"step": "descriptions", "fetched": len(ids)}
+    except Exception as error:
+        log(f"описания не обновлены ({error}) — сборка продолжается")
+        return {"step": "descriptions", "error": str(error)[:200]}
+
+
 def save_status(payload):
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     STATUS.write_text(
@@ -99,6 +180,12 @@ def main():
         # расходится с `data/contacts/raw/`.
         run([sys.executable, "scripts/build_contacts.py"])
         status["steps"].append({"step": "data"})
+
+        # Описания новых вакансий — до сборки: `prebuild` вставит блоки в заметки,
+        # а страница прочитает кэш для `jobPosting`. Ошибка краула не останавливает
+        # день: страница вакансии живёт и без описания.
+        snapshot, missing = pending_descriptions()
+        status["steps"].append(refresh_descriptions(snapshot, missing))
 
         # Astro копирует public/assets и рендерит страницы в docs/; prebuild
         # перегенерирует frontmatter заметок вакансий под новый снимок.

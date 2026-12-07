@@ -10,8 +10,14 @@
  * Frontmatter — зеркало данных, перегенерируется всегда. Тело пишется один раз
  * и дальше правится руками; скрипт его не перезаписывает.
  *
+ * Исключение — блок описания вакансии между `<!-- description:start -->` и
+ * `<!-- description:end -->`: он машинный. Источник — `data/descriptions/<снимок>.json`
+ * (`data/crawl/normalize.py`), блок перегенерируется при каждом запуске и
+ * проверяется в `--check`. Текст работодателя дословный: правки руками здесь
+ * означают, что мы переписали объявление, — так делать нельзя.
+ *
  *   bun run scripts/vacancy-notes.ts            # сгенерировать/обновить факты
- *   bun run scripts/vacancy-notes.ts --check    # паритет заметок и снимка
+ *   bun run scripts/vacancy-notes.ts --check    # паритет заметок, снимка и описаний
  *   bun run scripts/vacancy-notes.ts --prune    # удалить заметки вне снимка
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -21,6 +27,19 @@ import { fileURLToPath } from "node:url";
 const ROOT =
   process.env.VACANCY_NOTES_ROOT || join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const NOTES = join(ROOT, "src/content/vacancies");
+const DESCRIPTIONS = join(ROOT, "data/descriptions");
+
+const DESCRIPTION_START = "<!-- description:start -->";
+const DESCRIPTION_END = "<!-- description:end -->";
+
+/** Запись кэша описаний (`data/crawl/normalize.py`). `state` — `ok` или `unavailable`;
+ *  `markdown` пустой только у недоступной карточки без прошлой удачной съёмки. */
+type Description = {
+  state: "ok" | "unavailable" | string;
+  fetched: string;
+  url: string;
+  markdown: string;
+};
 
 // Индексы компактного кортежа — см. `data/build_web.py`, блок `vacancies = [...]`.
 // Объектом, а не константами: `URL` в области видимости перекрыл бы глобальный.
@@ -187,6 +206,67 @@ function frontmatter(row: Row): string {
   ].join("\n");
 }
 
+/** Кэш описаний снимка: `data/descriptions/<снимок>.json`. Нет файла — нет блока:
+ *  «не краулили» и «карточка недоступна» — разные состояния, и второе называется
+ *  словами в самом блоке. */
+function loadDescriptions(snapshot: string): Map<number, Description> {
+  const file = join(DESCRIPTIONS, `${snapshot}.json`);
+  if (!existsSync(file)) return new Map();
+  const payload = JSON.parse(readFileSync(file, "utf8")) as {
+    items?: Record<string, Description>;
+  };
+  return new Map(Object.entries(payload.items ?? {}).map(([id, item]) => [Number(id), item] as const));
+}
+
+/** Блок описания: машинный, поэтому живёт между маркерами и перегенерируется.
+ *  `data-description-id` на пустом `div` — якорь для гейта собранной страницы:
+ *  тест проверяет рендер, а не шаблон. */
+function descriptionBlock(row: Row, item: Description | undefined): string | null {
+  if (!item) return null;
+  const text = (item.markdown || "").trim();
+  return [
+    DESCRIPTION_START,
+    `<div class="vacancy-description-anchor" data-description-id="${row.id}"></div>`,
+    "",
+    "## Описание вакансии",
+    "",
+    text ||
+      "Описание недоступно: карточку этой вакансии hh.ru больше не отдаёт — объявление " +
+        "сняли или перенесли. Отклик через hh остаётся рабочим, если вакансия ещё открыта.",
+    "",
+    `Текст вакансии — работодатель, получен с hh.ru ${ruDate(item.fetched)}. ` +
+      `Оригинал: <${item.url}>.`,
+    "",
+    DESCRIPTION_END,
+    "",
+  ].join("\n");
+}
+
+/** Ставит блок первым в теле и заменяет прежний, если он там уже был. Тело
+ *  вокруг блока — авторское: его эта функция не трогает. `undefined` — «кэша
+ *  описаний нет, руками ничего не меняем», `null` — «вакансии в кэше нет,
+ *  прежний блок убрать». */
+function withDescription(body: string, block: string | null | undefined): string {
+  if (block === undefined) return body;
+  const start = body.indexOf(DESCRIPTION_START);
+  const end = body.indexOf(DESCRIPTION_END);
+  const stripped =
+    start !== -1 && end > start
+      ? body.slice(0, start) + body.slice(end + DESCRIPTION_END.length)
+      : body;
+  if (!block) return stripped;
+  return `${block}\n${stripped.replace(/^\n+/, "")}`;
+}
+
+/** Блок как он лежит в файле — включительно по маркер конца, без хвостового \n:
+ *  сравнение в `--check` идёт с `block.trimEnd()`. */
+function extractDescriptionBlock(text: string): string | null {
+  const start = text.indexOf(DESCRIPTION_START);
+  const end = text.indexOf(DESCRIPTION_END);
+  if (start === -1 || end === -1 || end < start) return null;
+  return text.slice(start, end + DESCRIPTION_END.length);
+}
+
 /** Один проход по снимку вместо четырёх `filter` на каждую из 704 вакансий:
  *  тело каждой заметки спрашивает медианы своего города, роли и опыта, и раньше
  *  каждый такой вопрос перебирал весь массив — 4×704² сравнений на сборку. */
@@ -309,9 +389,11 @@ function main(): void {
   // Тело правится руками, поэтому стирается только по явному запросу: правка
   // шаблона контекста не иначе как через --rebuild.
   const rebuild = process.argv.includes("--rebuild");
-  const { rows } = loadRows();
+  const { rows, snapshot } = loadRows();
   // Один индекс на сборку: тела всех заметок читают его, а не пересчитывают.
   const index = snapshotIndex(rows);
+  // Описания — тоже один раз на сборку: 723 записи в одном JSON.
+  const descriptions = loadDescriptions(snapshot);
   mkdirSync(NOTES, { recursive: true });
 
   const expected = new Map<number, string>();
@@ -334,9 +416,16 @@ function main(): void {
       const text = readFileSync(file, "utf8");
       const have = text.slice(0, readFrontmatter(text));
       if (have !== expected.get(row.id)) problems.push(`frontmatter разошёлся с данными: ${row.id}.md`);
+      const block = descriptions.size ? descriptionBlock(row, descriptions.get(row.id)) : undefined;
+      if (block && extractDescriptionBlock(text) !== block.trimEnd()) {
+        problems.push(`описание разошлось с кэшем: ${row.id}.md`);
+      }
     }
     for (const id of existing) {
       if (!expected.has(id)) problems.push(`заметка вне снимка: ${id}.md`);
+    }
+    for (const id of descriptions.keys()) {
+      if (!expected.has(id)) problems.push(`описание вне снимка: ${id}`);
     }
     if (problems.length) {
       console.error(problems.slice(0, 20).join("\n"));
@@ -344,7 +433,9 @@ function main(): void {
       console.error(`\n${problems.length} проблем(ы) — запусти bun run notes:generate`);
       process.exit(1);
     }
-    console.log(`ok: ${rows.length} заметок, frontmatter сходится со снимком`);
+    console.log(
+      `ok: ${rows.length} заметок, frontmatter сходится со снимком, описаний ${descriptions.size}`,
+    );
     return;
   }
 
@@ -354,17 +445,19 @@ function main(): void {
     const file = join(NOTES, `${row.id}.md`);
     const fm = expected.get(row.id) as string;
     const had = existsSync(file);
+    const block = descriptions.size ? descriptionBlock(row, descriptions.get(row.id)) : undefined;
     if (!had || rebuild) {
-      writeFileSync(file, fm + body(row, index));
+      writeFileSync(file, fm + withDescription(body(row, index), block));
       if (had) updated += 1;
       else created += 1;
       continue;
     }
     const text = readFileSync(file, "utf8");
     const rest = text.slice(readFrontmatter(text));
-    // Тело — авторское: скрипт переписывает только факты над ним.
-    if (text !== fm + rest) {
-      writeFileSync(file, fm + rest);
+    // Тело — авторское: скрипт переписывает только факты над ним и блок описания.
+    const next = withDescription(rest, block);
+    if (text !== fm + next) {
+      writeFileSync(file, fm + next);
       updated += 1;
     }
   }

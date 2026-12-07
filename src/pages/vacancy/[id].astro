@@ -8,9 +8,12 @@
  * `getCollection` внутри страницы читал бы коллекцию на каждую вакансию.
  */
 import { getCollection, render } from "astro:content";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import Base from "../../layouts/Base.astro";
 import VacancyNote from "../../components/VacancyNote.astro";
 import { buildRelated } from "../../lib/related";
+import { markdownToText, type VacancyDescription } from "../../lib/description";
 import { cellFor, cityIndex, companyIndex, ROLES, uniqueSlugs, type Row } from "../../lib/aggregates";
 import { snapshotDate } from "../../lib/site";
 import { breadcrumbList, jobPosting } from "../../lib/schema";
@@ -23,6 +26,14 @@ export async function getStaticPaths() {
    *  `ROLES is not defined`. */
 
   const entries = await getCollection("vacancies");
+  // Кэш описаний читается один раз на билд. Объявлено внутри `getStaticPaths`,
+  // по той же причине, что и `ROLES`: модульную функцию, на которую ссылается
+  // только он, бандлер вырезает вместе с чанком, и сборка падает
+  // `loadDescriptions is not defined`.
+  const descriptionFile = join(process.cwd(), "data", "descriptions", `${entries[0]?.data.snapshot}.json`);
+  const descriptions: Record<string, VacancyDescription> = existsSync(descriptionFile)
+    ? (JSON.parse(readFileSync(descriptionFile, "utf8")).items ?? {})
+    : {};
   const rows: (Row & { entry: (typeof entries)[number]; title: string })[] = entries.map((entry) => ({
     entry,
     title: entry.data.title,
@@ -71,12 +82,13 @@ export async function getStaticPaths() {
         companyHref: companySlug ? `/company/${companySlug}/` : null,
         roleHref: roleSlug ? `/role/${roleSlug}/` : null,
         cityHref: citySlug ? `/city/${citySlug}/` : null,
+        vacancyDescription: descriptions[String(row.id)] ?? null,
       },
     };
   });
 }
 
-const { entry, related, cell, companyHref, roleHref, cityHref } = Astro.props;
+const { entry, related, cell, companyHref, roleHref, cityHref, vacancyDescription } = Astro.props;
 const data = entry.data;
 const { Content } = await render(entry);
 
@@ -110,8 +122,14 @@ const crumbs = vacancyCrumbs(
 const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
 const absolute = (path: string) => new URL(`${base}${path}`, site).href.replace(/([^:])\/{2,}/g, "$1/");
 
+/** `jobPosting.description` — текст объявления, а не наша служебная строка:
+ *  этого поля ждёт разметка вакансии. Служебная строка остаётся в `<meta>`. */
+const descriptionText = (vacancyDescription as { markdown?: string } | null)?.markdown
+  ? markdownToText((vacancyDescription as { markdown: string }).markdown)
+  : "";
+
 const jsonLd = [
-  jobPosting(data, absolute(`vacancy/${data.id}/`), description),
+  jobPosting(data, absolute(`vacancy/${data.id}/`), descriptionText || description),
   breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
 ];
 ---

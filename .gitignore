@@ -4,6 +4,15 @@ data/geo/russia.geojson
 data/geo/world.geojson
 data/geo/areas.json
 
+# краул описаний: JSONL-выгрузка и лог — воспроизводимы, в git идут только
+# `data/descriptions/<снимок>.json` (нормализованный текст) и сам проект спайдера.
+# `uv.lock` — 460 КБ транзитивных зависимостей Scrapy: версия зафиксирована
+# диапазоном `scrapy>=2.20,<3` в `pyproject.toml` и в `scripts/daily.py`.
+data/raw/
+logs/
+data/crawl/.venv/
+data/crawl/uv.lock
+
 .DS_Store
 __pycache__/
 

@@ -19,6 +19,10 @@
   `#focus-ring`, `#legend`, `#layer-note`, `#live`) — менять только вместе с планом.
 - Числа снимка в прозе страниц, `jsonLd` в `<Base>`, ручная правка блока цифр README —
   их ловят `tests/test_claims_freshness.py`, `tests/test_schema.py`, `tests/test_readme_stats.py`.
+- Блок `<!-- description:start -->…<!-- description:end -->` в теле заметки — машинный:
+  его пишет `scripts/vacancy-notes.ts` из `data/descriptions/<снимок>.json`, а `notes:check`
+  сверяет. Правка текста объявления руками = переписанное объявление работодателя.
+  Ежедневный цикл описания не перекачивает: полный краул — только явно (`data/crawl/`).
 
 ## Проверки
 
