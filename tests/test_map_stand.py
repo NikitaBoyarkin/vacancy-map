@@ -58,7 +58,7 @@ def expected_from_rows(rows, city_count):
     """Эталон, каким его должен посчитать d3 из сырых строк."""
     counts = Counter(row[0] for row in rows)
     mids = defaultdict(list)
-    for city, mid, currency in rows:
+    for city, mid, currency, *_geo in rows:
         if mid is not None and currency == "RUR":
             mids[city].append(mid)
     cities = []

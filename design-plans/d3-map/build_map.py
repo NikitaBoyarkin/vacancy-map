@@ -28,11 +28,11 @@ OUT = HERE / "map.html"
 
 
 def basemap_markup(meta: dict) -> str:
-    """Внутренности `basemap.svg` без внешнего тега.
+    """Внутренности `basemap.svg` без внешнего тега и без моря.
 
-    Море внутри подложки нарисовано `<rect width="100%" height="100%">`; после
-    снятия внешнего `<svg>` проценты начали бы считаться от чужого viewBox,
-    поэтому размер подставляется в мировых координатах явно.
+    Море рисует сама страница: меридианная сетка должна лежать на воде, а не
+    поверх суши, поэтому порядок такой — вода, сетка, подложка. Если море
+    останется внутри подложки, оно закроет сетку целиком.
     """
     markup = (ASSETS / "basemap.svg").read_text(encoding="utf-8")
     start = markup.index(">", markup.index("<svg")) + 1
@@ -40,12 +40,7 @@ def basemap_markup(meta: dict) -> str:
     sea = re.compile(r'<rect width="100%" height="100%" fill="var\(--map-sea\)"/>')
     if not sea.search(inner):
         raise SystemExit("в basemap.svg нет моря — проекция подложки изменилась")
-    return sea.sub(
-        f'<rect x="0" y="0" width="{meta["width"]}" height="{meta["height"]}" '
-        'fill="var(--map-sea)"/>',
-        inner,
-        count=1,
-    )
+    return sea.sub("", inner, count=1)
 
 
 def main() -> None:
@@ -71,9 +66,13 @@ def main() -> None:
     rows = {
         "generated": payload["generated"],
         "cities": [[city[0], city[1], city[2]] for city in cities],
-        # [индекс города, медиана вилки | null, валюта]. Валюта нужна, потому
-        # что 1695 EUR — не 1695 ₽, и медиана считается только по рублям.
-        "rows": [[row[2], row[8], row[15]] for row in payload["vacancies"]],
+        # [индекс города, медиана вилки | null, валюта, ш., д.]. Валюта нужна,
+        # потому что 1695 EUR — не 1695 ₽, и медиана считается только по рублям.
+        # Координаты — координаты вакансии, а не центра города: у Москвы 264
+        # различные точки на 85 км, и без них нечего класть в сетку плотности.
+        "rows": [
+            [row[2], row[8], row[15], row[3], row[4]] for row in payload["vacancies"]
+        ],
     }
     # Эталон — те же числа, что показывает главная: `cities[i][3..5]`.
     expected = {
