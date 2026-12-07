@@ -180,7 +180,7 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
           )}
         </div>
         <p class="vacancy-market-meta">
-          n\u00a0=\u00a0{market.n} · вилки у {market.withSalary} из {market.n}
+          n{'\u00a0'}={'\u00a0'}{market.n} · вилки у {market.withSalary} из {market.n}
         </p>
         {verdict && <p class={`vacancy-market-verdict is-${verdict.tone}`}>{verdict.text}</p>}
       </aside>
