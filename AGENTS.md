@@ -26,7 +26,7 @@
 bun test tests                      # JS
 python3 -m unittest discover tests  # Python
 bun run check                       # astro check
-bun run build                       # 777 страниц, пишет docs/
+bun run build                       # 794 страницы, пишет docs/
 ```
 
 Гейт собранной страницы живёт вне репозитория:

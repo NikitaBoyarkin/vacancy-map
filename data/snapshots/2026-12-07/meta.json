@@ -1,16 +1,16 @@
 {
   "date": "2026-12-07",
-  "query": "(\"продуктовый аналитик\" OR \"аналитик данных\" OR \"product analyst\" OR \"data analyst\" OR \"аналитик продукта\" OR \"BI аналитик\" OR \"веб-аналитик\" OR \"продуктовый аналитик данных\" OR \"маркетинговый аналитик\" OR \"marketing analyst\" OR \"marketing data analyst\" OR \"аналитик маркетинга\" OR \"маркетинг-аналитик\" OR \"growth analyst\" OR \"аналитик роста\" OR \"cjm аналитик\" OR \"аналитик клиентского опыта\" OR \"BI-аналитик\" OR \"BI-разработчик\" OR \"BI разработчик\" OR \"BI analyst\" OR \"аналитик BI\" OR \"руководитель продуктовой аналитики\" OR \"лид продуктовой аналитики\" OR \"team lead product analytics\" OR \"head of product analytics\" OR \"product data analyst\" OR \"web analyst\" OR \"аналитик мобильной аналитики\" OR \"аналитик мобильных приложений\" OR \"mobile analyst\" OR \"product analytics\" OR \"monetization analyst\" OR \"advertising analyst\" OR \"customer analyst\" OR \"insights analyst\" OR \"reporting analyst\" OR \"BI developer\")",
+  "query": "(\"продуктовый аналитик\" OR \"аналитик данных\" OR \"product analyst\" OR \"data analyst\" OR \"аналитик продукта\" OR \"BI аналитик\" OR \"веб-аналитик\" OR \"продуктовый аналитик данных\" OR \"маркетинговый аналитик\" OR \"marketing analyst\" OR \"marketing data analyst\" OR \"аналитик маркетинга\" OR \"маркетинг-аналитик\" OR \"growth analyst\" OR \"аналитик роста\" OR \"cjm аналитик\" OR \"аналитик клиентского опыта\" OR \"BI-аналитик\" OR \"BI-разработчик\" OR \"BI разработчик\" OR \"BI analyst\" OR \"аналитик BI\" OR \"руководитель продуктовой аналитики\" OR \"лид продуктовой аналитики\" OR \"team lead product analytics\" OR \"head of product analytics\" OR \"product data analyst\" OR \"web analyst\" OR \"аналитик мобильной аналитики\" OR \"аналитик мобильных приложений\" OR \"mobile analyst\" OR \"product analytics\" OR \"monetization analyst\" OR \"advertising analyst\" OR \"customer analyst\" OR \"insights analyst\" OR \"reporting analyst\" OR \"BI developer\" OR \"фуллстек-аналитик\" OR \"аналитик a/b\")",
   "periodTotals": {
-    "1": 85,
-    "3": 138,
-    "7": 260,
-    "30": 724
+    "1": 87,
+    "3": 140,
+    "7": 263,
+    "30": 729
   },
   "flow": [
     {
       "label": "до суток",
-      "count": 85,
+      "count": 87,
       "share": 12
     },
     {
@@ -20,12 +20,12 @@
     },
     {
       "label": "3–7 дней",
-      "count": 122,
+      "count": 123,
       "share": 17
     },
     {
       "label": "неделя–месяц",
-      "count": 464,
+      "count": 466,
       "share": 64
     }
   ]

@@ -27,6 +27,16 @@ import {
 import { money, snapshotDate, stats } from "../../lib/site";
 import { breadcrumbList, organization } from "../../lib/schema";
 import { companyCrumbs } from "../../lib/crumbs";
+import { checkedLabel } from "../../lib/contacts";
+import benchmarksFile from "../../data/levels-fyi.json";
+import {
+  benchmarkFor,
+  benchmarkRows,
+  formatComp,
+  levelsLine,
+  locationLabel,
+  type BenchmarksFile,
+} from "../../lib/benchmark";
 
 /** Must match the roles `src/pages/role/[role].astro` builds. */
 
@@ -79,6 +89,13 @@ const cutoffDate = new Date(`${snapshot}T00:00:00Z`);
 cutoffDate.setUTCDate(cutoffDate.getUTCDate() - 6);
 const cutoff = cutoffDate.toISOString().slice(0, 10);
 const freshCount = companyRows.filter((row) => row.published >= cutoff).length;
+
+// Внешний ориентир: Levels.fyi привязан к компании по точному алиасу, а не по
+// подстроке — «Газпром нефть» и «Газпром» разные юрлица, и чужая медиана на
+// странице читалась бы как факт об этой компании.
+const benchmarks = benchmarksFile as unknown as BenchmarksFile;
+const bench = benchmarkFor(benchmarks, company);
+const benchRows = bench ? benchmarkRows(benchmarks, bench) : [];
 
 const mixes = [
   { key: "role", title: "Роли", head: "Роль", groups: groupBy(companyRows, (row) => row.role) },
@@ -214,6 +231,51 @@ const jsonLd = [
         <p class="company-note">
           В карточках этих вакансий работодатель не назван — hh.ru не заполнил поле компании.
         </p>
+      )
+    }
+
+    {
+      bench && benchRows.length > 0 && (
+        <section>
+          <h2>Внешний ориентир: сколько платят там же</h2>
+          <p class="company-note">
+            Levels.fyi — самоотчётные годовые пакеты сотрудников (база + акции + бонус),
+            медиана по ступеням. Это не та же шкала, что медиана вилки выше: там месяц из
+            объявления, здесь год со слов самих людей. Две цифры стоят рядом и не складываются.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Роль по Levels.fyi</th>
+                <th scope="col">Медиана total comp, за год</th>
+                <th scope="col">Ступени</th>
+              </tr>
+            </thead>
+            <tbody>
+              {benchRows.map((row) => (
+                <tr>
+                  <td>
+                    {row.label}
+                    {row.family.location
+                      ? ` (${locationLabel(row.family.location)})`
+                      : ''}
+                  </td>
+                  <td>{formatComp(row.family.median, row.family.currency)}</td>
+                  <td>
+                    {row.family.levels.length > 0
+                      ? levelsLine(row.family)
+                      : "разбивки по ступеням нет"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p class="company-note">
+            Источник: <a href={bench.url}>{benchmarks.source}</a>, срез{' '}
+            {checkedLabel(benchmarks.collected)}. Данные добровольные: где отчётов мало,
+            медиана гуляет на десятки процентов — ориентир, а не оферта.
+          </p>
+        </section>
       )
     }
 

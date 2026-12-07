@@ -1,0 +1,962 @@
+{
+  "source": "Levels.fyi",
+  "site": "https://www.levels.fyi",
+  "collected": "2026-12-07",
+  "families": {
+    "da": "Аналитик данных",
+    "ds": "Data Scientist",
+    "pm": "Продакт-менеджер",
+    "ba": "Бизнес-аналитик"
+  },
+  "aliases": {
+    "ozon": "ozon",
+    "сбер": "sberbank",
+    "сбербанк": "sberbank",
+    "sberbank": "sberbank",
+    "магнит": "magnit",
+    "магнит розничная сеть": "magnit",
+    "wildberries": "wildberries",
+    "вайлдберриз": "wildberries",
+    "rwb wildberries russ": "wildberries",
+    "vk": "vk",
+    "вконтакте": "vk",
+    "мтс": "mts",
+    "альфа банк": "alfa-bank",
+    "альфабанк": "alfa-bank",
+    "х5": "x5-retail-group",
+    "x5": "x5-retail-group",
+    "х5 group": "x5-retail-group",
+    "т банк": "tinkoff-bank",
+    "тбанк": "tinkoff-bank",
+    "тинькофф": "tinkoff-bank",
+    "яндекс": "yandex",
+    "yandex": "yandex",
+    "авито": "avito",
+    "avito": "avito",
+    "lamoda": "lamoda",
+    "amazon": "amazon",
+    "jetbrains": "jetbrains",
+    "wise": "wise",
+    "indrive": "indriver",
+    "sumup": "sumup",
+    "hellofresh": "hellofresh"
+  },
+  "companies": {
+    "avito": {
+      "name": "Avito",
+      "url": "https://www.levels.fyi/companies/avito/salaries",
+      "families": {
+        "da": {
+          "median": 3683289,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "E2",
+              "median": 1581026
+            },
+            {
+              "level": "E3",
+              "median": 3691700
+            },
+            {
+              "level": "E4",
+              "median": 4295769
+            },
+            {
+              "level": "E5",
+              "median": 5978584
+            }
+          ]
+        },
+        "ds": {
+          "median": 4874410,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "E2",
+              "median": 2516419
+            },
+            {
+              "level": "E3",
+              "median": 3943585
+            },
+            {
+              "level": "E4",
+              "median": 5144195
+            },
+            {
+              "level": "E5",
+              "median": 6611512
+            }
+          ]
+        },
+        "pm": {
+          "median": 4192702,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "E2",
+              "median": 2808063
+            },
+            {
+              "level": "E4",
+              "median": 6368567
+            },
+            {
+              "level": "E5",
+              "median": 11854673
+            },
+            {
+              "level": "E6",
+              "median": 8972111
+            }
+          ]
+        },
+        "ba": {
+          "median": 3573447,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "E5",
+              "median": 3791450
+            }
+          ]
+        }
+      }
+    },
+    "tinkoff-bank": {
+      "name": "T-Bank",
+      "url": "https://www.levels.fyi/companies/tinkoff-bank/salaries",
+      "families": {
+        "da": {
+          "median": 2279705,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        },
+        "ds": {
+          "median": 2740192,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "Data Scientist I",
+              "median": 1661877
+            },
+            {
+              "level": "Data Scientist II",
+              "median": 2452982
+            },
+            {
+              "level": "Data Scientist III",
+              "median": 4186379
+            },
+            {
+              "level": "Data Scientist V",
+              "median": 7081406
+            }
+          ]
+        },
+        "pm": {
+          "median": 3672490,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "Product Manager V",
+              "median": 4733274
+            },
+            {
+              "level": "Product Manager I",
+              "median": 2919577
+            },
+            {
+              "level": "Product Manager II",
+              "median": 3243843
+            },
+            {
+              "level": "Product Manager III",
+              "median": 4102621
+            },
+            {
+              "level": "Product Manager IV",
+              "median": 4909563
+            }
+          ]
+        }
+      }
+    },
+    "yandex": {
+      "name": "Yandex",
+      "url": "https://www.levels.fyi/companies/yandex/salaries",
+      "families": {
+        "da": {
+          "median": 3709095,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "G14",
+              "median": 1815972
+            },
+            {
+              "level": "G15",
+              "median": 2962159
+            },
+            {
+              "level": "G16",
+              "median": 4318668
+            },
+            {
+              "level": "G17",
+              "median": 5635418
+            },
+            {
+              "level": "G18",
+              "median": 7362305
+            }
+          ]
+        },
+        "ds": {
+          "median": 3589998,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "G14",
+              "median": 1498998
+            },
+            {
+              "level": "G15",
+              "median": 3118920
+            },
+            {
+              "level": "G16",
+              "median": 4244326
+            },
+            {
+              "level": "G17",
+              "median": 5597541
+            },
+            {
+              "level": "G18",
+              "median": 8744928
+            }
+          ]
+        },
+        "pm": {
+          "median": 5016013,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "G14",
+              "median": 1760137
+            },
+            {
+              "level": "G15",
+              "median": 2710744
+            },
+            {
+              "level": "G16",
+              "median": 3725107
+            },
+            {
+              "level": "G17",
+              "median": 5282293
+            },
+            {
+              "level": "G18",
+              "median": 7435549
+            },
+            {
+              "level": "G19",
+              "median": 12640206
+            }
+          ]
+        },
+        "ba": {
+          "median": 2356597,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "G14",
+              "median": 1588162
+            },
+            {
+              "level": "G15",
+              "median": 2659850
+            },
+            {
+              "level": "G16",
+              "median": 2979646
+            },
+            {
+              "level": "G17",
+              "median": 4466019
+            }
+          ]
+        }
+      }
+    },
+    "vk": {
+      "name": "VK",
+      "url": "https://www.levels.fyi/companies/vk/salaries",
+      "families": {
+        "da": {
+          "median": 3058604,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        },
+        "ds": {
+          "median": 4629931,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "Junior Data Scientist",
+              "median": 1889451
+            },
+            {
+              "level": "Data Scientist",
+              "median": 4016437
+            },
+            {
+              "level": "Senior Data Scientist",
+              "median": 5116748
+            }
+          ]
+        },
+        "pm": {
+          "median": 4031179,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "Product Manager",
+              "median": 4034709
+            },
+            {
+              "level": "Senior Product Manager",
+              "median": 4056902
+            },
+            {
+              "level": "Lead Product Manager",
+              "median": 4994256
+            }
+          ]
+        },
+        "ba": {
+          "median": 2974676,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "Business Analyst",
+              "median": 3018856
+            }
+          ]
+        }
+      }
+    },
+    "x5-retail-group": {
+      "name": "X5 Retail Group",
+      "url": "https://www.levels.fyi/companies/x5-retail-group/salaries",
+      "families": {
+        "da": {
+          "median": 2908585,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        },
+        "ds": {
+          "median": 3250721,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        },
+        "pm": {
+          "median": 4420297,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        },
+        "ba": {
+          "median": 3417578,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        }
+      }
+    },
+    "sberbank": {
+      "name": "Sber",
+      "url": "https://www.levels.fyi/companies/sberbank/salaries",
+      "families": {
+        "da": {
+          "median": 2046695,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "L7",
+              "median": 1677953
+            },
+            {
+              "level": "L8",
+              "median": 2355423
+            },
+            {
+              "level": "L9",
+              "median": 3003957
+            },
+            {
+              "level": "L10",
+              "median": 2689414
+            },
+            {
+              "level": "L11",
+              "median": 4799618
+            },
+            {
+              "level": "L14",
+              "median": 948333
+            }
+          ]
+        },
+        "ds": {
+          "median": 3784205,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "L7",
+              "median": 1731984
+            },
+            {
+              "level": "L8",
+              "median": 2142983
+            },
+            {
+              "level": "L9",
+              "median": 2949611
+            },
+            {
+              "level": "L10",
+              "median": 3991500
+            },
+            {
+              "level": "L11",
+              "median": 4964378
+            },
+            {
+              "level": "L12",
+              "median": 6640057
+            },
+            {
+              "level": "L13",
+              "median": 6126092
+            }
+          ]
+        },
+        "pm": {
+          "median": 4573026,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "L7",
+              "median": 8173403
+            },
+            {
+              "level": "L10",
+              "median": 4183315
+            },
+            {
+              "level": "L11",
+              "median": 4138851
+            },
+            {
+              "level": "L12",
+              "median": 6171654
+            },
+            {
+              "level": "L13",
+              "median": 9244306
+            },
+            {
+              "level": "L14",
+              "median": 14593570
+            }
+          ]
+        },
+        "ba": {
+          "median": 2343782,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "L7",
+              "median": 2064250
+            },
+            {
+              "level": "L8",
+              "median": 1910311
+            },
+            {
+              "level": "L9",
+              "median": 3015249
+            },
+            {
+              "level": "L10",
+              "median": 3004662
+            },
+            {
+              "level": "L11",
+              "median": 4080114
+            }
+          ]
+        }
+      }
+    },
+    "ozon": {
+      "name": "Ozon",
+      "url": "https://www.levels.fyi/companies/ozon/salaries",
+      "families": {
+        "da": {
+          "median": 4105852,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "17",
+              "median": 2014923
+            },
+            {
+              "level": "18",
+              "median": 4286045
+            },
+            {
+              "level": "18",
+              "median": 3726675
+            },
+            {
+              "level": "19",
+              "median": 4430103
+            }
+          ]
+        },
+        "ds": {
+          "median": 3989760,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "17",
+              "median": 2150041
+            },
+            {
+              "level": "18",
+              "median": 3354651
+            },
+            {
+              "level": "19",
+              "median": 5433879
+            },
+            {
+              "level": "20",
+              "median": 5276490
+            }
+          ]
+        },
+        "pm": {
+          "median": 3590352,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "17",
+              "median": 2093108
+            },
+            {
+              "level": "18",
+              "median": 4204253
+            },
+            {
+              "level": "19",
+              "median": 5268334
+            },
+            {
+              "level": "20",
+              "median": 5550411
+            },
+            {
+              "level": "21",
+              "median": 6740670
+            }
+          ]
+        },
+        "ba": {
+          "median": 2700946,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "17",
+              "median": 2225246
+            },
+            {
+              "level": "19",
+              "median": 3377393
+            },
+            {
+              "level": "20",
+              "median": 4224721
+            }
+          ]
+        }
+      }
+    },
+    "wildberries": {
+      "name": "Wildberries",
+      "url": "https://www.levels.fyi/companies/wildberries/salaries",
+      "families": {
+        "da": {
+          "median": 3949521,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        },
+        "ds": {
+          "median": 4385502,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        },
+        "pm": {
+          "median": 4644481,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        },
+        "ba": {
+          "median": 2609084,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        }
+      }
+    },
+    "magnit": {
+      "name": "Magnit",
+      "url": "https://www.levels.fyi/companies/magnit/salaries",
+      "families": {
+        "da": {
+          "median": 3500280,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        },
+        "ds": {
+          "median": 1798073,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        },
+        "pm": {
+          "median": 3259609,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        }
+      }
+    },
+    "mts": {
+      "name": "MTS",
+      "url": "https://www.levels.fyi/companies/mts/salaries",
+      "families": {
+        "da": {
+          "median": 1625129,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        },
+        "ds": {
+          "median": 2925256,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "Junior Data Scientist",
+              "median": 1684305
+            },
+            {
+              "level": "Data Scientist",
+              "median": 3102060
+            },
+            {
+              "level": "Senior Data Scientist",
+              "median": 4217898
+            }
+          ]
+        },
+        "pm": {
+          "median": 4249801,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "Product Manager",
+              "median": 3715775
+            },
+            {
+              "level": "Senior Product Manager",
+              "median": 4335607
+            },
+            {
+              "level": "Lead Product Manager",
+              "median": 5401491
+            }
+          ]
+        },
+        "ba": {
+          "median": 1820300,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": [
+            {
+              "level": "Junior Business Analyst",
+              "median": 1372585
+            },
+            {
+              "level": "Senior Business Analyst",
+              "median": 2858174
+            }
+          ]
+        }
+      }
+    },
+    "indriver": {
+      "name": "inDrive",
+      "url": "https://www.levels.fyi/companies/indriver/salaries",
+      "families": {
+        "da": {
+          "median": 67840,
+          "currency": "EUR",
+          "location": "Cyprus",
+          "levels": []
+        },
+        "ds": {
+          "median": 78750,
+          "currency": "EUR",
+          "location": "Cyprus",
+          "levels": []
+        },
+        "pm": {
+          "median": 75754,
+          "currency": "EUR",
+          "location": "Cyprus",
+          "levels": []
+        }
+      }
+    },
+    "wise": {
+      "name": "Wise",
+      "url": "https://www.levels.fyi/companies/wise/salaries",
+      "families": {
+        "da": {
+          "median": 80081,
+          "currency": "GBP",
+          "location": "United Kingdom",
+          "levels": [
+            {
+              "level": "L2",
+              "median": 71700
+            },
+            {
+              "level": "L3",
+              "median": 90714
+            }
+          ]
+        },
+        "ds": {
+          "median": 101985,
+          "currency": "GBP",
+          "location": "United Kingdom",
+          "levels": [
+            {
+              "level": "L2",
+              "median": 79856
+            },
+            {
+              "level": "L3",
+              "median": 100142
+            }
+          ]
+        },
+        "pm": {
+          "median": 134298,
+          "currency": "GBP",
+          "location": "United Kingdom",
+          "levels": [
+            {
+              "level": "L3",
+              "median": 128354
+            },
+            {
+              "level": "L4",
+              "median": 135401
+            },
+            {
+              "level": "L5",
+              "median": 198599
+            }
+          ]
+        }
+      }
+    },
+    "alfa-bank": {
+      "name": "Альфа-Банк",
+      "url": "https://www.levels.fyi/companies/alfa-bank/salaries",
+      "families": {
+        "da": {
+          "median": 2427736,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        }
+      }
+    },
+    "lamoda": {
+      "name": "Lamoda",
+      "url": "https://www.levels.fyi/companies/lamoda/salaries",
+      "families": {
+        "da": {
+          "median": 4162078,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        },
+        "ba": {
+          "median": 2533639,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        }
+      }
+    },
+    "sumup": {
+      "name": "SumUp",
+      "url": "https://www.levels.fyi/companies/sumup/salaries",
+      "families": {
+        "da": {
+          "median": 62762,
+          "currency": "EUR",
+          "location": "Germany",
+          "levels": [
+            {
+              "level": "Data Analyst",
+              "median": 68256
+            }
+          ]
+        }
+      }
+    },
+    "gazprom": {
+      "name": "Газпром",
+      "url": "https://www.levels.fyi/companies/gazprom/salaries",
+      "families": {
+        "da": {
+          "median": 2936835,
+          "currency": "RUB",
+          "location": "Russia",
+          "levels": []
+        }
+      }
+    },
+    "hellofresh": {
+      "name": "HelloFresh",
+      "url": "https://www.levels.fyi/companies/hellofresh/salaries",
+      "families": {
+        "da": {
+          "median": 72062,
+          "currency": "EUR",
+          "location": "Germany",
+          "levels": []
+        },
+        "ba": {
+          "median": 62900,
+          "currency": "EUR",
+          "location": "Germany",
+          "levels": []
+        }
+      }
+    },
+    "jetbrains": {
+      "name": "JetBrains",
+      "url": "https://www.levels.fyi/companies/jetbrains/salaries",
+      "families": {
+        "da": {
+          "median": 83375,
+          "currency": "EUR",
+          "location": "Germany",
+          "levels": []
+        }
+      }
+    },
+    "amazon": {
+      "name": "Amazon",
+      "url": "https://www.levels.fyi/companies/amazon/salaries",
+      "families": {
+        "da": {
+          "median": 203000,
+          "currency": "USD",
+          "location": "United States",
+          "levels": [
+            {
+              "level": "L4",
+              "median": 118591
+            },
+            {
+              "level": "L5",
+              "median": 167981
+            },
+            {
+              "level": "L6",
+              "median": 229743
+            }
+          ]
+        },
+        "ba": {
+          "median": 132000,
+          "currency": "USD",
+          "location": "United States",
+          "levels": [
+            {
+              "level": "L4",
+              "median": 103881
+            },
+            {
+              "level": "L5",
+              "median": 136147
+            },
+            {
+              "level": "L6",
+              "median": 177782
+            },
+            {
+              "level": "L7",
+              "median": 313519
+            }
+          ]
+        }
+      }
+    }
+  }
+}

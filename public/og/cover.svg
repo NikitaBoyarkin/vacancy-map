@@ -14,7 +14,7 @@
   <rect width="1200" height="630" fill="url(#glow)"/>
 
   <text x="80" y="118" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="26" font-weight="600" letter-spacing="6" fill="#b3b3ba">КАРТА РЫНКА</text>
-  <text x="80" y="252" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="124" font-weight="700" fill="#f8f2da">718 вакансий</text>
+  <text x="80" y="252" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="124" font-weight="700" fill="#f8f2da">723 вакансии</text>
   <text x="80" y="330" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="44" font-weight="500" fill="#4ecdc4">аналитики данных и продукта</text>
 
   <line x1="80" y1="396" x2="1120" y2="396" stroke="#ff8569" stroke-opacity="0.55" stroke-width="2"/>
