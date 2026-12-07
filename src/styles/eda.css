@@ -1,0 +1,415 @@
+/* Раздел аналитики `/eda/`: графики, полосы срезов, матрица навыков.
+ *
+ * Стили страницы, а не компонента: разметку панелей собирает `src/lib/eda-render.ts`
+ * строкой, и у неё нет `data-astro-cid` — скоупленный `<style>` до неё не доедет.
+ * Поэтому файл подключается страницей как глобальный CSS.
+ */
+
+/* `/eda/` — рабочее место на всю ширину окна (`.page--wide` снимает потолок
+   в 760px): панели и таблицы получают экран, а не 800px колонки. Текстовая
+   шапка при этом остаётся читаемой — её ширину держит сам `.page--wide`. */
+.page.eda {
+  width: 100%;
+}
+
+/* «Как это читать» — проза, а не дашборд: строка на 1800px нечитаема. */
+.eda-read {
+  max-width: 46rem;
+}
+
+/* Таблица, которая влезла целиком, не должна выглядеть обрезанной: тень у
+   края `.table-scroll` рисуется всегда, и без этого флага она врёт. */
+.eda .table-scroll[data-scrollable="0"] {
+  background: none;
+}
+
+/* На очень широком экране колонка разделов чуть шире: 200px хватает селектам,
+   но 240 читаются спокойнее. */
+@media (min-width: 1440px) {
+  .page.eda .section-body {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+}
+
+/* На широком экране левая колонка (вкладки + фильтры) прилипает целиком.
+   Иначе высокий фильтр уезжает под липкое меню и два текста рисуются друг
+   поверх друга: у меню нет фона, а у колонки нет своего z-index. Внутренняя
+   прокрутка нужна потому, что фильтров больше, чем высоты экрана. */
+@media (min-width: 861px) {
+  .page.eda .section-side {
+    position: sticky;
+    top: calc(var(--nav-h) + var(--space-4));
+    max-height: calc(100vh - var(--nav-h) - var(--space-6));
+    max-height: calc(100dvh - var(--nav-h) - var(--space-6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  /* Меню уже внутри залипшей колонки: собственный sticky ему не нужен. */
+  .page.eda .section-tabs.is-sticky {
+    position: static;
+  }
+}
+
+/* Пустой результат фильтра: текстовое предупреждение, а не пустые карточки. */
+.eda-empty {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: 0.85rem;
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--data-warm) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--data-warm) 40%, transparent);
+  border-radius: var(--radius-md);
+}
+
+.eda-hist {
+  margin: 0 0 var(--space-6);
+}
+
+.eda-hist svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.eda-hist .bar {
+  fill: var(--data-mid);
+  opacity: 0.85;
+}
+
+.eda-hist .bar:hover {
+  opacity: 1;
+}
+
+.eda-hist .axis {
+  stroke: var(--border-color);
+  stroke-width: 1;
+}
+
+.eda-hist .tick,
+.eda-curve .tick {
+  fill: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Квартильные линии гистограммы. */
+.rule-label {
+  fill: var(--text-normal);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  /* Подпись стоит справа от линии и может попасть на столбец: обводка цветом
+     фона отделяет текст от заливки бара. */
+  paint-order: stroke;
+  stroke: var(--background-primary);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+}
+
+.eda-hist .rule {
+  stroke: var(--text-normal);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.eda-hist figcaption {
+  margin-top: var(--space-2);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.eda-coverage,
+.eda-curve {
+  margin: 0 0 var(--space-4);
+}
+
+.eda-coverage svg,
+.eda-curve svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.eda-coverage .cov-rest {
+  fill: var(--background-tertiary);
+}
+
+.eda-coverage .cov-fork {
+  fill: var(--data-mid);
+}
+
+.eda-coverage text {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.eda-coverage .cov-in {
+  fill: var(--text-normal);
+}
+
+.eda-coverage .cov-out {
+  fill: var(--text-muted);
+}
+
+.eda-coverage figcaption {
+  margin-top: var(--space-2);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.eda-curve .bar {
+  fill: var(--data-mid);
+  opacity: 0.85;
+}
+
+.eda-curve .bar:hover {
+  opacity: 1;
+}
+
+.eda-curve .axis {
+  stroke: var(--border-color);
+  stroke-width: 1;
+}
+
+.eda-curve .val {
+  fill: var(--text-normal);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.eda-curve .lbl {
+  fill: var(--text-normal);
+  font-size: 12px;
+}
+
+.eda-curve .n {
+  fill: var(--text-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.eda-share {
+  white-space: nowrap;
+}
+
+.eda-share-bar {
+  display: inline-block;
+  width: 72px;
+  height: 8px;
+  margin-right: var(--space-2);
+  background: var(--background-tertiary);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.eda-share-bar i {
+  display: block;
+  height: 100%;
+  background: var(--data-mid);
+  border-radius: var(--radius-full);
+}
+
+.eda-share-bar i.is-warn {
+  background: var(--data-warm);
+}
+
+/* На узком экране полоска съедает ровно ту ширину, из-за которой доля уезжает
+   под горизонтальный скролл: 393px таблица против 320px полосы. Число важнее
+   декорации, поэтому полоска уходит, а процент остаётся. */
+@media (max-width: 480px) {
+  .eda-share-bar {
+    display: none;
+  }
+}
+
+.eda-ranges {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.eda-range {
+  display: grid;
+  grid-template-columns: minmax(96px, 150px) 1fr minmax(96px, 128px) 64px;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 0.85rem;
+}
+
+.eda-track {
+  position: relative;
+  height: 10px;
+  background: var(--background-tertiary);
+  border-radius: var(--radius-full);
+}
+
+.eda-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--data-mid);
+  border-radius: var(--radius-full);
+}
+
+.eda-track b {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text-normal);
+}
+
+.eda-range-value,
+.eda-range-n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.eda-range-n {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.eda-note {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* Название работодателя в срезе: длинные ООО («Всесезонный курорт Манжерок»)
+   растягивали таблицу на треть шире панели. Обрезка живёт на `span`, а не на
+   `td`: `max-width` у ячейки таблицы с авто-раскладкой игнорируется. Полное
+   имя остаётся в `title`. */
+.eda-top-employer {
+  display: inline-block;
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+/* Матрица «навык × роль» — таблица, а не CSS-grid: строке и столбцу нужна
+   семантика для скринридера, а `.table-scroll` уже умеет скроллить широкое
+   содержимое. */
+.eda-matrix {
+  border-collapse: collapse;
+}
+
+.eda-matrix-role {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.eda-matrix-role span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.68rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Название навыка — это содержимое, а не заголовок столбца: капс из общего
+   правила `th` здесь читать невозможно. */
+.eda-matrix tbody th {
+  font-size: 0.86rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-normal);
+  white-space: nowrap;
+}
+
+/* Заливка — цвет данных с прозрачностью по `--v` (доля относительно самой
+   сильной ячейки). Потолок 40%: выше кремовый текст на бирюзе перестаёт
+   проходить по контрасту. */
+.eda-cell {
+  text-align: center;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--data-mid) calc(var(--v, 0%) * 0.4), transparent);
+}
+
+/* Заголовок-кнопка: th остаётся th, кликабельность живёт внутри неё — так
+   работает клавиатура и не ломается семантика таблицы. */
+.sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.sort-btn::after {
+  content: "↕";
+  font-size: 0.9em;
+  opacity: 0.4;
+}
+
+.sort-btn:hover {
+  color: var(--text-accent);
+}
+
+.sort-btn:active {
+  transform: scale(0.96);
+}
+
+.sort-btn:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+th[aria-sort="ascending"] .sort-btn::after {
+  content: "▲";
+  opacity: 1;
+}
+
+th[aria-sort="descending"] .sort-btn::after {
+  content: "▼";
+  opacity: 1;
+}
+
+@media (max-width: 860px) {
+  .eda-range {
+    grid-template-columns: 1fr 64px;
+    grid-template-areas:
+      "label n"
+      "track track"
+      "value value";
+  }
+
+  .eda-range-label {
+    grid-area: label;
+  }
+
+  .eda-range-n {
+    grid-area: n;
+  }
+
+  .eda-track {
+    grid-area: track;
+  }
+
+  .eda-range-value {
+    grid-area: value;
+    text-align: left;
+  }
+}

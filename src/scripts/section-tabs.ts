@@ -66,7 +66,9 @@ groups.forEach((group, groupIndex) => {
       panel.hidden = key !== id;
       panel.setAttribute("role", "tabpanel");
       panel.setAttribute("aria-labelledby", tabId(key));
-      panel.tabIndex = 0;
+      // `tabindex` панели не ставим: внутри есть свои фокус-цели (кнопки
+      // сортировки, ссылки), а фокусируемая панель получает фокус при переходе
+      // по `#якорю` — и на весь экран рисуется оранжевая рамка вокруг раздела.
     });
 
     // Спутники раздела — фильтры в левой колонке: у «Рынка» свои оси, у
@@ -93,11 +95,16 @@ groups.forEach((group, groupIndex) => {
 
   activate(fromHash());
 
+  // Хеш пишется поверх текущего адреса, а не вместо него: `?role=1` — это
+  // фильтр `/eda/`, и клик по вкладке не должен его стирать из строки.
+  const setHash = (id: string) =>
+    history.replaceState(null, "", `${location.pathname}${location.search}#${id}`);
+
   tabs.forEach((tab, index) => {
     tab.addEventListener("click", (event) => {
       event.preventDefault();
       show(keyOf(tab), true);
-      history.replaceState(null, "", `#${keyOf(tab)}`);
+      setHash(keyOf(tab));
     });
 
     tab.addEventListener("keydown", (event) => {
@@ -115,7 +122,7 @@ groups.forEach((group, groupIndex) => {
 
       event.preventDefault();
       show(keyOf(tabs[next]), true);
-      history.replaceState(null, "", `#${keyOf(tabs[next])}`);
+      setHash(keyOf(tabs[next]));
     });
   });
 

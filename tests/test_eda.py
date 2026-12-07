@@ -290,5 +290,63 @@ class EdaJsonTest(unittest.TestCase):
                 self.assertGreater(row["topForks"], row["forks"] / 2)
 
 
+class SkillsAssetTest(unittest.TestCase):
+    """`skills.json` — источник навыков для фильтров `/eda/`.
+
+    В файле лежат уже сведённые имена: словарь синонимов живёт в Python, и
+    браузер не должен заводить его вторую копию. Гейт: каждая запись — ровно
+    то, что вернул `canonical_skills`, и все id принадлежат снимку.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        path = ROOT / "public" / "assets" / "skills.json"
+        if not path.exists():
+            raise unittest.SkipTest("skills.json is not built")
+        cls.asset = json.loads(path.read_text(encoding="utf-8"))
+        vacancies = json.loads(
+            (ROOT / "public" / "assets" / "vacancies.json").read_text(encoding="utf-8")
+        )
+        cls.ids = {str(row[0]) for row in vacancies["vacancies"]}
+        cache_path = ROOT / "data" / "skills" / f"{cls.asset['generated']}.json"
+        cls.cache = (
+            json.loads(cache_path.read_text(encoding="utf-8"))
+            if cache_path.exists()
+            else None
+        )
+
+    def test_ids_belong_to_snapshot(self):
+        self.assertTrue(set(self.asset["skills"]).issubset(self.ids))
+
+    def test_names_are_canonical(self):
+        for entry in self.asset["skills"].values():
+            self.assertEqual(entry, eda.canonical_skills(entry))
+
+    def test_matches_source_cache(self):
+        if self.cache is None:
+            self.skipTest("кэш навыков этой даты не сохранён")
+        expected = {}
+        for vid, names in self.cache.items():
+            if vid not in self.ids:
+                continue
+            canonical = eda.canonical_skills(names)
+            if canonical:
+                expected[vid] = canonical
+        self.assertEqual(self.asset["skills"], expected)
+
+
+class CityMedianGateTest(unittest.TestCase):
+    """Медиана города — по тому же порогу, что и везде: от трёх вилок."""
+
+    def test_city_median_needs_three_forks(self):
+        path = ROOT / "public" / "assets" / "eda.json"
+        if not path.exists():
+            self.skipTest("eda.json is not built")
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        for city in payload["cities"]:
+            if city["withSalary"] < eda.MIN_MEDIAN:
+                self.assertIsNone(city["median"], city["name"])
+
+
 if __name__ == "__main__":
     unittest.main()

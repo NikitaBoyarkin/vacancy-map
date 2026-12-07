@@ -1,0 +1,247 @@
+---
+/**
+ * Панель фильтров `/eda/` — в левой колонке разделов, рядом с вкладками.
+ *
+ * Разметка серверная и без обработчиков: `src/scripts/eda.ts` находит панель по
+ * `data-eda-filters`, читает элементы по `data-eda-*` и пересобирает дашборды.
+ * Сама панель спрятана (`hidden`), пока скрипт не поднялся: без JS фильтр —
+ * это кнопки, которые ничего не делают, и обещать их нельзя. HTML панелей при
+ * этом остаётся рабочим — страница читается как отчёт.
+ */
+import { FORMATS, GROUP_AXES, GROUP_SORTS } from "../lib/eda-model";
+
+interface Props {
+  roles: readonly string[];
+  experience: readonly string[];
+  cities: { value: string; count: number }[];
+  companies: { value: string; count: number }[];
+  total: number;
+}
+
+const { roles, experience, cities, companies, total } = Astro.props;
+const fmt = new Intl.NumberFormat("ru-RU");
+---
+
+<aside class="eda-filters" data-eda-filters hidden>
+  <details open>
+    <summary>
+      <span>Фильтры</span>
+      <span class="eda-filters-count" data-eda-count aria-live="polite">
+        {fmt.format(total)} из {fmt.format(total)}
+      </span>
+    </summary>
+
+    <div class="eda-filters-body">
+      <p class="group-label">Роль</p>
+      <div class="chips">
+        {
+          roles.map((label, index) => (
+            <button class="chip" type="button" data-eda-role={index} aria-pressed="false">
+              {label}
+            </button>
+          ))
+        }
+      </div>
+
+      <p class="group-label">Опыт</p>
+      <div class="chips">
+        {
+          experience.map((label, index) => (
+            <button class="chip" type="button" data-eda-exp={index} aria-pressed="false">
+              {label}
+            </button>
+          ))
+        }
+      </div>
+
+      <p class="group-label">Формат</p>
+      <div class="chips">
+        {
+          FORMATS.map((label) => (
+            <button class="chip" type="button" data-eda-format={label} aria-pressed="false">
+              {label}
+            </button>
+          ))
+        }
+      </div>
+
+      <label class="field">
+        <span>Город</span>
+        <select data-eda-city>
+          <option value="">Все города</option>
+          {
+            cities.map((city) => (
+              <option value={city.value}>
+                {city.value} · {city.count}
+              </option>
+            ))
+          }
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Компания</span>
+        <select data-eda-company>
+          <option value="">Все компании</option>
+          {
+            companies.map((company) => (
+              <option value={company.value}>
+                {company.value} · {company.count}
+              </option>
+            ))
+          }
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Поиск</span>
+        <input
+          data-eda-query
+          type="search"
+          placeholder="Название или компания"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </label>
+
+      <div class="field">
+        <span>Вилка, ₽ <b data-eda-salary>любая</b></span>
+        <div class="range-pair">
+          <input data-eda-min type="range" min="0" max="500000" step="25000" value="0" aria-label="Вилка от" />
+          <input
+            data-eda-max
+            type="range"
+            min="0"
+            max="500000"
+            step="25000"
+            value="500000"
+            aria-label="Вилка до"
+          />
+        </div>
+      </div>
+
+      <label class="check">
+        <input data-eda-salary-only type="checkbox" />
+        Только с вилкой
+      </label>
+
+      <label class="field">
+        <span>Группировка</span>
+        <select data-eda-group>
+          {GROUP_AXES.map((axis) => <option value={axis.value}>{axis.label}</option>)}
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Сортировка групп</span>
+        <select data-eda-sort>
+          {GROUP_SORTS.map((sort) => <option value={sort.value}>{sort.label}</option>)}
+        </select>
+      </label>
+
+      <button class="text-button eda-filters-reset" type="button" data-eda-reset hidden>
+        Сбросить фильтры
+      </button>
+
+      <p class="note">
+        Разрез живёт в адресе: ссылкой передаётся и фильтр, и группировка. Срезы
+        меньше пяти вакансий скрыты, медиана считается от трёх вилок.
+      </p>
+    </div>
+  </details>
+</aside>
+
+<style>
+  .eda-filters {
+    min-width: 0;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .eda-filters summary {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-1) 0;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .eda-filters summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .eda-filters summary:hover,
+  .eda-filters details[open] > summary {
+    color: var(--text-accent);
+  }
+
+  .eda-filters-count {
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+
+  .eda-filters-body {
+    display: grid;
+    /* `minmax(0, 1fr)`, а не авто-колонка: селект компании тянется по самой
+       длинной опции (124 символа) и выпихивает всю левую колонку за экран. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+  }
+
+  .eda-filters-body > * {
+    min-width: 0;
+  }
+
+  /* Только поля ввода и селекты: общее `input` растянуло бы чекбокс «Только
+     с вилкой» на всю ширину колонки. */
+  .eda-filters-body select,
+  .eda-filters-body input[type="search"],
+  .eda-filters-body input[type="range"] {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  /* Подписи осей в панели идут плотнее, чем в карте: здесь пять групп подряд. */
+  .eda-filters-body .group-label {
+    margin: var(--space-2) 0 0;
+  }
+
+  .eda-filters-body .chips {
+    gap: var(--space-1);
+  }
+
+  .eda-filters-body .field span {
+    display: block;
+  }
+
+  .eda-filters-body .field b {
+    float: right;
+    font-weight: 600;
+    color: var(--text-normal);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .range-pair {
+    display: grid;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .range-pair input {
+    width: 100%;
+    accent-color: var(--data-mid);
+  }
+
+  .eda-filters-reset {
+    margin-top: var(--space-2);
+    text-align: left;
+  }
+</style>

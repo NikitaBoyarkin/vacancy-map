@@ -402,7 +402,14 @@ def main():
                 "name": payload["cities"][index][0],
                 "n": len(group),
                 "withSalary": len([row for row in group if row["mid"]]),
-                "median": pct([row["mid"] for row in group if row["mid"]], 0.5),
+                # Медиана города — по тому же порогу, что и везде: две вилки
+                # дают «277 500 ₽» у Краснодара, и страница сама себе
+                # противоречит, обещая «мало данных» до трёх вилок.
+                "median": (
+                    pct([row["mid"] for row in group if row["mid"]], 0.5)
+                    if len([row for row in group if row["mid"]]) >= MIN_MEDIAN
+                    else None
+                ),
             }
             for index, group in cut(rows, lambda row: row["city"]).items()
             if len(group) >= MIN_CELL
@@ -417,6 +424,21 @@ def main():
         else None
     )
     eda["skills"] = skills_block(rows, roles, cache)
+
+    # Клиентская модель `/eda/` пересчитывает навыки при каждом фильтре, поэтому
+    # канонические имена нужны и в браузере. Словарь синонимов живёт в Python:
+    # отдаём уже сведённые навыки, а не сырые строки из карточек — второй копии
+    # правила «Postgres → PostgreSQL» в TypeScript быть не должно.
+    skills_asset = {"generated": payload["generated"], "skills": {}}
+    if cache:
+        for row in rows:
+            names = canonical_skills(cache.get(str(row["id"]), []))
+            if names:
+                skills_asset["skills"][str(row["id"])] = names
+    (ASSETS / "skills.json").write_text(
+        json.dumps(skills_asset, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
 
     (ASSETS / "eda.json").write_text(
         json.dumps(eda, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"

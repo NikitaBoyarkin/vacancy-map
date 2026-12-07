@@ -85,5 +85,41 @@ class BuiltEdaSkills(unittest.TestCase):
                 )
 
 
+@unittest.skipUnless(DOCS.exists(), "нет собранного docs/ — сначала bun run build")
+class BuiltEdaDashboard(unittest.TestCase):
+    """`/eda/` — дашборд, но HTML остаётся отчётом без JS.
+
+    Два обещания проверяются по собранной странице: панели приходят уже
+    собранными (не пустые контейнеры под скрипт), а панель фильтров спрятана —
+    кнопка, которая без скрипта ничего не делает, не должна выглядеть рабочей.
+    """
+
+    def setUp(self) -> None:
+        self.html = (DOCS / "eda" / "index.html").read_text(encoding="utf-8")
+
+    def test_panels_are_rendered_on_the_server(self) -> None:
+        for part in (
+            "kpi",
+            "salary",
+            "coverage",
+            "groups",
+            "exp",
+            "cuts",
+            "format-role",
+            "companies",
+            "cities",
+        ):
+            self.assertIn(f'data-eda-part="{part}"', self.html, f"нет панели {part}")
+        self.assertIn("<table", self.html)
+        self.assertIn("Гистограмма вилок", self.html)
+
+    def test_filter_panel_waits_for_javascript(self) -> None:
+        self.assertRegex(
+            self.html,
+            r'<aside class="eda-filters"[^>]*data-eda-filters[^>]*hidden',
+            "панель фильтров видна без скрипта",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
