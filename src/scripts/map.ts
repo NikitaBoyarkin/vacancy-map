@@ -288,6 +288,19 @@ function zoomAt(factor, px = width / 2, py = height / 2) {
   );
 }
 
+/** Выйти из города: снять фильтр, вернуть кадр «Вся Россия», обновить адрес.
+ *  Один и тот же выход для кнопки у легенды, «Вся Россия», Esc и крестика в
+ *  панели фильтров: четыре разных входа не должны расходиться в поведении. */
+function exitCity(animate = true, push = true) {
+  if (state.city) {
+    state.city = "";
+    $("city").value = "";
+    applyFilters();
+    syncQuery(push, "city");
+  }
+  fitMap(animate);
+}
+
 function zoomToCity(name, animate = true) {
   const city = state.cities.find((item) => item[0] === name);
   if (!city || !frame) return;
@@ -665,6 +678,9 @@ function applyFilters() {
 
   $("reset").hidden = !hasActiveFilters(state, query);
   $("clear-city").hidden = !state.city;
+  // Выход из города виден там, где город выбран: иначе на телефоне панель
+  // фильтров закрыта и снять `?city=` нечем.
+  $("map-exit").hidden = !state.city;
   $("counter").textContent = `${fmt.format(state.filtered.length)} из ${fmt.format(state.points.length)} вакансий`;
   state.listLimit = 20;
   renderList();
@@ -1870,6 +1886,10 @@ function chooseCity(name) {
   applyFilters();
   syncQuery(true, "city");
   zoomToCity(name);
+  // Клик мышью не оставляет фокус на карте, и Esc после выбора города не
+  // срабатывал. Фокус на `#map` возвращает клавиатурный выход и заодно
+  // сообщает скринридеру, где теперь находится пользователь.
+  mapEl.focus({ preventScroll: true });
 }
 
 function onMapKeydown(event) {
@@ -1905,10 +1925,9 @@ function onMapKeydown(event) {
       consumed = true;
     }
     if (state.city) {
-      state.city = "";
-      $("city").value = "";
-      applyFilters();
-      syncQuery(false, "city");
+      // Esc — тот же выход из города, что и кнопка: снять фильтр и вернуть
+      // кадр «Вся Россия», а не оставить человека в пустом приближении.
+      exitCity(true, false);
       consumed = true;
     }
     if (consumed) event.stopPropagation();
@@ -2278,6 +2297,8 @@ function bindUi() {
       event.preventDefault();
       if (state.query) clearQuery();
       else event.target.blur();
+      // Esc в поиске гасит поиск, а не заодно город: одно нажатие — одно дело.
+      event.stopPropagation();
     }
   });
 
@@ -2383,11 +2404,8 @@ function bindUi() {
 
   $("reset").addEventListener("click", resetFilters);
 
-  $("clear-city").addEventListener("click", () => {
-    state.city = "";
-    $("city").value = "";
-    applyFilters();
-  });
+  $("clear-city").addEventListener("click", () => exitCity());
+  $("map-exit").addEventListener("click", () => exitCity());
 
   $("more").addEventListener("click", () => {
     state.listLimit += 30;
@@ -2420,7 +2438,9 @@ function bindUi() {
 
   $("zoom-in").addEventListener("click", () => zoomAt(1.6));
   $("zoom-out").addEventListener("click", () => zoomAt(1 / 1.6));
-  $("fit").addEventListener("click", () => fitMap(true));
+  // «Вся Россия» — это не только кадр, но и снятый фильтр города: иначе
+  // кнопка зумила к стране, а список оставался про один город.
+  $("fit").addEventListener("click", () => exitCity());
 
   $("slices-open").addEventListener("click", openSlices);
   $("slices-close").addEventListener("click", closeSlices);

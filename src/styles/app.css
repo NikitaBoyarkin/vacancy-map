@@ -871,10 +871,39 @@ mark {
 
 /* ---------- слой карты: сегмент-переключатель ---------- */
 
-.layers {
+.map-controls {
   position: absolute;
   top: var(--space-4);
   left: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: calc(100% - 2 * var(--space-4));
+}
+.map-exit {
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--card-background) 92%, transparent);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease;
+}
+.map-exit:hover {
+  color: var(--text-primary);
+  border-color: var(--data-warm);
+}
+.map-exit:focus-visible {
+  outline: 2px solid var(--data-warm);
+  outline-offset: 1px;
+}
+.layers {
   display: inline-flex;
   gap: 2px;
   padding: 3px;
@@ -1359,7 +1388,7 @@ mark {
     display: none;
   }
 
-  .layers {
+  .map-controls {
     top: var(--space-2);
     left: var(--space-2);
     /* Кегль не уменьшается: кнопки остаются читаемыми, а ряд — в экране. */

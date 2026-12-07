@@ -231,9 +231,17 @@ const chips = {
         aria-label="Карта вакансий: города и точки-вакансии"
         aria-describedby="layer-note"></svg>
 
-      <div class="layers" role="group" aria-label="Слой карты">
-        <button type="button" data-layer="density" aria-pressed="true">Плотность</button>
-        <button type="button" data-layer="salary" aria-pressed="false">Вилка</button>
+      <div class="map-controls">
+        <div class="layers" role="group" aria-label="Слой карты">
+          <button type="button" data-layer="density" aria-pressed="true">Плотность</button>
+          <button type="button" data-layer="salary" aria-pressed="false">Вилка</button>
+        </div>
+        <button
+          class="map-exit"
+          id="map-exit"
+          type="button"
+          title="Снять фильтр города и вернуться ко всей России"
+          hidden>× Вся Россия</button>
       </div>
 
       <p class="visually-hidden" id="layer-note">
