@@ -49,6 +49,27 @@ type SnapRow = {
 const cleanCity = (value: unknown): string =>
   typeof value === "string" && value ? value.split("  (")[0].trim() : "";
 
+/**
+ * Что считается вакансией рынка по названию — те же шаблоны, что
+ * `analyst_title` в data/build_web.py. Разъедутся — и страница сравнения
+ * посчитает другой снимок, чем сайт.
+ */
+const ANALYST_TITLE = ["аналит", "analyst", "анализ"];
+const ADJACENT_TITLE = [
+  "bi-разработ",
+  "bi разработ",
+  "bi developer",
+  "bi-developer",
+  "product analytics",
+  "analytics manager",
+  "analytics lead",
+];
+
+function analystTitle(name: string): boolean {
+  const low = name.toLowerCase();
+  return [...ANALYST_TITLE, ...ADJACENT_TITLE].some((term) => low.includes(term));
+}
+
 /** Тот же разбор названия, что `role_of` в data/build_web.py. */
 function roleOf(name: string): Role {
   const low = name.toLowerCase();
@@ -92,8 +113,7 @@ function loadSnapshot(iso: string): SnapRow[] {
       const id = typeof item.id === "number" ? item.id : null;
       if (id === null || seen.has(id)) continue;
       const name = typeof item.name === "string" ? item.name : "";
-      const low = name.toLowerCase();
-      if (!low.includes("аналит") && !low.includes("analyst")) continue;
+      if (!analystTitle(name)) continue;
       const { mid, currency } = salaryOf(item);
       seen.set(id, {
         id,
@@ -292,7 +312,7 @@ const sourceRows: [string, string, string][] = [
   [
     "Вакансий в выборке",
     `${fmtNum.format(rowsA.length)} → ${fmtNum.format(rowsB.length)}`,
-    "raw/*.json — уникальные id, имя содержит «аналит»/«analyst»",
+    "raw/*.json — уникальные id, название отвечает рынку (аналитик, BI-разработчик, analytics)",
   ],
   [
     "Всего у hh за 30 дней",
@@ -338,8 +358,8 @@ const sourceRows: [string, string, string][] = [
           <p class="changes-note">
             Вакансий в снимке: {fmtNum.format(rowsA.length)} → {fmtNum.format(rowsB.length)}.
             Счётчик hh за 30 дней за те же даты — {fmtNum.format(prevHh ?? 0)} →{" "}
-            {fmtNum.format(currHh ?? 0)}: разница — объявления, чьё название не прошло фильтр
-            «аналит»/«analyst».
+            {fmtNum.format(currHh ?? 0)}: разница — объявления без координат и вакансии вне
+            рынка (Data Scientist, AI Engineer), которые запрос находит по слову «данные».
           </p>
 
           <div class="card-grid">

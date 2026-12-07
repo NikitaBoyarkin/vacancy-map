@@ -18,12 +18,24 @@ ROOT = Path(__file__).resolve().parents[1]
 STATS = ROOT / "public" / "assets" / "stats.json"
 DYNAMICS = ROOT / "public" / "assets" / "dynamics.json"
 
-CLAIM_FILES = tuple(sorted((ROOT / "src" / "pages").rglob("*.astro"))) + (ROOT / "README.md",)
+CLAIM_FILES = tuple(sorted((ROOT / "src" / "pages").rglob("*.astro"))) + (
+    ROOT / "README.md",
+)
 
 # Тот же формат, что `snapshotDate()` в src/lib/site.ts.
 MONTHS = (
-    "января", "февраля", "марта", "апреля", "мая", "июня",
-    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+    "января",
+    "февраля",
+    "марта",
+    "апреля",
+    "мая",
+    "июня",
+    "июля",
+    "августа",
+    "сентября",
+    "октября",
+    "ноября",
+    "декабря",
 )
 
 
@@ -36,16 +48,28 @@ class ClaimsFreshnessTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.stats = json.loads(STATS.read_text(encoding="utf-8"))
-        cls.history = json.loads(DYNAMICS.read_text(encoding="utf-8")).get("history", [])
+        cls.history = json.loads(DYNAMICS.read_text(encoding="utf-8")).get(
+            "history", []
+        )
         past = cls.history[:-1]
-        cls.stale_totals = tuple(count for _, count in past)
+        # Счётчики hh — не размер снимка, и они случайно совпадают: 12-04 hh
+        # отдал 718, а снимок 12-07 после смены запроса дал те же 718 вакансий
+        # на сайте. Число, равное текущему, устаревшим быть не может, иначе
+        # тест падает на верном README.
+        cls.stale_totals = tuple(
+            count for _, count in past if count != cls.stats["total"]
+        )
         cls.stale_iso = tuple(iso for iso, _ in past)
         cls.stale_dates = tuple(snapshot_date(iso) for iso in cls.stale_iso)
 
     def test_stats_is_the_current_snapshot(self):
         self.assertIn("total", self.stats)
         self.assertIn("generated", self.stats)
-        self.assertNotIn(self.stats["total"], self.stale_totals)
+        # stats.json принадлежит последнему снимку: дата совпадает с концом
+        # истории. Раньше здесь стояла проверка «total не встречался в прошлых
+        # счётчиках hh» — она ловила не текущий снимок, а совпадение чисел.
+        self.assertTrue(self.history, "dynamics.json без истории снимков")
+        self.assertEqual(self.stats["generated"], self.history[-1][0])
         self.assertNotIn(self.stats["generated"], self.stale_iso)
 
     def test_claims_have_no_stale_totals(self):
@@ -124,6 +148,7 @@ class SnapshotIsTheSourceTest(unittest.TestCase):
                     r"stats\(\)|snapshotDate\(",
                     f"{path.name}: снимок не читается",
                 )
+
     def test_no_snapshot_number_is_written_into_markup(self):
         for path in READS_SNAPSHOT:
             text = path.read_text(encoding="utf-8")

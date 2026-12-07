@@ -114,6 +114,30 @@ def snapshots():
     )
 
 
+# Что считается вакансией этого рынка по названию. Фильтр обязан совпадать с
+# запросом `collect.py`: тот ищет и «BI-разработчик», и «product analytics», и
+# «специалист по анализу данных», а прежняя проверка `"аналит" or "analyst"`
+# молча выбрасывала всё это — 14 найденных вакансий не доезжали до сайта.
+# Data Scientist и AI Engineer остаются за бортом: их названия ни одному
+# шаблону не отвечают, и это другой рынок.
+ANALYST_TITLE = ("аналит", "analyst", "анализ")
+# Неаналитические формулировки, которые запрос всё же ищет осознанно.
+ADJACENT_TITLE = (
+    "bi-разработ",
+    "bi разработ",
+    "bi developer",
+    "bi-developer",
+    "product analytics",
+    "analytics manager",
+    "analytics lead",
+)
+
+
+def analyst_title(name):
+    low = (name or "").lower()
+    return any(term in low for term in ANALYST_TITLE + ADJACENT_TITLE)
+
+
 def load_snapshot(path):
     seen = {}
     for file in sorted((path / "raw").glob("*.json")):
@@ -121,8 +145,7 @@ def load_snapshot(path):
             vid = item.get("id")
             if not vid or vid in seen:
                 continue
-            name = (item.get("name") or "").lower()
-            if "аналит" not in name and "analyst" not in name:
+            if not analyst_title(item.get("name")):
                 continue
             seen[vid] = item
     meta = json.loads((path / "meta.json").read_text(encoding="utf-8"))
