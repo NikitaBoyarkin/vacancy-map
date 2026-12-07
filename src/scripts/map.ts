@@ -37,6 +37,19 @@ import {
 } from "./analytics";
 
 const $ = (id) => document.getElementById(id);
+
+/* Гейт рендера читает ровно два атрибута: `data-rendered` — карта дорисована,
+ * `data-error` — скрипт упал. Без них пустой canvas и рабочий canvas
+ * выглядят в dump-DOM одинаково, и «у меня открылось» остаётся единственной
+ * проверкой. Слушатели живут на уровне модуля, чтобы поймать и падение до
+ * `boot`; `data-rendered` ставит `draw()` на первом кадре. */
+addEventListener("error", (event) => {
+  document.documentElement.dataset.error = event.message;
+});
+addEventListener("unhandledrejection", (event) => {
+  const reason = event.reason;
+  document.documentElement.dataset.error = String(reason?.message ?? reason);
+});
 const fmt = new Intl.NumberFormat("ru-RU");
 // Подпись даты рендерит сервер (`snapshotDate`); клиент её только читает.
 const snapshotLabel = document.querySelector("[data-snapshot-label]")?.getAttribute("data-snapshot-label") ?? "";
@@ -361,6 +374,7 @@ async function boot() {
     openFromHash();
   } catch (error) {
     console.error(error);
+    document.documentElement.dataset.error = error?.message ?? String(error);
     const status = $("status");
     status.textContent = "Не удалось загрузить данные карты";
     const retry = document.createElement("button");
@@ -1186,6 +1200,9 @@ function draw() {
   if (!isPanning) {
     if (pointer) applyHover(hitTest(pointer.x, pointer.y), pointer.x, pointer.y);
     else if (state.cardHover && tipSource === "card") showPointTip(state.cardHover);
+  }
+  if (!document.documentElement.dataset.rendered) {
+    document.documentElement.dataset.rendered = "1";
   }
 }
 

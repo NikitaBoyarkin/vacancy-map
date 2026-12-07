@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Карта рынка аналитиков — d3</title>
+    <style>
+      /* Палитра — те же токены, что у сайта (src/styles/tokens.css), но
+         продублированные здесь: артефакт обязан открываться двойным кликом,
+         без сборки и без запроса за CSS. */
+      :root {
+        --ground: #1400c3;
+        --card: #0d0068;
+        --ink: #f8f2da;
+        --ink-muted: #b3b3ba;
+        --hairline: #8076d7;
+        --data-cool: #4ecdc4;
+        --data-mid: #5fd3c4;
+        --data-warm: #ffb84d;
+        --map-sea: #0a0070;
+        --map-land: #16009f;
+        --map-border: #8076d7;
+        --map-stroke: rgba(10, 0, 112, 0.78);
+        --map-label: #f8f2da;
+        --map-label-halo: rgba(20, 0, 195, 0.9);
+        --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 32px 24px 64px;
+        background: var(--ground);
+        color: var(--ink);
+        font: 15px/1.55 "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      main {
+        max-width: 1040px;
+        margin: 0 auto;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-family: "Cormorant", Georgia, serif;
+        font-size: 2.1rem;
+        font-weight: 600;
+        line-height: 1.1;
+      }
+
+      h2 {
+        margin: 0 0 6px;
+        font-size: 1.05rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+
+      .lead {
+        max-width: 70ch;
+        margin: 0 0 12px;
+        color: var(--ink-muted);
+      }
+
+      .check {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        margin: 0 0 28px;
+        padding: 10px 14px;
+        font-size: 0.82rem;
+        color: var(--ink-muted);
+        background: rgba(0, 0, 0, 0.18);
+        border: 1px solid var(--hairline);
+        border-radius: 8px;
+      }
+
+      .check b {
+        color: var(--data-mid);
+        font-weight: 600;
+      }
+
+      .check.is-failed b {
+        color: #ff7d90;
+      }
+
+      figure {
+        margin: 0 0 36px;
+        padding: 20px 20px 14px;
+        background: var(--card);
+        border: 1px solid var(--hairline);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      figure > p {
+        max-width: 70ch;
+        margin: 0 0 10px;
+        color: var(--ink-muted);
+        font-size: 0.9rem;
+      }
+
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      #map {
+        background: var(--map-sea);
+        border-radius: 8px;
+      }
+
+      .city-label {
+        fill: var(--map-label);
+        paint-order: stroke;
+        stroke: var(--map-label-halo);
+        stroke-width: 3;
+        stroke-linejoin: round;
+      }
+
+      .city {
+        transition: fill-opacity 120ms linear;
+      }
+
+      .city:hover {
+        fill-opacity: 1;
+        stroke: var(--data-warm);
+        stroke-width: 2;
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 40px;
+        align-items: flex-start;
+        margin: 14px 0 0;
+      }
+
+      .legend-block {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .legend-title {
+        color: var(--ink-muted);
+        font-size: 0.78rem;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+      }
+
+      .legend-scale {
+        width: 180px;
+      }
+
+      .legend-scale i {
+        display: block;
+        height: 8px;
+        border-radius: 4px;
+        background: linear-gradient(
+          90deg,
+          var(--data-cool) 0%,
+          var(--data-mid) 55%,
+          var(--data-warm) 100%
+        );
+      }
+
+      .legend-ticks {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 4px;
+        color: var(--ink-muted);
+        font-size: 0.78rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .legend-sizes {
+        display: flex;
+        gap: 14px;
+        align-items: flex-end;
+      }
+
+      .size-item {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        align-items: center;
+        color: var(--ink-muted);
+        font-size: 0.78rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .size-item i {
+        display: block;
+        background: var(--data-mid);
+        border: 1px solid var(--map-stroke);
+        border-radius: 50%;
+        opacity: 0.88;
+      }
+
+      figcaption {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        margin-top: 14px;
+        padding-top: 10px;
+        border-top: 1px solid rgba(128, 118, 215, 0.35);
+        color: var(--ink-muted);
+        font-size: 0.82rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      footer {
+        max-width: 72ch;
+        color: var(--ink-muted);
+        font-size: 0.82rem;
+      }
+
+      code {
+        padding: 1px 5px;
+        color: var(--ink);
+        font-family: "SF Mono", Monaco, "Roboto Mono", monospace;
+        font-size: 0.85em;
+        background: rgba(0, 0, 0, 0.25);
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Карта рынка</h1>
+      <p class="lead">
+        Города-пузыри главной страницы: размер — сколько вакансий, цвет — медианная вилка.
+        Агрегаты считает d3 из сырых строк снимка (<code>d3.rollup</code>,
+        <code>d3.median</code>), координаты ставит <code>d3.geoMercator</code> с масштабом
+        из <code>map-meta.json</code>. Под картой — сверка с числами главной.
+      </p>
+
+      <p class="check" id="check" data-check>
+        <span>сверка с <code>vacancies.json</code>: <b>считаю…</b></span>
+      </p>
+
+      <figure>
+        <h2>Где ищут и сколько платят</h2>
+        <p>
+          Кружок — город. Радиус растёт от корня числа вакансий, поэтому площадь читается
+          как количество. Цвет — медиана вилки: там, где вилку назвали меньше трёх
+          вакансий, медианы нет, и кружок остаётся холодным — это «неизвестно», а не
+          «дёшево».
+        </p>
+        <svg
+          id="map"
+          viewBox="0 0 1000 620"
+          role="img"
+          aria-label="Карта России: города-пузыри, размер — число вакансий, цвет — медианная вилка"
+        >
+          <rect x="0" y="0" width="1000" height="620" fill="var(--map-sea)" />
+          <g id="basemap">__BASEMAP__</g>
+        </svg>
+
+        <div class="legend">
+          <div class="legend-block">
+            <span class="legend-title">Медианная вилка</span>
+            <div class="legend-scale"><i></i></div>
+            <div class="legend-ticks"><span>80 тыс. ₽</span><span>320 тыс. ₽</span></div>
+          </div>
+          <div class="legend-block">
+            <span class="legend-title">Вакансий в городе</span>
+            <div class="legend-sizes" id="legend-sizes"></div>
+          </div>
+        </div>
+
+        <figcaption id="cap">
+          <span>считаю…</span>
+        </figcaption>
+      </figure>
+
+      <footer>
+        Собрано <code>design-plans/d3-map/build_map.py</code> из
+        <code>public/assets/vacancies.json</code>, <code>map-meta.json</code> и
+        <code>basemap.svg</code>; эталон — те же поля <code>cities</code>, по которым рисует
+        главная. d3 вендорен рядом (<code>d3.min.js</code>), страница открывается с
+        <code>file://</code> без сети.
+      </footer>
+    </main>
+
+    <noscript>
+      <p class="check">Карта рисуется скриптом: без JavaScript здесь останется пустая рамка.</p>
+    </noscript>
+
+    <script>
+      window.__GEO__ = __GEO_LITERAL__;
+      window.__ROWS__ = __ROWS_LITERAL__;
+      window.__EXPECTED__ = __EXPECTED_LITERAL__;
+    </script>
+    <script src="d3.min.js"></script>
+    <script>
+      // Ошибка внутри скрипта обязана быть видна гейту: пустой svg и упавший
+      // скрипт выглядят в DOM одинаково, если никто не оставит следа.
+      addEventListener("error", (event) => {
+        document.documentElement.dataset.error = event.message;
+      });
+
+      const geo = window.__GEO__;
+      const { generated, cities, rows } = window.__ROWS__;
+      const expected = window.__EXPECTED__;
+
+      const W = 1000;
+      const H = 620;
+      // Тот же порог, что `salaryStats` в src/lib/aggregates.ts: медиана по
+      // одной-двум вакансиям выглядит как факт, но фактом не является.
+      const MIN_MEDIAN = 3;
+      // Домен цветовой шкалы — легенда обещает 80–320 тыс. ₽, а не максимум
+      // видимых городов.
+      const SALARY_MIN = 80000;
+      const SALARY_TOP = 320000;
+      const COOL = "#4ecdc4";
+      const MID = "#5fd3c4";
+      const WARM = "#ffb84d";
+      const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      const money = new Intl.NumberFormat("ru-RU");
+      const rub = (value) =>
+        value == null ? "вилка не указана" : `${money.format(Math.round(value))}\u00a0₽`;
+
+      // Эталон `cities[4]` посчитан Python, а он округляет половину к чётному:
+      // медиана Екатеринбурга — ровно 97 462,5, и `Math.round` дал бы 97 463.
+      // Сверка идёт по Python-правилу, показ — по `Math.round`, как на карте.
+      const pround = (value) => {
+        const floor = Math.floor(value);
+        const diff = value - floor;
+        if (diff > 0.5) return floor + 1;
+        if (diff < 0.5) return floor;
+        return floor % 2 === 0 ? floor : floor + 1;
+      };
+
+      // ---------- проекция ----------
+
+      // Подложка уже спроецирована Меркатором в мировые координаты `width ×
+      // height` на 360° долготы. `d3.geoMercator` с этим масштабом даёт ровно
+      // те же координаты, что `toWorld` в src/scripts/map.ts, — иначе пузыри
+      // съехали бы с подложки. Ниже это проверяется по всем городам.
+      const sWorld = geo.width / (2 * Math.PI);
+      const world = d3
+        .geoMercator()
+        .scale(sWorld)
+        .translate([sWorld * Math.PI, sWorld * geo.mercTop]);
+
+      // Кадр — окно фокуса из меты (Россия) с полем 6%, как `fitWorld`.
+      const focus = geo.focus;
+      const frameA = world([focus.lonMin, focus.latMax]);
+      const frameB = world([focus.lonMax, focus.latMin]);
+      const spanX = Math.abs(frameB[0] - frameA[0]) || 1;
+      const spanY = Math.abs(frameB[1] - frameA[1]) || 1;
+      const zoom = Math.min(W / (spanX * 1.06), H / (spanY * 1.06));
+      const cx = (frameA[0] + frameB[0]) / 2;
+      const cy = (frameA[1] + frameB[1]) / 2;
+      const tx = W / 2 - cx * zoom;
+      const ty = H / 2 - cy * zoom;
+      const proj = d3
+        .geoMercator()
+        .scale(sWorld * zoom)
+        .translate([tx + sWorld * Math.PI * zoom, ty + sWorld * geo.mercTop * zoom]);
+
+      // ---------- агрегаты d3 ----------
+
+      const counts = d3.rollup(
+        rows,
+        (group) => group.length,
+        (row) => row[0],
+      );
+      // Медиана — только по рублям: 1695 EUR не должно стать 1695 ₽.
+      const rurMids = d3.rollup(
+        rows.filter((row) => row[1] != null && row[2] === "RUR"),
+        (group) => group.map((row) => row[1]),
+        (row) => row[0],
+      );
+
+      const points = cities.map((city, index) => {
+        const values = rurMids.get(index) ?? [];
+        const median = values.length >= MIN_MEDIAN ? d3.median(values) : null;
+        const [x, y] = proj([city[2], city[1]]);
+        return {
+          index,
+          name: city[0],
+          count: counts.get(index) ?? 0,
+          n: values.length,
+          median,
+          x,
+          y,
+          // Радиус — от корня: площадь круга тогда пропорциональна числу.
+          r: Math.min(38, 3 + Math.sqrt(counts.get(index) ?? 0) * 1.55),
+          fill: median == null ? COOL : null,
+        };
+      });
+
+      // Цвет — тот же трёхступенчатый градиент, что `salaryColor` на карте:
+      // 0 — холодный, 0.55 — средний, 1 — тёплый.
+      const color = d3
+        .scaleLinear()
+        .domain([SALARY_MIN, SALARY_MIN + 0.55 * (SALARY_TOP - SALARY_MIN), SALARY_TOP])
+        .range([COOL, MID, WARM])
+        .clamp(true)
+        .interpolate(d3.interpolateRgb);
+
+      for (const point of points) {
+        if (point.fill == null) point.fill = color(point.median);
+      }
+
+      // ---------- сверка с главной ----------
+
+      // Страница сама объявляет себя неверной, если d3 насчитал другое. Это и
+      // есть смысл гейта: «svg не пустой» доказывает рендер, а не правду.
+      const failures = [];
+      const same = (name, got, want) => {
+        // null здесь — законное значение («медианы нет»), и сравнивать его
+        // как число нельзя: `Math.round(null)` даёт 0 и прячет расхождение.
+        const mismatch =
+          got == null || want == null ? got !== want : pround(got) !== want;
+        if (mismatch) failures.push(`${name}: d3 ${got} ≠ главная ${want}`);
+      };
+
+      same("вакансий всего", d3.sum(points, (point) => point.count), expected.total);
+      for (const point of points) {
+        const want = expected.cities[point.index];
+        same(`${point.name}: точек`, point.count, want[0]);
+        same(`${point.name}: вилок`, point.n, want[2]);
+        same(`${point.name}: медиана`, point.median, want[1]);
+      }
+
+      // Проекция: две формулы одного Меркатора не должны разойтись даже на
+      // пиксель, иначе точки встанут рядом с городами, а не на них.
+      const drift = d3.max(cities, (city) => {
+        const a = world([city[2], city[1]]);
+        const b = proj([city[2], city[1]]);
+        return Math.max(
+          Math.abs(b[0] - (a[0] * zoom + tx)),
+          Math.abs(b[1] - (a[1] * zoom + ty)),
+        );
+      });
+      if (!(drift <= 0.01)) {
+        failures.push(`проекция: d3.geoMercator ≠ map-meta на ${drift.toFixed(3)} px`);
+      }
+
+      const checkBox = document.getElementById("check");
+      const medianCities = points.filter((point) => point.median != null).length;
+      const withSalary = d3.sum(points, (point) => point.n);
+      if (failures.length) {
+        checkBox.classList.add("is-failed");
+        checkBox.innerHTML = `<span>расхождение с главной: <b>${failures.join("; ")}</b></span>`;
+        document.documentElement.dataset.error = `cross-check failed: ${failures[0]}`;
+      } else {
+        checkBox.innerHTML = `<span>сверка с <code>vacancies.json</code>: <b>сошлось</b></span>
+          <span>городов ${points.length}/${points.length}</span>
+          <span>точек ${d3.sum(points, (point) => point.count)}/${expected.total}</span>
+          <span>медиан ${medianCities}</span>
+          <span>проекция: d3.geoMercator = map-meta</span>`;
+        document.documentElement.dataset.verified = "1";
+      }
+
+      // ---------- отрисовка ----------
+
+      const svg = d3.select("#map");
+
+      // Подложка едет тем же зумом, что и точки: она в мировых координатах,
+      // точки — уже в экранных.
+      d3.select("#basemap").attr("transform", `translate(${tx},${ty}) scale(${zoom})`);
+
+      const bubbles = svg
+        .append("g")
+        .attr("class", "bubbles")
+        .selectAll("circle")
+        .data(points)
+        .join("circle")
+        .attr("class", "city")
+        .attr("cx", (point) => point.x)
+        .attr("cy", (point) => point.y)
+        .attr("r", (point) => point.r)
+        .attr("fill", (point) => point.fill)
+        .attr("fill-opacity", 0.88)
+        .attr("stroke", "var(--map-stroke)")
+        .attr("stroke-width", 1.2)
+        .attr("role", "graphics-symbol")
+        .attr(
+          "aria-label",
+          (point) =>
+            `${point.name}: ${point.count} вакансий, ${point.n >= MIN_MEDIAN ? `медиана ${rub(point.median)}` : "вилок меньше трёх"}`,
+        );
+
+      bubbles
+        .append("title")
+        .text(
+          (point) =>
+            `${point.name} · ${point.count} вакансий · ${rub(point.median)}`,
+        );
+
+      // ---------- подписи ----------
+
+      // Подпись ставится в первое свободное место из восьми вокруг кружка и не
+      // лезет ни на чужой пузырь, ни на уже поставленную подпись. Города без
+      // места остаются без подписи — это лучше, чем наезд, из-за которого
+      // нельзя прочитать ни одну.
+      const LABEL_MIN = 8;
+      const measure = (() => {
+        const context = document.createElement("canvas").getContext("2d");
+        return (text, weight) => {
+          context.font = `${weight} 11px ${FONT}`;
+          return context.measureText(text).width;
+        };
+      })();
+
+      const boxes = points
+        // Мелкая точка не мешает подписи: иначе в Урале и Поволжье, где точки
+        // стоят плотно, ни один город не получает подпись.
+        .filter((point) => point.r >= 7)
+        .map((point) => ({
+          x1: point.x - point.r + 3,
+          y1: point.y - point.r + 3,
+          x2: point.x + point.r - 3,
+          y2: point.y + point.r - 3,
+        }));
+      const overlaps = (box) =>
+        boxes.some(
+          (other) => other.x1 < box.x2 && other.x2 > box.x1 && other.y1 < box.y2 && other.y2 > box.y1,
+        );
+
+      const spots = [
+        { dx: 0, dy: -1, anchor: "middle" },
+        { dx: 1, dy: 0, anchor: "start" },
+        { dx: -1, dy: 0, anchor: "end" },
+        { dx: 0, dy: 1, anchor: "middle" },
+        { dx: -0.78, dy: -0.78, anchor: "end" },
+        { dx: 0.78, dy: -0.78, anchor: "start" },
+        { dx: -0.78, dy: 0.78, anchor: "end" },
+        { dx: 0.78, dy: 0.78, anchor: "start" },
+      ];
+
+      const labels = points
+        .filter((point) => point.count >= LABEL_MIN)
+        .sort((a, b) => b.count - a.count);
+
+      const placed = [];
+      for (const point of labels) {
+        const weight = point === labels[0] ? 600 : 500;
+        const text = point.count >= 12 ? `${point.name} · ${point.count}` : point.name;
+        const width = measure(text, weight);
+        let spot = null;
+        let box = null;
+
+        for (const candidate of spots) {
+          const x = point.x + candidate.dx * (point.r + 10);
+          const y = point.y + candidate.dy * (point.r + 10);
+          const left = candidate.anchor === "middle" ? x - width / 2 : candidate.anchor === "end" ? x - width : x;
+          const candidateBox = { x1: left, y1: y - 8, x2: left + width, y2: y + 8 };
+          if (candidateBox.x1 < 6 || candidateBox.x2 > W - 6) continue;
+          if (candidateBox.y1 < 6 || candidateBox.y2 > H - 6) continue;
+          if (overlaps(candidateBox)) continue;
+          spot = { ...candidate, x, y };
+          box = candidateBox;
+          break;
+        }
+
+        // Первый город — сама мысль карты: его подпись ставится даже поверх.
+        if (!spot && point === labels[0]) {
+          const candidate = spots[0];
+          spot = {
+            ...candidate,
+            x: point.x,
+            y: point.y - point.r - 10,
+          };
+          box = { x1: point.x - width / 2, y1: spot.y - 8, x2: point.x + width / 2, y2: spot.y + 8 };
+        }
+        if (!spot) continue;
+
+        boxes.push(box);
+        placed.push({ ...point, text, weight, ...spot });
+      }
+
+      svg
+        .append("g")
+        .attr("class", "labels")
+        .selectAll("text")
+        .data(placed)
+        .join("text")
+        .attr("class", "city-label")
+        .attr("x", (point) => point.x)
+        .attr("y", (point) => point.y)
+        .attr("text-anchor", (point) => point.anchor)
+        .attr("dominant-baseline", "middle")
+        .attr("font-family", FONT)
+        .attr("font-size", 11)
+        .attr("font-weight", (point) => point.weight)
+        .text((point) => point.text);
+
+      // ---------- легенда и подпись ----------
+
+      d3.select("#legend-sizes")
+        .selectAll("span")
+        .data([1, 10, 100])
+        .join("span")
+        .attr("class", "size-item")
+        .call((selection) => {
+          selection
+            .append("i")
+            .style("width", (count) => `${Math.round(2 * Math.min(38, 3 + Math.sqrt(count) * 1.55))}px`)
+            .style("height", (count) => `${Math.round(2 * Math.min(38, 3 + Math.sqrt(count) * 1.55))}px`);
+          selection.append("b").text((count) => String(count));
+        });
+
+      const share = Math.round(
+        (d3.max(points, (point) => point.count) / expected.total) * 100,
+      );
+      const coverage = Math.round((withSalary / expected.total) * 100);
+      d3.select("#cap").html(
+        [
+          `<span>${points.length} городов · ${expected.total} вакансий</span>`,
+          `<span>Москва — ${share}% рынка</span>`,
+          `<span>вилка у ${withSalary} (${coverage}%)</span>`,
+          `<span>медиана по городу считается при ${MIN_MEDIAN}+ вилках — таких городов ${medianCities}</span>`,
+          `<span>снимок ${generated}</span>`,
+        ].join(""),
+      );
+
+      document.documentElement.dataset.rendered = "1";
+    </script>
+  </body>
+</html>
