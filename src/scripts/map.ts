@@ -256,7 +256,18 @@ function applyTransform(transform) {
 function moveToTarget(transform, animate) {
   if (!zoomer) return;
   if (animate && !reducedMotion()) {
-    svg.transition().duration(460).call(zoomer.transform, transform);
+    // Финальный кадр после перелёта: zoom-события приходят по ходу, но
+    // последнее может опередить отрисовку — тогда кадр остаётся «старым»
+    // (видно по скрытым городам после возврата в «Всю Россию»).
+    flying = true;
+    svg
+      .transition()
+      .duration(460)
+      .call(zoomer.transform, transform)
+      .on("end", () => {
+        flying = false;
+        requestDraw();
+      });
     return;
   }
   svg.call(zoomer.transform, transform);
@@ -292,6 +303,9 @@ function zoomAt(factor, px = width / 2, py = height / 2) {
  *  Один и тот же выход для кнопки у легенды, «Вся Россия», Esc и крестика в
  *  панели фильтров: четыре разных входа не должны расходиться в поведении. */
 function exitCity(animate = true, push = true) {
+  // Ховер от кластера/точки переживает возврат кадра: без сброса врезка
+  // показала бы случайный город, а не «Всю Россию».
+  applyHover(null, 0, 0);
   if (state.city) {
     state.city = "";
     $("city").value = "";
@@ -841,6 +855,11 @@ function renderList() {
 // Жест панорамы идёт без подсказки: иначе она «прилипает» к пальцу.
 let isPanning = false;
 let hoverKey = "";
+/** Город, который врезка показывает последним: без «прилипания» врезка
+ *  мигала соседним городом, пока камера ещё летела обратно в «Всю Россию». */
+let insetIndex = -1;
+/** Камера летит: врезка не пересчитывает город по пути, иначе мигает. */
+let flying = false;
 let hotCard = null;
 
 /** Панорама началась/кончилась: подложке нужен `will-change` только на жест. */
@@ -1663,14 +1682,53 @@ function drawInset(cities) {
   // Врезка — привилегия широкого кадра (CSS тоже её гасит на ≤ 860): на узком
   // она съела бы четверть карты, а зум даёт тот же город крупно.
   if (width <= NARROW_WIDTH) return;
-  // При выбранном городе врезка не нужна: кадр уже показывает его крупно.
-  if (state.city) return;
   const moscowIndex = state.cities.findIndex((city) => city[0] === "Москва");
-  // Лупа следует за городом под курсором; без наведения — Москва, которая
-  // перевешивает рынок и в общем кружке нечитаема.
-  const hovered = state.hover?.type === "city" ? state.hover.city : null;
-  const target = hovered ?? cities.find((city) => city.index === moscowIndex) ?? null;
+  // Лупа следует за городом под курсором. На близком зуме кружков городов
+  // нет — берём город наведённой вакансии или кластера, иначе врезка
+  // «замерзала» на Москве, куда бы человек ни приблизился.
+  let hovered = null;
+  const hover = state.hover;
+  if (hover?.type === "city") {
+    hovered = hover.city;
+  } else {
+    const point = hover?.type === "point" ? hover.point : hover?.points?.[0] ?? null;
+    if (point) hovered = cities.find((city) => city.index === point.city) ?? null;
+  }
+  // Без наведения близкий кадр показывает город, в который приблизились:
+  // центр кадра и есть ответ на вопрос «что я сейчас рассматриваю». Город
+  // «прилипает»: пока камера летит обратно, врезка не мигает соседним
+  // городом — она меняется, только когда новый город заметно ближе.
+  let viewed = null;
+  if (!hovered && view && view.k >= CITY_ZOOM) {
+    const current = cities.find((city) => city.index === insetIndex) ?? null;
+    if (flying) {
+      // Пока камера летит, город врезки не меняется: перелёт «Вся Россия»
+      // иначе успевал мигнуть случайным городком под центром кадра.
+      viewed = current;
+    } else {
+      const at = (city) => Math.hypot(city.screen.x - width / 2, city.screen.y - height / 2);
+      let nearest = null;
+      let nearestDistance = Infinity;
+      for (const city of cities) {
+        const distance = at(city);
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = city;
+        }
+      }
+      if (!current) viewed = nearest;
+      else if (nearest && nearest.index !== current.index && nearestDistance < at(current) * 0.6) viewed = nearest;
+      else viewed = current;
+      if (nearestDistance > Math.min(width, height) / 2 && viewed === nearest) viewed = null;
+    }
+  }
+  // Выбранный город важнее «города в центре»: клик по городу ставит фильтр,
+  // и лупа обязана остаться на нём, а не перескочить на соседний.
+  const selectedIndex = state.city ? state.cities.findIndex((city) => city[0] === state.city) : -1;
+  const selected = selectedIndex >= 0 ? cities.find((city) => city.index === selectedIndex) ?? null : null;
+  const target = hovered ?? selected ?? viewed ?? cities.find((city) => city.index === moscowIndex) ?? null;
   if (!target) return;
+  insetIndex = target.index;
   const points = state.filtered.filter((point) => point.city === target.index);
   if (!points.length) return;
   const bbox = target.index === moscowIndex ? MOSCOW_BOX : cityBox(points);
