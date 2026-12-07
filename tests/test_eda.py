@@ -37,6 +37,61 @@ class SkillsTest(unittest.TestCase):
         self.assertEqual(eda.canonical_skills(["Искусство переговоров"]), [])
 
 
+class SkillsBlockTest(unittest.TestCase):
+    """Знаменатель матрицы навыков — заполненные карточки, а не весь снимок."""
+
+    def rows(self, roles_count):
+        out, index = [], 0
+        for role, count in enumerate(roles_count):
+            for _ in range(count):
+                out.append({"id": index, "role": role})
+                index += 1
+        return out
+
+    def test_share_counts_filled_cards_not_all_vacancies(self):
+        rows = [{"id": index, "role": 0} for index in range(4)]
+        block = eda.skills_block(rows, ["роль"], {"0": ["SQL"], "1": ["SQL"]})
+        self.assertTrue(block["available"])
+        self.assertEqual(block["withSkills"], 2)
+        self.assertEqual(block["total"], 4)
+        # 2 из 2 заполненных, а не 2 из 4 вакансий.
+        self.assertEqual(block["top"][0], {"name": "SQL", "n": 2, "share": 100.0})
+
+    def test_empty_cache_is_unavailable(self):
+        block = eda.skills_block([{"id": 0, "role": 0}], ["роль"], None)
+        self.assertFalse(block["available"])
+        self.assertEqual(block["top"], [])
+        self.assertEqual(block["total"], 1)
+
+    def test_cards_without_skills_are_not_a_denominator(self):
+        block = eda.skills_block([{"id": 0, "role": 0}], ["роль"], {"0": []})
+        self.assertFalse(block["available"])
+
+    def test_thin_role_leaves_the_matrix(self):
+        rows = self.rows([5, 2])
+        cache = {str(row["id"]): ["SQL"] for row in rows}
+        block = eda.skills_block(rows, ["толстая", "тонкая"], cache)
+        self.assertEqual(block["roles"], ["толстая"])
+        self.assertEqual(block["roleTotals"], {"толстая": 5})
+        self.assertEqual(len(block["matrix"][0]["cells"]), 1)
+
+    def test_matrix_share_is_within_role(self):
+        rows = self.rows([6, 9])  # 0..5 — роль «a», 6..14 — роль «b»
+        sql_ids = [0, 1, 2, 3, 4]  # 5 из 6 заполненных карточек роли «a»
+        cache = {str(index): ["SQL"] for index in sql_ids}
+        cache["5"] = ["Excel"]  # шестая карточка роли «a» — другой навык
+        cache.update({str(index): ["Python"] for index in range(6, 15)})
+        block = eda.skills_block(rows, ["a", "b"], cache)
+        self.assertEqual(block["matrix"][0]["name"], "Python")
+        cells = {cell["role"]: cell for cell in block["matrix"][0]["cells"]}
+        self.assertEqual(cells["a"]["n"], 0)
+        self.assertEqual(cells["b"]["n"], 9)
+        self.assertEqual(cells["b"]["share"], 100.0)
+        sql_cells = {cell["role"]: cell for cell in block["matrix"][1]["cells"]}
+        self.assertEqual(sql_cells["a"]["n"], 5)
+        self.assertEqual(sql_cells["a"]["share"], 83.3)
+
+
 class FormatTest(unittest.TestCase):
     def test_remote_wins_over_hybrid(self):
         self.assertEqual(eda.format_of("удалённо / гибрид"), "удалённо")

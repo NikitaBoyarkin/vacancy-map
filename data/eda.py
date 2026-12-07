@@ -266,6 +266,79 @@ def employer_concentration(rows, roles):
     return out
 
 
+def skills_block(rows, roles, cache):
+    """Навыки из карточек: частоты и матрица «навык × роль».
+
+    hh отдаёт навыки не в выдаче, а в карточке вакансии — отдельным полем,
+    которое заполнено примерно у половины объявлений. Поэтому знаменатель —
+    вакансии с заполненным списком, а не весь снимок: доля от всех занизила бы
+    каждый навык вдвое и выдала бы «редкость» за свойство рынка. Пустая карточка
+    значит «не указали», а не «навык не нужен».
+
+    `cache` — `{id вакансии: [навыки как их написал работодатель]}`; `None`,
+    если `data/enrich.py` не прогнан.
+    """
+    total = len(rows)
+    empty = {
+        "available": False,
+        "withSkills": 0,
+        "total": total,
+        "top": [],
+        "roles": [],
+        "roleTotals": {},
+        "matrix": [],
+    }
+    if not cache:
+        return empty
+
+    overall = Counter()
+    role_skill = defaultdict(Counter)
+    role_total = Counter()
+    tagged = 0
+    for row in rows:
+        names = canonical_skills(cache.get(str(row["id"]), []))
+        if not names:
+            continue
+        role = roles[row["role"]]
+        tagged += 1
+        role_total[role] += 1
+        overall.update(names)
+        for name in names:
+            role_skill[name][role] += 1
+    if not tagged:
+        return empty
+
+    matrix_roles = [role for role in roles if role_total[role] >= MIN_CELL]
+    top_skills = [name for name, _ in overall.most_common(12)]
+    return {
+        "available": True,
+        "withSkills": tagged,
+        "total": total,
+        "top": [
+            {"name": name, "n": count, "share": round(100 * count / tagged, 1)}
+            for name, count in overall.most_common(20)
+        ],
+        "roles": matrix_roles,
+        "roleTotals": {role: role_total[role] for role in matrix_roles},
+        "matrix": [
+            {
+                "name": name,
+                "cells": [
+                    {
+                        "role": role,
+                        "n": role_skill[name][role],
+                        "share": round(
+                            100 * role_skill[name][role] / role_total[role], 1
+                        ),
+                    }
+                    for role in matrix_roles
+                ],
+            }
+            for name in top_skills
+        ],
+    }
+
+
 def main():
     payload = json.loads((ASSETS / "vacancies.json").read_text(encoding="utf-8"))
     roles, experience = payload["roles"], payload["experience"]
@@ -338,50 +411,12 @@ def main():
     eda["cities"].sort(key=lambda city: -city["n"])
 
     skills_path = SKILLS / f"{payload['generated']}.json"
-    if skills_path.exists():
-        cache = json.loads(skills_path.read_text(encoding="utf-8"))
-        overall = Counter()
-        role_skill = defaultdict(Counter)
-        role_total = Counter()
-        tagged = 0
-        for row in rows:
-            names = canonical_skills(cache.get(str(row["id"]), []))
-            role_total[roles[row["role"]]] += 1
-            if not names:
-                continue
-            tagged += 1
-            overall.update(names)
-            for name in names:
-                role_skill[name][roles[row["role"]]] += 1
-        matrix_roles = [role for role in roles if role_total[role] >= MIN_CELL]
-        top_skills = [name for name, _ in overall.most_common(12)]
-        eda["skills"] = {
-            "available": True,
-            "withSkills": tagged,
-            "top": [
-                {"name": name, "n": count, "share": round(100 * count / len(rows), 1)}
-                for name, count in overall.most_common(20)
-            ],
-            "roles": matrix_roles,
-            "matrix": [
-                {
-                    "name": name,
-                    "cells": [
-                        {
-                            "role": role,
-                            "n": role_skill[name][role],
-                            "share": round(
-                                100 * role_skill[name][role] / role_total[role], 1
-                            ),
-                        }
-                        for role in matrix_roles
-                    ],
-                }
-                for name in top_skills
-            ],
-        }
-    else:
-        eda["skills"] = {"available": False}
+    cache = (
+        json.loads(skills_path.read_text(encoding="utf-8"))
+        if skills_path.exists()
+        else None
+    )
+    eda["skills"] = skills_block(rows, roles, cache)
 
     (ASSETS / "eda.json").write_text(
         json.dumps(eda, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
@@ -399,7 +434,9 @@ def main():
         f"  компании: {eda['companies']['total']}, топ-10 — {eda['companies']['top10Share']}%"
     )
     print(
-        f"  навыки: {'да, ' + str(eda['skills']['withSkills']) + ' вакансий' if eda['skills']['available'] else 'нет (python3 data/enrich.py)'}"
+        f"  навыки: {eda['skills']['withSkills']} из {eda['skills']['total']} вакансий"
+        if eda["skills"]["available"]
+        else "  навыки: нет кэша (python3 data/enrich.py)"
     )
 
 

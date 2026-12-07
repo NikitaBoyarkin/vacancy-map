@@ -45,5 +45,45 @@ class BuiltJsonLd(unittest.TestCase):
         self.assertNotIn("Dataset", types, "404 объявляет себя набором данных")
 
 
+@unittest.skipUnless(DOCS.exists(), "нет собранного docs/ — сначала bun run build")
+class BuiltEdaSkills(unittest.TestCase):
+    """`/eda/` показывает навыки ровно тогда, когда они посчитаны.
+
+    README и ссылка с карты обещают раздел навыков. Обещание держится не
+    текстом, а данными: нет кэша навыков — нет ни вкладки, ни таблицы.
+    """
+
+    def setUp(self) -> None:
+        self.eda = json.loads(
+            (ROOT / "public" / "assets" / "eda.json").read_text(encoding="utf-8")
+        )
+        self.html = (DOCS / "eda" / "index.html").read_text(encoding="utf-8")
+
+    def test_tab_matches_available_data(self) -> None:
+        if self.eda["skills"]["available"]:
+            self.assertIn('data-tab-panel="skills"', self.html, "нет панели навыков")
+            self.assertIn("Навык × роль", self.html, "нет матрицы навыков")
+            self.assertIn(
+                str(self.eda["skills"]["withSkills"]),
+                self.html,
+                "нет числа заполненных карточек",
+            )
+        else:
+            self.assertNotIn('data-tab-panel="skills"', self.html, "панель без данных")
+
+    def test_matrix_cells_are_within_role(self) -> None:
+        skills = self.eda["skills"]
+        if not skills["available"]:
+            self.skipTest("навыки в этом снимке не собраны")
+        for row in skills["matrix"]:
+            self.assertEqual(len(row["cells"]), len(skills["roles"]))
+            for cell in row["cells"]:
+                self.assertGreaterEqual(cell["share"], 0)
+                self.assertLessEqual(cell["share"], 100)
+                self.assertEqual(
+                    cell["role"], skills["roles"][row["cells"].index(cell)]
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

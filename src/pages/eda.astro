@@ -103,7 +103,13 @@ type Eda = {
   }[];
   skills: {
     available: boolean;
+    /** Вакансии, где работодатель заполнил список навыков: он и есть знаменатель. */
+    withSkills?: number;
+    total?: number;
+    top?: { name: string; n: number; share: number }[];
     roles?: string[];
+    /** Знаменатель по роли: заполненные навыки, а не все вакансии роли. */
+    roleTotals?: Record<string, number>;
     matrix?: {
       name: string;
       cells: { role: string; n: number; share: number }[];
@@ -156,12 +162,23 @@ const expConcentration = eda.expConcentration ?? [];
 const expWarn = expConcentration.filter((row) => row.material ?? row.warning);
 const formatRole = eda.formatRole ?? [];
 
+const skills = eda.skills;
+const skillTop = skills.top ?? [];
+const skillMatrix = skills.matrix ?? [];
+const skillRoles = skills.roles ?? [];
+const skillRoleTotals = skills.roleTotals ?? {};
+// Заливка ячейки — доля внутри роли относительно самой сильной ячейки матрицы:
+// сравнение должно работать между строками, а абсолютная шкала 0–100 на
+// типичных 20–40% делает матрицу почти белой.
+const skillPeak = Math.max(1, ...skillMatrix.flatMap((row) => row.cells.map((cell) => cell.share)));
+
 
 /** Вкладки разделов: `id` совпадает с id панели, порядок — порядок чтения. */
 const TABS = [
   { id: "salary", label: "Вилки" },
   { id: "cuts", label: "Срезы" },
   { id: "companies", label: "Компании" },
+  ...(skills.available ? [{ id: "skills", label: "Навыки" }] : []),
   { id: "geo", label: "География" },
 ];
 ---
@@ -556,6 +573,106 @@ const TABS = [
     </section>
     </div>
 
+    {
+      skills.available ? (
+        <div class="section-panel" id="skills" data-tab-panel="skills">
+          <section>
+            <h2>Навыки</h2>
+            <p>
+              Навыки берутся из карточки вакансии — списка, который заполняет работодатель. Он
+              заполнен у {fmt.format(skills.withSkills ?? 0)} из {fmt.format(skills.total ?? eda.total)}{' '}
+              вакансий снимка, поэтому доля считается по заполненным, а не по всему рынку: пустая
+              карточка значит «не указали», а не «навык не нужен».
+            </p>
+            <div class="table-scroll"><table>
+              <thead>
+                <tr>
+                  <th scope="col" data-type="text">
+                    <button class="sort-btn" type="button">Навык</button>
+                  </th>
+                  <th scope="col" data-type="number">
+                    <button class="sort-btn" type="button">Вакансий</button>
+                  </th>
+                  <th scope="col" data-type="number">
+                    <button class="sort-btn" type="button">Доля</button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {
+                  skillTop.map((skill) => (
+                    <tr>
+                      <td data-v={skill.name}>{skill.name}</td>
+                      <td data-v={String(skill.n)}>{skill.n}</td>
+                      <td data-v={String(skill.share)} class="eda-share">
+                        <span class="eda-share-bar" aria-hidden="true">
+                          <i style={`width:${Math.min(100, skill.share)}%`} />
+                        </span>
+                        {String(skill.share).replace(".", ",")}%
+                      </td>
+                    </tr>
+                  ))
+                }
+              </tbody>
+            </table></div>
+            <p class="eda-note">
+              Синонимы сведены словарём: «SQL» и «MS SQL» — один навык, «Postgres» — PostgreSQL,
+              а «Power BI» не слипается с «BI». Сумма по столбцу больше 100%: у одной вакансии
+              навыков несколько.
+            </p>
+          </section>
+
+          <section>
+            <h2>Навык × роль</h2>
+            <p>
+              Доля вакансий роли, в которых назван навык. Строки — двенадцать самых частых навыков,
+              столбцы — роли; заливка тем плотнее, чем выше доля, а роли меньше пяти заполненных
+              карточек не показываются.
+            </p>
+            <div class="table-scroll">
+              <table class="eda-matrix" aria-label="Навык × роль: доля вакансий роли, где навык назван">
+                <thead>
+                  <tr>
+                    <th scope="col">Навык</th>
+                    {
+                      skillRoles.map((role) => (
+                        <th scope="col" class="eda-matrix-role">
+                          {role}
+                          <span>n = {skillRoleTotals[role] ?? 0}</span>
+                        </th>
+                      ))
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  {
+                    skillMatrix.map((row) => (
+                      <tr>
+                        <th scope="row">{row.name}</th>
+                        {row.cells.map((cell) => (
+                          <td
+                            class="eda-cell"
+                            style={`--v:${((cell.share / skillPeak) * 100).toFixed(1)}%`}
+                            data-v={String(cell.share)}
+                          >
+                            {cell.n ? `${String(cell.share).replace(".", ",")}%` : "—"}
+                          </td>
+                        ))}
+                      </tr>
+                    ))
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="eda-note">
+              «—» — в этой роли навык не назван ни разу. n под названием роли — сколько вакансий
+              этой роли заполнили список навыков: это знаменатель её столбца.
+            </p>
+          </section>
+        </div>
+      ) : null
+    }
+
     <div class="section-panel" id="geo" data-tab-panel="geo">
     <section>
       <h2>Города</h2>
@@ -659,7 +776,7 @@ const TABS = [
   <style is:global>
     /* `.page` — flex-элемент с `margin: 0 auto` внутри колоночного body: без
        явной ширины его размер схлопывается к min-content, и на 380px полоса
-       вкладок (и матрица навыков) выпихивает страницу за экран. Ширина 100%
+       вкладок (и таблица «навык × роль») выпихивает страницу за экран. Ширина 100%
        возвращает колонку, а широкое содержимое скроллится внутри себя.
        Сама раскладка вкладок живёт в `SectionTabs.astro`. */
     .page.eda {
@@ -832,6 +949,15 @@ const TABS = [
       background: var(--data-warm);
     }
 
+    /* На узком экране полоска съедает ровно ту ширину, из-за которой доля
+       уезжает под горизонтальный скролл: 393px таблица против 320px полосы.
+       Число важнее декорации, поэтому полоска уходит, а процент остаётся. */
+    @media (max-width: 480px) {
+      .eda-share-bar {
+        display: none;
+      }
+    }
+
     .eda-ranges {
       display: grid;
       gap: var(--space-3);
@@ -885,43 +1011,49 @@ const TABS = [
       color: var(--text-muted);
     }
 
-    .eda-skills {
-      display: grid;
-      gap: 2px;
-      overflow-x: auto;
-      margin-bottom: var(--space-6);
+    /* Матрица «навык × роль» — таблица, а не CSS-grid: строке и столбцу нужна
+       семантика для скринридера, а `.table-scroll` уже умеет скроллить
+       широкое содержимое. */
+    .eda-matrix {
+      border-collapse: collapse;
     }
 
-    .eda-skill-row {
-      display: grid;
-      grid-template-columns: 160px repeat(var(--skill-cols, 5), minmax(64px, 1fr));
-      gap: 2px;
-      align-items: stretch;
+    .eda-matrix-role {
+      text-align: center;
+      white-space: nowrap;
     }
 
-    .eda-skill-head span {
-      font-size: 0.7rem;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+    .eda-matrix-role span {
+      display: block;
+      margin-top: 2px;
+      font-size: 0.68rem;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
       color: var(--text-muted);
-      padding: 0 var(--space-2);
+      font-variant-numeric: tabular-nums;
     }
 
-    .eda-skill-name {
-      font-size: 0.82rem;
-      padding: var(--space-2);
-      align-self: center;
+    /* Название навыка — это содержимое, а не заголовок столбца: капс из
+       общего правила `th` здесь читать невозможно. */
+    .eda-matrix tbody th {
+      font-size: 0.86rem;
+      font-weight: 500;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--text-normal);
+      white-space: nowrap;
     }
 
+    /* Заливка — цвет данных с прозрачностью по `--v` (доля относительно самой
+       сильной ячейки). Потолок 40%: выше кремовый текст на бирюзе перестаёт
+       проходить по контрасту. */
     .eda-cell {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 28px;
-      font-size: 0.72rem;
+      text-align: center;
+      font-size: 0.78rem;
       font-variant-numeric: tabular-nums;
       color: var(--text-normal);
-      box-shadow: inset 0 0 0 1px var(--background-primary);
+      background: color-mix(in srgb, var(--data-mid) calc(var(--v, 0%) * 0.4), transparent);
     }
 
     /* Заголовок-кнопка: th остаётся th, кликабельность живёт внутри неё —
