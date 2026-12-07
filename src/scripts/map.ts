@@ -383,6 +383,10 @@ async function boot() {
       });
       return point;
     });
+    // Сверка чисел — до первой отрисовки: страница обязана объявить себя
+    // неверной, если её пересчёт разошёлся со снимком. Без неё «числа
+    // совпадают» остаётся обещанием, а мутация одного числа не краснеет.
+    assertSnapshot();
     state.experienceMeta = data.experience;
     state.roleNames = data.roles;
     restore();
@@ -957,6 +961,44 @@ function resize() {
     else fitMap(false);
   }
   requestDraw();
+}
+
+/* Сверка снимка: пересчитываем точки и медианы по всем вакансиям и сверяем
+ * с полем `cities` из `vacancies.json` — город за городом. Считаем без
+ * фильтра: `cities` описывает снимок целиком, а фильтр — это вид, не данные.
+ * Норма та же, что у `data/build_web.py:median`: медиана только по рублям и
+ * только там, где вилку назвали хотя бы три раза.
+ *
+ * Расхождение роняет `boot()` в `catch` — там ставится `data-error`, и гейт
+ * краснеет до `data-rendered`. Мутация одного числа в снимке обязана это
+ * включать: иначе «сверка чисел» — обещание, а не механизм. */
+function assertSnapshot() {
+  const buckets = new Map();
+  for (const point of state.points) {
+    let bucket = buckets.get(point.city);
+    if (!bucket) {
+      bucket = { count: 0, salaries: [] };
+      buckets.set(point.city, bucket);
+    }
+    bucket.count += 1;
+    if (point.mid && point.cur === "RUR") bucket.salaries.push(point.mid);
+  }
+  const problems = [];
+  state.cities.forEach((city, index) => {
+    const bucket = buckets.get(index) ?? { count: 0, salaries: [] };
+    if (bucket.count !== city[3]) {
+      problems.push(`${city[0]}: точек ${bucket.count}, в снимке ${city[3]}`);
+    }
+    const median = salaryStats(bucket.salaries)?.median ?? null;
+    if (city[4] == null) {
+      if (median !== null) problems.push(`${city[0]}: медиана ${median}, в снимке её нет`);
+    } else if (median === null || Math.abs(median - city[4]) >= 1) {
+      problems.push(`${city[0]}: медиана ${median}, в снимке ${city[4]}`);
+    }
+  });
+  if (problems.length) {
+    throw new Error(`сверка чисел: ${problems.slice(0, 3).join("; ")}`);
+  }
 }
 
 function aggregateCities() {
