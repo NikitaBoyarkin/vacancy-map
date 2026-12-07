@@ -402,8 +402,10 @@ interface RingCircle {
 
 /**
  * Раскладка подписей: топ-12 (топ-6 на узком), у каждой — первое из восьми
- * мест вокруг кружка на зазоре `r + 12`, которое не выходит за кадр, не
- * пересекает другую подпись и не накрывает чужое кольцо.
+ * мест вокруг кружка на зазоре `r + 12`, которое после сдвига внутрь кадра
+ * не пересекает другую подпись и не накрывает чужое кольцо. Место может
+ * начинаться за кромкой: подпись сдвигается на `LABEL_INSET` внутрь, а если
+ * она шире кадра целиком — не ставится вовсе.
  *
  * Накрывать нельзя те кружки, которые в этом слое нарисованы: в «плотности» —
  * кольца названных городов (остальные там точки 2.6 px), в «вилке» — кружки
@@ -439,24 +441,44 @@ export function layoutLabels(cities: readonly LabelCity[], options: LabelOptions
     const text = labelText(city, mode);
     const textWidth = measure(text);
     const ring = ringRadius(city);
+    // Подпись, прижатая к кромке кадра, сдвигается внутрь на ширину выхода:
+    // у единственной подписи слоя на телефоне нет права уехать за левый край —
+    // `overflow: hidden` у `.map-area` её просто съест.
+    const place = (ax: number, ay: number, anchor: LabelAnchor) => {
+      let box = boxAt(ax, ay, textWidth, anchor);
+      const shiftX =
+        box.x1 < LABEL_INSET ? LABEL_INSET - box.x1 : box.x2 > width - LABEL_INSET ? width - LABEL_INSET - box.x2 : 0;
+      const shiftY =
+        box.y1 < LABEL_INSET ? LABEL_INSET - box.y1 : box.y2 > height - LABEL_INSET ? height - LABEL_INSET - box.y2 : 0;
+      if (shiftX || shiftY) {
+        ax += shiftX;
+        ay += shiftY;
+        box = boxAt(ax, ay, textWidth, anchor);
+      }
+      return { x: ax, y: ay, box };
+    };
+    const fitsFrame = (box: LabelBox): boolean =>
+      box.x1 >= LABEL_INSET - 0.01 &&
+      box.x2 <= width - LABEL_INSET + 0.01 &&
+      box.y1 >= LABEL_INSET - 0.01 &&
+      box.y2 <= height - LABEL_INSET + 0.01;
     let spot: { anchor: LabelAnchor; x: number; y: number; box: LabelBox; forced: boolean } | null = null;
 
     for (const candidate of LABEL_SPOTS) {
       const ax = city.x + candidate.dx * (ring + LABEL_GAP);
       const ay = city.y + candidate.dy * (ring + LABEL_GAP);
-      const box = boxAt(ax, ay, textWidth, candidate.anchor);
-      if (box.x1 < LABEL_INSET || box.x2 > width - LABEL_INSET) continue;
-      if (box.y1 < LABEL_INSET || box.y2 > height - LABEL_INSET) continue;
+      const { x, y, box } = place(ax, ay, candidate.anchor);
+      if (!fitsFrame(box)) continue;
       if (boxes.some((other) => boxesIntersect(box, other))) continue;
       if (rings.some((circle) => boxHitsCircle(box, circle))) continue;
-      spot = { anchor: candidate.anchor, x: ax, y: ay, box, forced: false };
+      spot = { anchor: candidate.anchor, x, y, box, forced: false };
       break;
     }
 
     if (!spot && index === 0) {
-      const ax = city.x;
-      const ay = city.y - ring - LABEL_GAP;
-      spot = { anchor: "middle", x: ax, y: ay, box: boxAt(ax, ay, textWidth, "middle"), forced: true };
+      const { x, y, box } = place(city.x, city.y - ring - LABEL_GAP, "middle");
+      // Широкая подпись уже кадра — это не подпись, а обрезанный текст.
+      if (fitsFrame(box)) spot = { anchor: "middle", x, y, box, forced: true };
     }
     if (!spot) return;
 

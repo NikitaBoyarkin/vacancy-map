@@ -325,7 +325,7 @@ function zoomToCity(name, animate = true) {
 
 async function boot() {
   try {
-    const [meta, data, stats, dynamics, contacts] = await Promise.all([
+    const [meta, loaded, loadedStats, loadedDynamics, contacts] = await Promise.all([
       fetch(asset("map-meta.json")).then((r) => r.json()),
       fetch(asset("vacancies.json")).then((r) => r.json()),
       fetch(asset("stats.json")).then((r) => r.json()),
@@ -335,6 +335,36 @@ async function boot() {
         .then((r) => (r.ok ? r.json() : { companies: {} }))
         .catch(() => ({ companies: {} })),
     ]);
+    let data = loaded;
+    let stats = loadedStats;
+    let dynamics = loadedDynamics;
+    // Снимок мог прийти из кэша под уже новый бандл: JSON лежит без хеша в
+    // имени, и 10-минутный `max-age` GitHub Pages переживает деплой. Один
+    // повторный запрос мимо кэша отличает устаревшие числа от настоящего
+    // расхождения в данных — иначе страница падала бы у тех, у кого ничего
+    // не сломано. Перезапрашиваем весь бандл: свежие вакансии рядом со
+    // старыми `stats` дали бы карту, которая спорит со своей же полосой KPI.
+    let problems = snapshotProblems(data.vacancies, data.cities);
+    if (problems.length) {
+      const bust = `?v=${Date.now()}`;
+      const [freshData, freshStats, freshDynamics] = await Promise.all([
+        fetch(`${asset("vacancies.json")}${bust}`, { cache: "no-store" }),
+        fetch(`${asset("stats.json")}${bust}`, { cache: "no-store" }),
+        fetch(`${asset("dynamics.json")}${bust}`, { cache: "no-store" }),
+      ]);
+      // Отказ сети — не расхождение данных, и говорить о нём надо другими
+      // словами: иначе 404 у повторного запроса выглядел бы как «числа врут».
+      if (!freshData.ok || !freshStats.ok || !freshDynamics.ok) {
+        throw new Error("повторный запрос снимка не удался — числа не сверены");
+      }
+      data = await freshData.json();
+      stats = await freshStats.json();
+      dynamics = await freshDynamics.json();
+      problems = snapshotProblems(data.vacancies, data.cities);
+    }
+    if (problems.length) {
+      throw new Error(`сверка чисел: ${problems.slice(0, 3).join("; ")}`);
+    }
     contactCompanies = companiesWithContacts(contacts);
     state.meta = meta;
     state.stats = stats;
@@ -383,10 +413,6 @@ async function boot() {
       });
       return point;
     });
-    // Сверка чисел — до первой отрисовки: страница обязана объявить себя
-    // неверной, если её пересчёт разошёлся со снимком. Без неё «числа
-    // совпадают» остаётся обещанием, а мутация одного числа не краснеет.
-    assertSnapshot();
     state.experienceMeta = data.experience;
     state.roleNames = data.roles;
     restore();
@@ -972,19 +998,25 @@ function resize() {
  * Расхождение роняет `boot()` в `catch` — там ставится `data-error`, и гейт
  * краснеет до `data-rendered`. Мутация одного числа в снимке обязана это
  * включать: иначе «сверка чисел» — обещание, а не механизм. */
-function assertSnapshot() {
+function snapshotProblems(rows, cities) {
   const buckets = new Map();
-  for (const point of state.points) {
-    let bucket = buckets.get(point.city);
+  for (const row of rows) {
+    let bucket = buckets.get(row[2]);
     if (!bucket) {
       bucket = { count: 0, salaries: [] };
-      buckets.set(point.city, bucket);
+      buckets.set(row[2], bucket);
     }
     bucket.count += 1;
-    if (point.mid && point.cur === "RUR") bucket.salaries.push(point.mid);
+    if (row[8] && row[15] === "RUR") bucket.salaries.push(row[8]);
   }
   const problems = [];
-  state.cities.forEach((city, index) => {
+  // Обратное направление тоже проверяем: вакансия с индексом вне `cities`
+  // иначе осела бы в бакете, которого никто не читает, и страница упала бы
+  // позже — на `data.cities[point.city][0]`.
+  for (const index of buckets.keys()) {
+    if (!cities[index]) problems.push(`вакансия ссылается на город ${index}, которого нет в снимке`);
+  }
+  cities.forEach((city, index) => {
     const bucket = buckets.get(index) ?? { count: 0, salaries: [] };
     if (bucket.count !== city[3]) {
       problems.push(`${city[0]}: точек ${bucket.count}, в снимке ${city[3]}`);
@@ -996,9 +1028,7 @@ function assertSnapshot() {
       problems.push(`${city[0]}: медиана ${median}, в снимке ${city[4]}`);
     }
   });
-  if (problems.length) {
-    throw new Error(`сверка чисел: ${problems.slice(0, 3).join("; ")}`);
-  }
+  return problems;
 }
 
 function aggregateCities() {
@@ -1443,8 +1473,11 @@ function drawDistanceRings(showCities) {
     return;
   }
 
-  const lat = points.reduce((sum, point) => sum + point.lat, 0) / points.length;
-  const lng = points.reduce((sum, point) => sum + point.lng, 0) / points.length;
+  // Центр колец — центр города из справочника, а не среднее координат
+  // вакансий: правило геокодинга доверяет адресу в пределах 1,5°, и центроид
+  // мог уехать на десятки километров — тогда «5 км» на подписи врали бы.
+  const lat = state.cities[index][1];
+  const lng = state.cities[index][2];
   const [cx, cy] = screenOf(lng, lat);
   const perKm = pixelsPerKm(lat);
 
@@ -1815,6 +1848,20 @@ function gestureMoved(event) {
   return moved || Math.abs(view.k - press.k) > 1e-3;
 }
 
+/** Ближайший город в радиусе попадания: палец толще марки, 22 px — норма. */
+function nearestCity(px, py, limit = 22) {
+  let best = null;
+  let bestDistance = Infinity;
+  for (const city of aggregateCities()) {
+    const distance = Math.hypot(px - city.screen.x, py - city.screen.y);
+    const reach = Math.max(limit, radius(city.count) + 4);
+    if (distance > reach || distance >= bestDistance) continue;
+    best = city;
+    bestDistance = distance;
+  }
+  return best;
+}
+
 /** Город выбран кликом или Enter: фильтр в URL, потом кадр на город. */
 function chooseCity(name) {
   if (!name) return;
@@ -1841,23 +1888,30 @@ function onMapKeydown(event) {
     event.preventDefault();
     const order = cityOrder();
     if (!order.length) return;
-    if (focusIndex < 0) {
-      focusCity(0);
-    } else {
-      chooseCity(order[Math.min(focusIndex, order.length - 1)].name);
-      focusCity(0);
-    }
+    // Enter без стрелки ставит фильтр на первый город, а не «только мигает»
+    // подписью: контракт обещает `?city=` с первого нажатия.
+    const index = focusIndex < 0 ? 0 : Math.min(focusIndex, order.length - 1);
+    chooseCity(order[index].name);
+    focusCity(0);
   } else if (key === "Escape") {
+    // Esc закрывает сначала то, что «ближе»: карточку вакансии и мобильную
+    // панель ловит обработчик документа. Карту трогаем, только если поверх
+    // неё ничего не открыто, — иначе одно нажатие делало бы два дела.
+    if (state.selected || ($("catalog").classList.contains("open") && mobile.matches)) return;
+    let consumed = false;
     if (focusIndex >= 0) {
       event.preventDefault();
       clearFocus();
+      consumed = true;
     }
     if (state.city) {
       state.city = "";
       $("city").value = "";
       applyFilters();
       syncQuery(false, "city");
+      consumed = true;
     }
+    if (consumed) event.stopPropagation();
   } else if (key === "+" || key === "=") {
     event.preventDefault();
     zoomAt(1.3);
@@ -2421,6 +2475,14 @@ function bindUi() {
   mapEl.addEventListener("click", (event) => {
     if (gestureMoved(event)) return;
     if (state.selected) clearSelection();
+    // Клик рядом с городом — попадание: марка в 4 px не ловится пальцем, а
+    // canvas-хит-тест до переноса брал `r + 4`. Марки глушат клик сами
+    // (`stopPropagation`), поэтому сюда доходит только фон, сетка и кольца;
+    // врезка — отдельная карточка, из неё город не выбираем.
+    if (!view || view.k >= CITY_ZOOM || event.target.closest?.("#inset")) return;
+    const rect = mapEl.getBoundingClientRect();
+    const hit = nearestCity(event.clientX - rect.left, event.clientY - rect.top);
+    if (hit) chooseCity(hit.name);
   });
   mapEl.addEventListener("pointerleave", () => applyHover(null, 0, 0));
   mapEl.addEventListener("keydown", onMapKeydown);

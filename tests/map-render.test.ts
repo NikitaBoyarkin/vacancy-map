@@ -16,6 +16,7 @@ import { describe, expect, test } from "bun:test";
 import {
   HEX_SIDE,
   HEX_SIDE_NARROW,
+  LABEL_INSET,
   LABEL_LIMIT_NARROW,
   LABEL_LIMIT_WIDE,
   NARROW_WIDTH,
@@ -450,6 +451,8 @@ describe("hexbins — сетка плотности", () => {
 /* ---------- раскладка подписей на настоящих 81 городе ---------- */
 
 const FRAME = { w: 1000, h: 620 };
+/** Кадр в терминах `layoutLabels`: `width`/`height`, не `w`/`h`. */
+const FRAME_OPTIONS = { width: FRAME.w, height: FRAME.h };
 
 /** Города на экране: координаты из проекции, число вакансий и медиана из снимка. */
 function screenCities(): Array<{ name: string; x: number; y: number; count: number; median: number | null }> {
@@ -477,7 +480,7 @@ const boxHitsCircle = (box: Box, circle: { x: number; y: number; r: number }): b
 describe("layoutLabels — подписи не наезжают", () => {
   test("«плотность»: 12 кандидатов, Москва первая, наездов нет", () => {
     const cities = screenCities();
-    const placed = layoutLabels(cities, { ...FRAME, limit: LABEL_LIMIT_WIDE });
+    const placed = layoutLabels(cities, { ...FRAME_OPTIONS, limit: LABEL_LIMIT_WIDE });
     const named = [...cities]
       .sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1))
       .slice(0, LABEL_LIMIT_WIDE);
@@ -509,7 +512,7 @@ describe("layoutLabels — подписи не наезжают", () => {
 
   test("«вилка»: одинаковые кружки, полый город подписан без числа", () => {
     const cities = screenCities();
-    const placed = layoutLabels(cities, { ...FRAME, limit: LABEL_LIMIT_WIDE, mode: "salary" });
+    const placed = layoutLabels(cities, { ...FRAME_OPTIONS, limit: LABEL_LIMIT_WIDE, mode: "salary" });
 
     expect(placed[0].name).toBe("Москва");
     expect(placed[0].text).toBe("Москва · 200 тыс.");
@@ -548,16 +551,43 @@ describe("layoutLabels — подписи не наезжают", () => {
     }
   });
 
+  test("телефон: подпись остаётся внутри кадра, а не уезжает за кромку", () => {
+    for (const { w, h } of [
+      { w: 390, h: 844 },
+      { w: 360, h: 780 },
+    ]) {
+      const frame = projectFrame(META, { w, h });
+      const cities = COORDS.map(([lat, lng], index) => {
+        const [x, y] = frame.project(lng, lat);
+        return { name: NAMES[index], x, y, count: COUNTS[index], median: MEDIANS[index] };
+      });
+      const placed = layoutLabels(cities, { width: w, height: h, limit: LABEL_LIMIT_NARROW });
+      expect(placed.length).toBeGreaterThan(0);
+      // Пиним сам сдвиг, а не только границы: без `place()` Санкт-Петербург
+      // уезжает на `start` (x1 = 69), с ним — центрируется на кромке кадра.
+      const spb = placed.find((label) => label.name === "Санкт-Петербург");
+      expect(spb).toBeDefined();
+      expect(spb!.anchor).toBe("middle");
+      expect(Math.abs(spb!.box.x1 - LABEL_INSET)).toBeLessThan(0.01);
+      for (const label of placed) {
+        expect(label.box.x1).toBeGreaterThanOrEqual(0);
+        expect(label.box.x2).toBeLessThanOrEqual(w);
+        expect(label.box.y1).toBeGreaterThanOrEqual(0);
+        expect(label.box.y2).toBeLessThanOrEqual(h);
+      }
+    }
+  });
+
   test("порядок городов на входе не меняет результат", () => {
     const cities = screenCities();
-    const forward = layoutLabels(cities, { ...FRAME, limit: LABEL_LIMIT_WIDE });
-    const backward = layoutLabels([...cities].reverse(), { ...FRAME, limit: LABEL_LIMIT_WIDE });
+    const forward = layoutLabels(cities, { ...FRAME_OPTIONS, limit: LABEL_LIMIT_WIDE });
+    const backward = layoutLabels([...cities].reverse(), { ...FRAME_OPTIONS, limit: LABEL_LIMIT_WIDE });
     expect(backward).toEqual(forward);
   });
 
   test("пустой вход и нулевой лимит — пустая раскладка", () => {
-    expect(layoutLabels([], { ...FRAME })).toEqual([]);
-    expect(layoutLabels(screenCities(), { ...FRAME, limit: 0 })).toEqual([]);
+    expect(layoutLabels([], { ...FRAME_OPTIONS })).toEqual([]);
+    expect(layoutLabels(screenCities(), { ...FRAME_OPTIONS, limit: 0 })).toEqual([]);
   });
 
   test("ширина кадра выбирает лимит: 6 до 860, 12 после", () => {
