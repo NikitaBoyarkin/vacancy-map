@@ -94,10 +94,6 @@ def main():
         # раздел «Аналитика» навсегда остаётся на снимке, которым его собрали
         # вручную.
         run([sys.executable, "data/eda.py"])
-        # Стенд карты (`design-plans/d3-map/map.html`) вшивает снимок в HTML.
-        # Без пересборки он навсегда остаётся на дате, когда его собрали
-        # вручную, и `tests/test_map_stand.py` ловит именно это расхождение.
-        run([sys.executable, "design-plans/d3-map/build_map.py"])
         # Контакты живут отдельно от снимка: их собирают research-агенты, но
         # в файл для сборки они попадают здесь, иначе `src/data/contacts.json`
         # расходится с `data/contacts/raw/`.
@@ -122,9 +118,6 @@ def main():
                 "public/assets",
                 "src/content/vacancies",
                 "src/data",
-                # Только сгенерированный артефакт: шаблон стенда — код, и
-                # планировщик не должен тащить недоделанную правку в репозиторий.
-                "design-plans/d3-map/map.html",
             ]
         )
         staged = run([GIT, "diff", "--cached", "--name-only"]).stdout.strip()
