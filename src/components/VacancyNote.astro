@@ -9,6 +9,7 @@ import type { Cell } from "../lib/aggregates";
 import type { Crumb } from "../lib/crumbs";
 import { REASON_LABEL, type RelatedItem } from "../lib/related";
 import Breadcrumbs from "./Breadcrumbs.astro";
+import SectionTabs from "./SectionTabs.astro";
 import contactsFile from "../data/contacts.json";
 import { snapshotDate } from "../lib/site";
 import {
@@ -125,6 +126,22 @@ const facts: [string, FactValue][] = [
 const companyRecord = companyContacts(contactsFile as unknown as ContactsFile, data.company);
 const contactList = companyRecord ? sortContacts(companyRecord.contacts) : [];
 const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
+
+/** Разделы страницы — вкладками, как на `/eda/`, `/changes/` и `/graph/`.
+ *
+ *  «Похожие» появляется только когда соседи есть: вкладка, ведущая в пустую
+ *  панель, — это обещание, которое страница не держит. `section-tabs.ts`
+ *  сверяет число вкладок с числом панелей и молча выходит при расхождении,
+ *  поэтому список строится из того же `related`, что и панель.
+ *
+ *  Панель описания идёт первой: порядок панелей в DOM = порядок чтения без
+ *  JS, и срез `test_description_is_not_executable` ищет контакты после якоря
+ *  описания, а не наоборот. */
+const TABS = [
+  { id: "description", label: "Описание" },
+  { id: "contacts", label: "Контакты" },
+  ...(related.length > 0 ? [{ id: "related", label: "Похожие" }] : []),
+];
 ---
 
 <main id="main" class="page vacancy">
@@ -200,65 +217,80 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
     <a class="button" data-back-map href={`${base}#v=${data.id}`}>Показать на карте</a>
   </p>
 
-  <slot />
+  {/* Разделы — вкладками, как на `/eda/`, `/changes/` и `/graph/`. В HTML
+      лежат все панели подряд, поэтому без JS страница читается сверху вниз;
+      `src/scripts/section-tabs.ts` превращает список в `role="tablist"`,
+      вешает клавиатуру и прячет неактивные. Хеш — единственный источник
+      состояния: `#contacts` открывает контакты, `?from=` при этом не теряется. */}
+  <SectionTabs label="Разделы вакансии" items={TABS}>
+    <div class="section-panel" id="description" data-tab-panel="description">
+      <section class="vacancy-description">
+        <slot />
+      </section>
+    </div>
 
-  <section class="vacancy-contacts" aria-label="Контакты работодателя">
-    <h2>Контакты работодателя</h2>
+    <div class="section-panel" id="contacts" data-tab-panel="contacts">
+      <section class="vacancy-contacts" aria-label="Контакты работодателя">
+        <h2>Контакты работодателя</h2>
+        {
+          contactList.length > 0 ? (
+            <>
+              <p class="vacancy-contacts-note">
+                Публичные HR-контакты компании{checkedOn ? `, проверены ${checkedOn}` : ""}. Пишите по ним
+                про любую её вакансию, не только эту.
+              </p>
+              <ul>
+                {contactList.map((contact) => (
+                  <li class={`contact is-${contact.type}`}>
+                    <b>{CONTACT_LABEL[contact.type]}</b>
+                    <a href={contact.value} target="_blank" rel="noopener nofollow">
+                      {contact.label}
+                    </a>
+                    {contact.evidence !== contact.value && (
+                      <a class="contact-evidence" href={contact.evidence} target="_blank" rel="noopener nofollow">
+                        источник
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p class="vacancy-contacts-note">
+              {companyRecord
+                ? `Публичного HR-контакта у компании нет — искали${checkedOn ? ` ${checkedOn}` : ""} и не нашли. Это обычное дело для небольших работодателей: отклик через hh остаётся рабочим путём.`
+                : "Контакты этой компании ещё не собирали. Сбор идёт по работодателям с тремя и более вакансиями."}
+            </p>
+          )
+        }
+      </section>
+    </div>
+
     {
-      contactList.length > 0 ? (
-        <>
-          <p class="vacancy-contacts-note">
-            Публичные HR-контакты компании{checkedOn ? `, проверены ${checkedOn}` : ""}. Пишите по ним
-            про любую её вакансию, не только эту.
-          </p>
-          <ul>
-            {contactList.map((contact) => (
-              <li class={`contact is-${contact.type}`}>
-                <b>{CONTACT_LABEL[contact.type]}</b>
-                <a href={contact.value} target="_blank" rel="noopener nofollow">
-                  {contact.label}
-                </a>
-                {contact.evidence !== contact.value && (
-                  <a class="contact-evidence" href={contact.evidence} target="_blank" rel="noopener nofollow">
-                    источник
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <p class="vacancy-contacts-note">
-          {companyRecord
-            ? `Публичного HR-контакта у компании нет — искали${checkedOn ? ` ${checkedOn}` : ""} и не нашли. Это обычное дело для небольших работодателей: отклик через hh остаётся рабочим путём.`
-            : "Контакты этой компании ещё не собирали. Сбор идёт по работодателям с тремя и более вакансиями."}
-        </p>
+      related.length > 0 && (
+        <div class="section-panel" id="related" data-tab-panel="related">
+          <section>
+            <h2>Похожие вакансии</h2>
+            <p class="vacancy-related-note">
+              Связь объяснена и двусторонняя: причина взята из данных снимка, а если эта
+              вакансия ссылается на соседнюю, то соседняя ссылается на неё.
+            </p>
+            <ul class="vacancy-related">
+              {related.map((item) => (
+                <li>
+                  <a href={`${base}vacancy/${item.id}/`}>{item.title}</a>
+                  <span>
+                    {item.company || "компания не указана"} · {item.city}
+                  </span>
+                  <em class="vacancy-related-reason">{REASON_LABEL[item.reason]}</em>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
       )
     }
-  </section>
-
-  {
-    related.length > 0 && (
-      <>
-        <h2>Похожие вакансии</h2>
-        <p class="vacancy-related-note">
-          Связь объяснена и двусторонняя: причина взята из данных снимка, а если эта
-          вакансия ссылается на соседнюю, то соседняя ссылается на неё.
-        </p>
-        <ul class="vacancy-related">
-          {related.map((item) => (
-            <li>
-              <a href={`${base}vacancy/${item.id}/`}>{item.title}</a>
-              <span>
-                {item.company || "компания не указана"} · {item.city}
-              </span>
-              <em class="vacancy-related-reason">{REASON_LABEL[item.reason]}</em>
-            </li>
-          ))}
-        </ul>
-      </>
-    )
-  }
+  </SectionTabs>
 </main>
 
 {/* Возврат «К карте» должен вернуть тот срез, из которого человек пришёл:
@@ -277,6 +309,22 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
 </script>
 
 <style>
+  /* `.page` в колоночном body схлопывается к min-content без `width`: боковой
+     рейл разделов (200px) иначе выпихнул бы страницу за экран. 980 − 200 −
+     2rem зазора дают те же ~700px текста, что были при `max-width: 760px`,
+     поэтому мера строки описания не меняется. Раскладка вкладок живёт в
+     `SectionTabs.astro`, ширина нужна именно здесь. */
+  .page.vacancy {
+    width: 100%;
+    max-width: 980px;
+  }
+
+  /* Шапка остаётся читаемой колонкой: строка на 940px читается хуже, чем на 46rem. */
+  .page.vacancy h1,
+  .page.vacancy .page-lead {
+    max-width: 46rem;
+  }
+
   .vacancy-company {
     margin: 0 0 0.2rem;
     color: var(--text-muted);
