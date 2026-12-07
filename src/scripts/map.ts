@@ -1,14 +1,23 @@
 // @ts-nocheck
-/* Карта рынка аналитиков: подложка-растр из SVG, города-пузыри на дальнем
- * зуме, точки вакансий с кластеризацией на близком. Состояние фильтров,
- * выбранная вакансия и шортлист живут в URL и localStorage.
+/* Карта рынка аналитиков: подложка-вектор из SVG, марки — SVG через d3
+ * data-join, камера — `d3.zoom`. Состояние фильтров, выбранная вакансия и
+ * шортлист живут в URL и localStorage.
  *
- * Ported verbatim from the pre-Astro `docs/map.js`. Two things changed:
- * asset fetches resolve against `BASE_URL`, and every colour the canvas paints
- * is read from the theme tokens in `tokens.css`, so all three themes redraw.
+ * Что где, чтобы не искать заново:
+ *   - математика (проекция, радиус, шкала вилки, гексагоны, раскладка подписей)
+ *     в `src/lib/map-render.ts` — здесь только DOM и жесты;
+ *   - кадр: `frame` (стартовый кадр из `projectFrame`) + `view` (текущий
+ *     `d3.zoomTransform`). Экран = `view.apply(frame.world(lon, lat))`;
+ *   - сцена: группы `#hex`, `#cities`, `#points`, `#rings`, `#labels`,
+ *     `#focus-ring` и врезка `.inset` — создаются один раз в `ensureScene()`;
+ *   - слой — атрибут `#map[data-layer]`: CSS гасит `.layer-density` /
+ *     `.layer-salary`, скрипт не пересобирает разметку на клик.
  *
- * ponytail: untyped port of a 1000-line DOM controller | when: the map grows a
- * module boundary worth typing, this file gets an interface per data row.
+ * Подложка остаётся предрендеренным SVG под прозрачным холстом и едет вместе
+ * с камерой тем же `translate/scale`: иначе марки уехали бы с суши в море.
+ *
+ * ponytail: untyped DOM controller | when: the map grows a module boundary worth
+ * typing, this file gets an interface per data row.
  */
 
 import {
@@ -35,11 +44,27 @@ import {
   captureVacancyCardOpened,
   captureVacancySaved,
 } from "./analytics";
+import { select as d3select } from "d3-selection";
+import { zoom, zoomIdentity } from "d3-zoom";
+import "d3-transition";
+import {
+  HEX_SIDE,
+  HEX_SIDE_NARROW,
+  NARROW_WIDTH,
+  SALARY_DOT_RADIUS,
+  hexbins,
+  isOverflow,
+  labelLimit,
+  layoutLabels,
+  projectFrame,
+  radius,
+  salaryColor,
+} from "../lib/map-render";
 
 const $ = (id) => document.getElementById(id);
 
 /* Гейт рендера читает ровно два атрибута: `data-rendered` — карта дорисована,
- * `data-error` — скрипт упал. Без них пустой canvas и рабочий canvas
+ * `data-error` — скрипт упал. Без них пустой холст и рабочий холст
  * выглядят в dump-DOM одинаково, и «у меня открылось» остаётся единственной
  * проверкой. Слушатели живут на уровне модуля, чтобы поймать и падение до
  * `boot`; `data-rendered` ставит `draw()` на первом кадре. */
@@ -106,172 +131,166 @@ const state = {
   cardHover: null,
 };
 
-const canvas = $("map");
-const ctx = canvas.getContext("2d");
+/* ---------- экран: SVG-сцена и камера ---------- */
+
+/* Геометрия кадра живёт здесь, а не в `state`: `state` — про фильтры, выбор и
+ * шортлист, а `width`/`height`/`frame`/`view` — про пиксели. `frame` — мир →
+ * стартовый кадр (пересчитывается только на resize), `view` — текущий
+ * `d3.zoomTransform` (мир → кадр при любом масштабе). */
+const mapEl = $("map");
+const svg = d3select(mapEl);
 let width = 0;
 let height = 0;
-let dpr = 1;
+let frame = null;
+let view = null;
+let zoomer = null;
+let scene = null;
+/** Индекс города под клавиатурным фокусом в списке «по числу вакансий». -1 — нет. */
+let focusIndex = -1;
+/** Точка нажатия: по ней отличаем клик от панорамы. */
+let press = null;
 
-/* ---------- палитра из токенов темы ---------- */
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const rgb = (hex) => {
-  const h = hex.replace("#", "").trim();
-  return [
-    parseInt(h.slice(0, 2), 16) || 0,
-    parseInt(h.slice(2, 4), 16) || 0,
-    parseInt(h.slice(4, 6), 16) || 0,
-  ];
-};
+/** Экранные координаты мира при текущем масштабе: `world * k + (tx, ty)`. */
+function screenOf(lon, lat) {
+  if (!frame || !view) return [0, 0];
+  const [wx, wy] = frame.world(lon, lat);
+  return view.apply([wx, wy]);
+}
 
-let ink = {
-  stops: [rgb("#4ecdc4"), rgb("#5fd3c4"), rgb("#ffb84d")],
-  stroke: "rgba(10,0,112,.78)",
-  label: "#f8f2da",
-  halo: "rgba(20,0,195,.9)",
-  ring: "rgba(179,179,186,.34)",
-  ringLabel: "rgba(179,179,186,.62)",
-};
+/** Координаты кадра под курсором: SVG-система, а не клиентская. */
+function localPoint(event) {
+  const rect = mapEl.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
 
-function readInk() {
-  const css = getComputedStyle(document.documentElement);
-  const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
-  ink = {
-    stops: [
-      rgb(v("--data-cool", "#4ecdc4")),
-      rgb(v("--data-mid", "#5fd3c4")),
-      rgb(v("--data-warm", "#ffb84d")),
-    ],
-    stroke: v("--map-stroke", "rgba(10,0,112,.78)"),
-    label: v("--map-label", "#f8f2da"),
-    halo: v("--map-label-halo", "rgba(20,0,195,.9)"),
-    ring: v("--map-ring", "rgba(179,179,186,.34)"),
-    ringLabel: v("--map-ring-label", "rgba(179,179,186,.62)"),
+/** Русская форма числа: «1 вакансия», «2 вакансии», «5 вакансий». */
+function plural(count, one, few, many) {
+  const mod100 = count % 100;
+  const mod10 = count % 10;
+  if (mod100 >= 11 && mod100 <= 14) return many;
+  if (mod10 === 1) return one;
+  if (mod10 >= 2 && mod10 <= 4) return few;
+  return many;
+}
+
+/* ---------- камера: d3.zoom ---------- */
+
+/* Ручная камера умела колесо, кнопки и панораму мышью — и не умела пинч: на
+ * телефоне карту нельзя было приблизить двумя пальцами. `d3.zoom` даёт пинч,
+ * инерцию и одинаковые ограничения для всех входов, поэтому состояние камеры
+ * больше не живёт в `state` числами: его держит `view` (см. `applyTransform`),
+ * а `state.camera` — производное зеркало для кода, который ещё читает масштаб. */
+
+/** Нижняя граница масштаба: кадр «весь мир», а не планета в точке. */
+function minScale() {
+  const meta = state.meta;
+  if (!meta) return 0.15;
+  return Math.max(0.15, Math.min(width / meta.width, height / meta.height) * 0.9);
+}
+
+/* Сцена собирается один раз: d3-join переиспользует узлы, а CSS гасит
+ * неактивный слой по `#map[data-layer]`. Порядок групп — снизу вверх, ровно
+ * как в контракте разметки: сетка, города, вакансии, кольца, подписи, фокус. */
+function ensureScene() {
+  if (scene) return scene;
+  const defs = svg.append("defs");
+  defs.append("clipPath").attr("id", "inset-clip").append("rect").attr("id", "inset-clip-rect");
+  const hex = svg.append("g").attr("id", "hex").attr("class", "layer layer-density");
+  const cities = svg.append("g").attr("id", "cities");
+  const density = cities.append("g").attr("class", "layer layer-density");
+  const salary = cities.append("g").attr("class", "layer layer-salary");
+  const points = svg.append("g").attr("id", "points");
+  const rings = svg.append("g").attr("id", "rings");
+  const labels = svg.append("g").attr("id", "labels");
+  const focus = svg.append("g").attr("id", "focus-ring");
+  focus.append("circle").attr("class", "focus-ring").attr("cx", -20).attr("cy", -20).attr("r", 0);
+  const inset = svg.append("g").attr("id", "inset").attr("class", "inset");
+  scene = { hex, cities, density, salary, points, rings, labels, focus, inset };
+  return scene;
+}
+
+function ensureZoom() {
+  if (zoomer || !state.meta) return;
+  zoomer = zoom()
+    .scaleExtent([minScale(), MAX_ZOOM])
+    // Мир целиком: камера не уезжает в пустоту за подложкой.
+    .translateExtent([
+      [0, 0],
+      [state.meta.width, state.meta.height],
+    ])
+    .extent([
+      [0, 0],
+      [width, height],
+    ])
+    .on("start", () => setPanning(true))
+    .on("zoom", (event) => applyTransform(event.transform))
+    .on("end", () => setPanning(false));
+  svg.call(zoomer);
+  // Двойной клик приближает к курсору (как раньше), а не к центру кадра.
+  svg.on("dblclick.zoom", null);
+  mapEl.addEventListener("dblclick", (event) => {
+    const point = localPoint(event);
+    zoomAt(2.2, point.x, point.y);
+  });
+}
+
+/** Камера переехала: подложка и марки должны ехать одним кадром. */
+function applyTransform(transform) {
+  view = transform;
+  state.camera = {
+    scale: transform.k,
+    x: (width / 2 - transform.x) / transform.k,
+    y: (height / 2 - transform.y) / transform.k,
   };
+  positionBasemap(transform);
+  // Первый кадр — синхронно: гейт рендера ждёт `data-rendered`, а rAF в
+  // headless-Chrome может не дожить до конца виртуального времени. Следующие
+  // кадры идут через rAF, иначе зум перерисовывал бы карту по десять раз на кадр.
+  if (!document.documentElement.dataset.rendered) draw();
+  else requestDraw();
 }
 
-/* ---------- проекция (совпадает с scripts/build_basemap.py) ---------- */
-
-const mercator = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
-
-function toWorld(lat, lng) {
-  const m = state.meta;
-  // Мировая подложка уже в −180…180; сдвиг +360 нужен только старому
-  // кадру «Россия целиком», чтобы Чукотка не рвалась (флаг в map-meta.json).
-  const lon = m.wrapLon === false ? lng : lng < 0 ? lng + 360 : lng;
-  const x = ((lon - m.lonMin) / (m.lonMax - m.lonMin)) * m.width;
-  const y = ((m.mercTop - mercator(lat)) / (m.mercTop - m.mercBottom)) * m.height;
-  return { x, y };
-}
-
-const sx = (wx) => (wx - state.camera.x) * state.camera.scale + width / 2;
-const sy = (wy) => (wy - state.camera.y) * state.camera.scale + height / 2;
-const worldAt = (px, py) => ({
-  x: state.camera.x + (px - width / 2) / state.camera.scale,
-  y: state.camera.y + (py - height / 2) / state.camera.scale,
-});
-
-/* ---------- цвет по медианной вилке ---------- */
-
-function salaryColor(value) {
-  if (!value) return `rgb(${ink.stops[0].join(",")})`;
-  const t = Math.max(0, Math.min(1, (value - 80000) / (320000 - 80000)));
-  const stops = [
-    [0, ink.stops[0]],
-    [0.55, ink.stops[1]],
-    [1, ink.stops[2]],
-  ];
-  let a = stops[0];
-  let b = stops[stops.length - 1];
-  for (let i = 0; i < stops.length - 1; i++) {
-    if (t >= stops[i][0] && t <= stops[i + 1][0]) {
-      a = stops[i];
-      b = stops[i + 1];
-      break;
-    }
+/** Перелёт к трансформации: с анимацией — если не просят её убрать. */
+function moveToTarget(transform, animate) {
+  if (!zoomer) return;
+  if (animate && !reducedMotion()) {
+    svg.transition().duration(460).call(zoomer.transform, transform);
+    return;
   }
-  const k = b[0] === a[0] ? 0 : (t - a[0]) / (b[0] - a[0]);
-  const channel = a[1].map((c, i) => Math.round(c + (b[1][i] - c) * k));
-  return `rgb(${channel.join(",")})`;
+  svg.call(zoomer.transform, transform);
 }
-
-/* ---------- камера ---------- */
 
 /* Стартовый кадр — окно фокуса из меты (Россия): мировая подложка сама по
- * себе оставила бы точки кучкой в углу. Мир открывается зум-аутом. */
-function fitWorld(animate) {
-  const m = state.meta;
-  const focus = m.focus;
-  if (focus) {
-    const a = toWorld(focus.latMin, focus.lonMin);
-    const b = toWorld(focus.latMax, focus.lonMax);
-    const spanX = Math.abs(b.x - a.x) || 1;
-    const spanY = Math.abs(b.y - a.y) || 1;
-    const scale = Math.min(width / (spanX * 1.06), height / (spanY * 1.06));
-    moveTo({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, scale }, animate);
-    return;
-  }
-  const scale = Math.min(width / m.width, height / m.height) * 0.92;
-  moveTo({ x: m.width / 2, y: m.height / 2, scale }, animate);
+ * себе оставила бы точки кучкой в углу. */
+function fitMap(animate) {
+  if (!state.meta || !(width > 0)) return;
+  const target = frame ?? projectFrame(state.meta, { w: width, h: height });
+  moveToTarget(zoomIdentity.translate(target.tx, target.ty).scale(target.k), animate);
 }
 
+/** Центр мира и масштаб: `{ x, y, scale }` в мировых координатах. */
 function moveTo(target, animate) {
-  if (!animate) {
-    state.camera = { ...target };
-    requestDraw();
-    return;
-  }
-  const from = { ...state.camera };
-  const start = performance.now();
-  const duration = 460;
-  cancelAnimationFrame(state.animation);
-  const step = (now) => {
-    const t = Math.min(1, (now - start) / duration);
-    const eased = 1 - Math.pow(1 - t, 3);
-    state.camera = {
-      x: from.x + (target.x - from.x) * eased,
-      y: from.y + (target.y - from.y) * eased,
-      scale: from.scale * Math.pow(target.scale / from.scale, eased),
-    };
-    requestDraw();
-    if (t < 1) state.animation = requestAnimationFrame(step);
-  };
-  state.animation = requestAnimationFrame(step);
+  if (!zoomer) return;
+  const k = Math.max(minScale(), Math.min(MAX_ZOOM, target.scale));
+  moveToTarget(zoomIdentity.translate(width / 2 - target.x * k, height / 2 - target.y * k).scale(k), animate);
 }
 
-function clampCamera() {
-  const m = state.meta;
-  // Нижняя граница — кадр «весь мир»: фиксированные 0.6 на узком экране
-  // не давали отдалиться до планеты.
-  const minScale = Math.max(0.15, Math.min(width / m.width, height / m.height) * 0.9);
-  state.camera.scale = Math.max(minScale, Math.min(MAX_ZOOM, state.camera.scale));
-  // Камера держит кадр внутри мира, пока зум это позволяет; когда мир уже
-  // целиком влезает — центрируем его, а не оставляем пустоту с краю.
-  const halfW = width / (2 * state.camera.scale);
-  const halfH = height / (2 * state.camera.scale);
-  state.camera.x =
-    halfW * 2 >= m.width
-      ? m.width / 2
-      : Math.min(Math.max(state.camera.x, halfW), m.width - halfW);
-  state.camera.y =
-    halfH * 2 >= m.height
-      ? m.height / 2
-      : Math.min(Math.max(state.camera.y, halfH), m.height - halfH);
-}
-
+/* Зум вокруг точки кадра: мир под курсором остаётся под курсором. */
 function zoomAt(factor, px = width / 2, py = height / 2) {
-  const before = worldAt(px, py);
-  state.camera.scale *= factor;
-  clampCamera();
-  const after = worldAt(px, py);
-  state.camera.x += before.x - after.x;
-  state.camera.y += before.y - after.y;
-  clampCamera();
-  requestDraw();
+  if (!zoomer || !view) return;
+  const k = Math.max(minScale(), Math.min(MAX_ZOOM, view.k * factor));
+  const ratio = k / view.k;
+  moveToTarget(
+    zoomIdentity.translate(px - (px - view.x) * ratio, py - (py - view.y) * ratio).scale(k),
+    false,
+  );
 }
 
 function zoomToCity(name, animate = true) {
   const city = state.cities.find((item) => item[0] === name);
-  if (!city) return;
+  if (!city || !frame) return;
   const index = state.cities.indexOf(city);
   const points = state.filtered.filter((point) => point.city === index);
   let box = null;
@@ -288,8 +307,8 @@ function zoomToCity(name, animate = true) {
   }
 
   if (!box) {
-    const point = toWorld(city[1], city[2]);
-    moveTo({ x: point.x, y: point.y, scale: Math.max(state.camera.scale, 40) }, animate);
+    const point = frame.world(city[2], city[1]);
+    moveTo({ x: point[0], y: point[1], scale: Math.max(state.camera.scale, 40) }, animate);
     return;
   }
 
@@ -321,9 +340,15 @@ async function boot() {
     state.stats = stats;
     state.dynamics = dynamics;
     state.cities = data.cities;
+    // Мировые координаты точки не зависят от размера кадра: `projectFrame` с
+    // любым кадром даёт один и тот же `world()` (проекция ровно как в
+    // `scripts/build_basemap.py`). Это единственное место, где проекция
+    // считается один раз на точку, — дальше только умножение на зум.
+    const world = projectFrame(meta, { w: 1, h: 1 }).world;
     // `prepared` — поисковый индекс вакансии, собранный один раз: скоринг идёт
     // на каждый keystroke и не должен стеммить поля заново.
     state.points = data.vacancies.map((row) => {
+      const [worldX, worldY] = world(row[4], row[3]);
       const point = {
         id: row[0],
         name: row[1],
@@ -341,7 +366,7 @@ async function boot() {
         workplace: row[10],
         url: row[11],
         published: row[12],
-        world: toWorld(row[3], row[4]),
+        world: { x: worldX, y: worldY },
       };
       point.prepared = prepare(point, {
         title: point.name,
@@ -363,12 +388,18 @@ async function boot() {
     restore();
     buildCitySelect();
     bindUi();
+    bindLayers();
     fillStats();
     renderSlices();
     await loadBasemap();
+    ensureScene();
     resize();
+    ensureZoom();
+    // Слой объявляет себя один раз и дальше живёт атрибутом: разметка могла
+    // прийти с любым `data-layer`, а описание и легенда обязаны совпадать.
+    setLayer(mapEl.dataset.layer, false);
     applyFilters();
-    fitWorld(false);
+    fitMap(false);
     $("status").hidden = true;
     restoreFromUrl();
     openFromHash();
@@ -398,16 +429,13 @@ async function loadBasemap() {
 }
 
 /* Подложка остаётся вектором: браузер растеризует её под текущий зум,
- * поэтому на любом приближении нет мыла. Canvas над ней — только точки. */
-function positionBasemap() {
-  const svg = $("basemap").firstElementChild;
-  if (!svg) return;
-  const scale = state.camera.scale;
-  const tx = width / 2 - state.camera.x * scale;
-  const ty = height / 2 - state.camera.y * scale;
-  svg.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+ * поэтому на любом приближении нет мыла. Марки над ней рисует `draw()`. */
+function positionBasemap(transform) {
+  const layer = $("basemap").firstElementChild;
+  if (!layer) return;
+  layer.style.transform = `translate(${transform.x}px, ${transform.y}px) scale(${transform.k})`;
   // на городском зуме границы регионов только мешают: приглушаем их
-  svg.style.opacity = String(Math.max(0.2, Math.min(1, 1 - (scale - 6) / 34)));
+  layer.style.opacity = String(Math.max(0.2, Math.min(1, 1 - (transform.k - 6) / 34)));
 }
 
 /* ---------- состояние ---------- */
@@ -568,7 +596,7 @@ function resetFilters() {
   document.querySelectorAll(".chip").forEach((chip) => chip.setAttribute("aria-pressed", "false"));
   applyFilters();
   syncQuery(true, "reset");
-  fitWorld(true);
+  fitMap(true);
 }
 
 function applyFilters() {
@@ -764,13 +792,17 @@ function renderList() {
 
 /* ---------- подсказка на карте и связка со списком ---------- */
 
-// Курсор над канвасом. Хранится, чтобы после пересборки маркеров (зум,
-// панорама) hover можно было пересчитать по новым координатам.
-let pointer = null;
+// Жест панорамы идёт без подсказки: иначе она «прилипает» к пальцу.
 let isPanning = false;
 let hoverKey = "";
-let tipSource = "pointer";
 let hotCard = null;
+
+/** Панорама началась/кончилась: подложке нужен `will-change` только на жест. */
+function setPanning(on) {
+  isPanning = on;
+  $("basemap").classList.toggle("panning", on);
+  if (on) hideTip();
+}
 
 function markerKey(marker) {
   if (!marker) return "";
@@ -814,15 +846,16 @@ function placeTip(px, py) {
 }
 
 function showTip(marker, px, py) {
-  tipSource = "pointer";
   if (marker.type === "point") {
     const point = marker.point;
     fillTip(point.name, `${point.company || "—"} · ${state.cities[point.city][0]}`, tipPay(point));
   } else if (marker.type === "city") {
     fillTip(
       marker.city.name,
-      `${fmt.format(marker.city.count)} вакансий`,
-      `медиана ${money(marker.city.median)}`
+      `${fmt.format(marker.city.count)} ${plural(marker.city.count, "вакансия", "вакансии", "вакансий")}`,
+      marker.city.median == null
+        ? "медианы нет: вилку назвали меньше трёх раз"
+        : `медиана ${money(marker.city.median)}`
     );
   } else {
     const points = marker.points || [];
@@ -842,13 +875,13 @@ function showTip(marker, px, py) {
 }
 
 function showPointTip(point) {
-  tipSource = "card";
   fillTip(
     point.name,
     `${point.company || "—"} · ${state.cities[point.city][0]}`,
     tipPay(point)
   );
-  placeTip(sx(point.world.x), sy(point.world.y));
+  const [x, y] = screenOf(point.lng, point.lat);
+  placeTip(x, y);
 }
 
 function hideTip() {
@@ -860,6 +893,9 @@ function applyHover(marker, px, py) {
   if (key !== hoverKey) {
     hoverKey = key;
     state.hover = marker;
+    // Курсор: `.map-svg` держит `grab`, марка получает `pointer` inline —
+    // CSS не трогаем, потому что он общий для трёх тем.
+    mapEl.style.cursor = marker ? "pointer" : "";
     requestDraw();
     markCard(marker?.type === "point" ? marker.point.id : state.cardHover?.id ?? null);
   }
@@ -890,25 +926,36 @@ function clearCardHover(point) {
 
 /* ---------- отрисовка ---------- */
 
-let frame = 0;
+let frameId = 0;
 function requestDraw() {
-  if (frame) return;
-  frame = requestAnimationFrame(() => {
-    frame = 0;
+  if (frameId) return;
+  frameId = requestAnimationFrame(() => {
+    frameId = 0;
     draw();
   });
 }
 
+/* Кадр — это не только размер холста: с него считаются порог hexbin, раскладка
+ * подписей, врезка и кадр зума. Поэтому resize пересобирает `frame` и заново
+ * зажимает текущий вид в новый прямоугольник, а не только меняет width/height. */
 function resize() {
   const rect = $("map-area").getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
   width = rect.width;
   height = rect.height;
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(width * dpr);
-  canvas.height = Math.round(height * dpr);
-  canvas.style.width = width + "px";
-  canvas.style.height = height + "px";
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (state.meta) frame = projectFrame(state.meta, { w: width, h: height });
+  if (zoomer) {
+    zoomer.extent([
+      [0, 0],
+      [width, height],
+    ]);
+    zoomer.scaleExtent([minScale(), MAX_ZOOM]);
+    if (view) svg.call(zoomer.transform, view);
+    // Первый измеренный кадр может прийти позже `boot` (на узком экране
+    // `.map-area` получает высоту после раскладки): без этого `view` остался бы
+    // null и карта молча не нарисовалась бы ни разу.
+    else fitMap(false);
+  }
   requestDraw();
 }
 
@@ -927,27 +974,35 @@ function aggregateCities() {
     .map((bucket) => {
       const city = state.cities[bucket.index];
       // Та же норма, что в `aggregates.salaryStats`: порог трёх и медиана по
-      // рублям. Иначе пузырь города спорил с его же страницей `/city/`.
-      const median = salaryStats(bucket.salaries)?.median ?? city[4];
+      // рублям. Фолбэка на медиану всего снимка здесь нет намеренно: под
+      // фильтром «senior» общая медиана города врёт про его же вилку.
+      // Без фильтров результат совпадает с полем `city[4]` (10 городов из 81).
+      const median = salaryStats(bucket.salaries)?.median ?? null;
+      const [x, y] = screenOf(city[2], city[1]);
       return {
         index: bucket.index,
         name: city[0],
+        lat: city[1],
+        lng: city[2],
         count: bucket.count,
         median,
         medianAll: city[4],
-        world: toWorld(city[1], city[2]),
+        screen: { x, y },
       };
     })
     .sort((a, b) => a.count - b.count);
 }
 
-/** Кольцо вокруг маркера под курсором или подсвеченного из списка. */
-function drawHotRing(x, y, radius) {
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = `rgb(${ink.stops[2].join(",")})`;
-  ctx.stroke();
+/** Города в порядке «крупный вперёд» — для подписей, колец и клавиатуры. */
+function cityOrder(cities = aggregateCities()) {
+  return cities
+    .slice()
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ru"));
+}
+
+/** Названные города: у них кольцо, подпись и запись в легенде. */
+function namedCities(cities) {
+  return cityOrder(cities).slice(0, labelLimit(width));
 }
 
 function isHotPoint(point) {
@@ -962,247 +1017,811 @@ function isHotCity(city) {
   return Boolean(state.cardHover && state.cardHover.city === city.index);
 }
 
-function drawCities() {
-  const cities = aggregateCities().slice().sort((a, b) => b.count - a.count);
-  state.markers = [];
+/* ---------- марки: гексагоны ---------- */
 
-  // сначала кружки, потом подписи — иначе подпись перекроет соседний город
-  for (const city of cities) {
-    const x = sx(city.world.x);
-    const y = sy(city.world.y);
-    city.screen = { x, y, r: Math.min(38, 3 + Math.sqrt(city.count) * 1.55) };
-    if (x < -80 || y < -80 || x > width + 80 || y > height + 80) continue;
-    ctx.globalAlpha = 0.88;
-    ctx.beginPath();
-    ctx.arc(x, y, city.screen.r, 0, Math.PI * 2);
-    ctx.fillStyle = salaryColor(city.median);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.lineWidth = 1.2;
-    ctx.strokeStyle = ink.stroke;
-    ctx.stroke();
-    if (isHotCity(city)) {
-      ctx.beginPath();
-      ctx.arc(x, y, city.screen.r + 4, 0, Math.PI * 2);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = `rgb(${ink.stops[2].join(",")})`;
-      ctx.stroke();
-    }
-    state.markers.push({ x, y, r: Math.max(city.screen.r, 7), type: "city", city });
-  }
-
-  // подписи: сначала крупные города, каждый — в первое свободное место
-  const boxes = cities
-    .filter((city) => city.screen && city.screen.x > -60 && city.screen.x < width + 60)
-    .map((city) => ({
-      x1: city.screen.x - city.screen.r,
-      y1: city.screen.y - city.screen.r,
-      x2: city.screen.x + city.screen.r,
-      y2: city.screen.y + city.screen.r,
-    }));
-
-  const overlaps = (box) =>
-    boxes.some(
-      (other) => other.x1 < box.x2 && other.x2 > box.x1 && other.y1 < box.y2 && other.y2 > box.y1
+/** Шестиугольник шириной `2r`: вершины сверху и снизу. */
+function hexPath(cx, cy, r) {
+  const vertices = [];
+  for (let k = 0; k < 6; k += 1) {
+    const angle = ((90 + 60 * k) * Math.PI) / 180;
+    vertices.push(
+      `${(cx + r * Math.cos(angle)).toFixed(2)},${(cy + r * Math.sin(angle)).toFixed(2)}`
     );
-
-  for (const city of cities) {
-    if (!city.screen) continue;
-    const { x, y, r } = city.screen;
-    const major = city === cities[0] || city.count >= 12 || r >= 13;
-    if (!major && r < 9) continue;
-
-    const label = city.count >= 12 ? `${city.name} · ${city.count}` : city.name;
-    ctx.font =
-      city === cities[0]
-        ? "600 12px Rubik, system-ui, sans-serif"
-        : "500 11px Rubik, system-ui, sans-serif";
-    const half = ctx.measureText(label).width / 2;
-    const spots = [
-      { dx: 0, dy: -r - 10, align: "center", box: [x - half, y - r - 20, x + half, y - r - 2] },
-      { dx: 0, dy: r + 14, align: "center", box: [x - half, y + r + 4, x + half, y + r + 22] },
-      { dx: r + 8, dy: 0, align: "left", box: [x + r + 6, y - 9, x + r + 12 + half * 2, y + 9] },
-      { dx: -r - 8, dy: 0, align: "right", box: [x - r - 12 - half * 2, y - 9, x - r - 6, y + 9] },
-    ];
-
-    let placed = null;
-    for (const spot of spots) {
-      const box = { x1: spot.box[0], y1: spot.box[1], x2: spot.box[2], y2: spot.box[3] };
-      if (box.x1 < 4 || box.x2 > width - 4 || box.y1 < 4 || box.y2 > height - 4) continue;
-      if (overlaps(box)) continue;
-      placed = { spot, box };
-      break;
-    }
-    if (!placed && city === cities[0]) placed = { spot: spots[0], box: null };
-
-    if (!placed) continue;
-    const { spot } = placed;
-    if (placed.box) boxes.push(placed.box);
-    ctx.textAlign = spot.align;
-    ctx.textBaseline = "middle";
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = ink.halo;
-    ctx.strokeText(label, x + spot.dx, y + spot.dy);
-    ctx.fillStyle = ink.label;
-    ctx.fillText(label, x + spot.dx, y + spot.dy);
   }
+  return `M${vertices.join("L")}Z`;
 }
 
-function drawPoints() {
-  const cell = state.camera.scale > POINT_ZOOM ? 0 : 34;
-  state.markers = [];
+/** `0.18 … 0.68` по `log1p(n)`: плотная ячейка темнее, но сушу не закрашивает. */
+function hexAlpha(n, peak) {
+  return 0.18 + 0.5 * (Math.log1p(n) / Math.log1p(peak));
+}
 
-  if (!cell) {
-    for (const point of state.filtered) {
-      const x = sx(point.world.x);
-      const y = sy(point.world.y);
-      if (x < -10 || y < -10 || x > width + 10 || y > height + 10) continue;
-      const active = state.selected === point;
-      ctx.beginPath();
-      ctx.arc(x, y, active ? 7 : 4.4, 0, Math.PI * 2);
-      ctx.fillStyle = active ? ink.label : point.mid ? ink.stops[2] && `rgb(${ink.stops[2].join(",")})` : `rgb(${ink.stops[0].join(",")})`;
-      ctx.fill();
-      ctx.lineWidth = active ? 2.5 : 1.4;
-      ctx.strokeStyle = active ? `rgb(${ink.stops[2].join(",")})` : ink.stroke;
-      ctx.stroke();
-      if (!active && isHotPoint(point)) drawHotRing(x, y, 8);
-      state.markers.push({ x, y, r: active ? 10 : 6, type: "point", point });
-    }
+/** Сетка плотности в экранных координатах: ячейка 28 px, на узком кадре 24. */
+function drawHex(bins) {
+  const cell = width <= NARROW_WIDTH ? HEX_SIDE_NARROW : HEX_SIDE;
+  const cellRadius = cell / Math.sqrt(3);
+  const peak = bins.reduce((max, bin) => Math.max(max, bin.n), 1);
+
+  scene.hex
+    .selectAll("path.hex")
+    .data(bins, (bin) => `${bin.x.toFixed(1)},${bin.y.toFixed(1)}`)
+    .join(
+      (enter) => enter.append("path").attr("class", "hex"),
+      (update) => update,
+      (exit) => exit.remove()
+    )
+    .attr("d", (bin) => hexPath(bin.x, bin.y, cellRadius * 1.01))
+    .attr("fill", "var(--data-cool)")
+    .attr("fill-opacity", (bin) => hexAlpha(bin.n, peak).toFixed(3));
+
+  return peak;
+}
+
+/* ---------- марки: города ---------- */
+
+function cityTitle(city) {
+  const count = `${fmt.format(city.count)} ${plural(city.count, "вакансия", "вакансии", "вакансий")}`;
+  return city.median == null
+    ? `${city.name} · ${count} · медианы нет: вилку назвали меньше трёх раз`
+    : `${city.name} · ${count} · медиана ${money(city.median)}`;
+}
+
+/* Плотность: кольцо и подпись — только у названных городов, тихая точка — у
+ * остальных (иначе карта врала бы, что в России двенадцать городов), пунктир —
+ * у города, который упёрся в предел радиуса. */
+function drawCityDensity(cities, named) {
+  const group = scene.density;
+  const namedSet = new Set(named.map((city) => city.name));
+
+  group
+    .selectAll("circle.spill")
+    .data(named.filter((city) => isOverflow(city.count)), (city) => city.name)
+    .join(
+      (enter) => enter.append("circle").attr("class", "spill"),
+      (update) => update,
+      (exit) => exit.remove()
+    )
+    .attr("cx", (city) => city.screen.x)
+    .attr("cy", (city) => city.screen.y)
+    .attr("r", (city) => radius(city.count) + 4.5);
+
+  const quiet = group
+    .selectAll("circle.quiet-dot")
+    .data(
+      cities.filter((city) => !namedSet.has(city.name)),
+      (city) => city.name
+    )
+    .join(
+      (enter) => {
+        const node = enter
+          .append("circle")
+          .attr("class", "quiet-dot")
+          .attr("r", 2.6)
+          .on("pointerenter", (event, city) => hoverCity(event, city))
+          .on("pointermove", (event) => moveTip(event))
+          .on("pointerleave", () => applyHover(null, 0, 0))
+          .on("click", (event, city) => {
+            event.stopPropagation();
+            chooseCity(city.name);
+          });
+        node.append("title");
+        return node;
+      },
+      (update) => update,
+      (exit) => exit.remove()
+    );
+
+  quiet
+    .attr("cx", (city) => city.screen.x)
+    .attr("cy", (city) => city.screen.y)
+    // Город без кольца тоже подсвечивается, когда его вакансия в фокусе списка:
+    // иначе связка «карточка → карта» молчала бы у 69 городов из 81.
+    .style("stroke", (city) => (isHotCity(city) ? "var(--data-warm)" : null))
+    .style("stroke-width", (city) => (isHotCity(city) ? 2 : null))
+    .select("title")
+    .text(cityTitle);
+
+  const rings = group
+    .selectAll("g.city")
+    .data(named, (city) => city.name)
+    .join(
+      (enter) => {
+        const node = enter
+          .append("g")
+          .attr("class", "city")
+          .on("pointerenter", (event, city) => hoverCity(event, city))
+          .on("pointermove", (event) => moveTip(event))
+          .on("pointerleave", () => applyHover(null, 0, 0))
+          .on("click", (event, city) => {
+            event.stopPropagation();
+            chooseCity(city.name);
+          });
+        node.append("circle").attr("class", "ring");
+        // Прозрачная мишень: по кольцу толщиной 1.2 px мышью не попасть.
+        node.append("circle").attr("class", "city-target").attr("fill", "transparent");
+        node.append("title");
+        return node;
+      },
+      (update) => update,
+      (exit) => exit.remove()
+    );
+
+  rings
+    .attr("transform", (city) => `translate(${city.screen.x},${city.screen.y})`)
+    .attr("data-city", (city) => city.name)
+    .each(function (city) {
+      const node = d3select(this);
+      // Подсветка из списка и с курсора — inline-стилем: `stroke` в CSS
+      // принадлежит `.ring`, атрибут его не перебьёт.
+      const hot = isHotCity(city);
+      node
+        .select("circle.ring")
+        .attr("r", radius(city.count))
+        .style("stroke", hot ? "var(--data-warm)" : null)
+        .style("stroke-width", hot ? 2 : null);
+      node.select("circle.city-target").attr("r", Math.max(radius(city.count) + 4, 9));
+      node.select("title").text(cityTitle(city));
+    });
+}
+
+/* Вилка: размер кружка одинаковый — карта меряет только деньги. Полый кружок
+ * (`salaryColor` вернул пустую строку) — «медианы нет», а не «дёшево». */
+function drawCitySalary(cities) {
+  const joined = scene.salary
+    .selectAll("g.city")
+    .data(cities, (city) => city.name)
+    .join(
+      (enter) => {
+        const node = enter
+          .append("g")
+          .attr("class", "city")
+          .on("pointerenter", (event, city) => hoverCity(event, city))
+          .on("pointermove", (event) => moveTip(event))
+          .on("pointerleave", () => applyHover(null, 0, 0))
+          .on("click", (event, city) => {
+            event.stopPropagation();
+            chooseCity(city.name);
+          });
+        node.append("circle").attr("class", "dot");
+        node.append("circle").attr("class", "city-target").attr("fill", "transparent");
+        node.append("title");
+        return node;
+      },
+      (update) => update,
+      (exit) => exit.remove()
+    );
+
+  joined
+    .attr("transform", (city) => `translate(${city.screen.x},${city.screen.y})`)
+    .attr("data-city", (city) => city.name)
+    .each(function (city) {
+      const node = d3select(this);
+      const fill = salaryColor(city.median);
+      const hot = isHotCity(city);
+      node
+        .select("circle.dot")
+        .classed("quiet-dot", !fill)
+        .style("fill", fill || "none")
+        .attr("r", SALARY_DOT_RADIUS)
+        .attr("stroke", hot ? "var(--data-warm)" : fill ? "var(--map-stroke)" : "var(--map-border)")
+        .attr("stroke-width", hot ? 2.5 : null);
+      node.select("circle.city-target").attr("r", SALARY_DOT_RADIUS + 4);
+      node.select("title").text(
+        city.median == null
+          ? `${city.name} · медианы нет: вилку назвали меньше трёх раз`
+          : `${city.name} · медиана ${money(city.median)}`
+      );
+    });
+}
+
+/* ---------- марки: вакансии и кластеры ---------- */
+
+/** Точки вакансий — только на городском зуме; выше — дословно те же правила. */
+function drawVacancies(showCities) {
+  scene.points.style("display", showCities ? "none" : null);
+  if (showCities) {
+    scene.points.selectAll("g.vac").remove();
     return;
   }
 
-  const bins = new Map();
-  for (const point of state.filtered) {
-    if (point === state.selected) continue;
-    const x = sx(point.world.x);
-    const y = sy(point.world.y);
-    if (x < -cell || y < -cell || x > width + cell || y > height + cell) continue;
-    const key = `${Math.floor(x / cell)}:${Math.floor(y / cell)}`;
-    let bin = bins.get(key);
-    if (!bin) {
-      bin = { x: 0, y: 0, points: [] };
-      bins.set(key, bin);
+  const cell = view.k > POINT_ZOOM ? 0 : 34;
+  const markers = [];
+
+  if (!cell) {
+    for (const point of state.filtered) {
+      // Выбранная вакансия рисуется ниже отдельной маркой: иначе на одном
+      // месте две точки, и клик бьёт в нижнюю.
+      if (point === state.selected) continue;
+      const [x, y] = screenOf(point.lng, point.lat);
+      if (x < -10 || y < -10 || x > width + 10 || y > height + 10) continue;
+      markers.push({ key: `p:${point.id}`, x, y, r: 4.4, point });
     }
-    bin.x += x;
-    bin.y += y;
-    bin.points.push(point);
+  } else {
+    const bins = new Map();
+    for (const point of state.filtered) {
+      if (point === state.selected) continue;
+      const [x, y] = screenOf(point.lng, point.lat);
+      if (x < -cell || y < -cell || x > width + cell || y > height + cell) continue;
+      const key = `${Math.floor(x / cell)}:${Math.floor(y / cell)}`;
+      let bin = bins.get(key);
+      if (!bin) {
+        bin = { key, x: 0, y: 0, points: [] };
+        bins.set(key, bin);
+      }
+      bin.x += x;
+      bin.y += y;
+      bin.points.push(point);
+    }
+    for (const bin of bins.values()) {
+      bin.x /= bin.points.length;
+      bin.y /= bin.points.length;
+      if (bin.points.length === 1) {
+        const [point] = bin.points;
+        markers.push({ key: `p:${point.id}`, x: bin.x, y: bin.y, r: 4.4, point });
+        continue;
+      }
+      markers.push({
+        key: `k:${bin.key}`,
+        x: bin.x,
+        y: bin.y,
+        r: 9 + Math.sqrt(bin.points.length) * 1.9,
+        points: bin.points,
+        cluster: true,
+      });
+    }
   }
 
-  for (const bin of bins.values()) {
-    bin.x /= bin.points.length;
-    bin.y /= bin.points.length;
-    if (bin.points.length === 1) {
-      const [point] = bin.points;
-      ctx.beginPath();
-      ctx.arc(bin.x, bin.y, 4.4, 0, Math.PI * 2);
-      ctx.fillStyle = point.mid ? `rgb(${ink.stops[2].join(",")})` : `rgb(${ink.stops[0].join(",")})`;
-      ctx.fill();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = ink.stroke;
-      ctx.stroke();
-      if (isHotPoint(point)) drawHotRing(bin.x, bin.y, 8);
-      state.markers.push({ x: bin.x, y: bin.y, r: 7, type: "point", point });
-      continue;
-    }
-    const radius = 9 + Math.sqrt(bin.points.length) * 1.9;
-    ctx.beginPath();
-    ctx.arc(bin.x, bin.y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(${ink.stops[1].join(",")},.9)`;
-    ctx.fill();
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = ink.stroke;
-    ctx.stroke();
-    ctx.font = "600 11px Rubik, system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = ink.halo;
-    ctx.fillText(String(bin.points.length), bin.x, bin.y + 0.5);
-    const cluster = { x: bin.x, y: bin.y, r: radius + 2, type: "cluster", points: bin.points };
-    if (hoverKey === markerKey(cluster)) drawHotRing(bin.x, bin.y, radius + 4);
-    state.markers.push(cluster);
-  }
-
+  // Выбранная вакансия рисуется последней и поверх кластера: она — ответ на клик.
   if (state.selected) {
     const point = state.selected;
-    const x = sx(point.world.x);
-    const y = sy(point.world.y);
-    ctx.beginPath();
-    ctx.arc(x, y, 7, 0, Math.PI * 2);
-    ctx.fillStyle = ink.label;
-    ctx.fill();
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = `rgb(${ink.stops[2].join(",")})`;
-    ctx.stroke();
-    state.markers.push({ x, y, r: 10, type: "point", point });
+    const [x, y] = screenOf(point.lng, point.lat);
+    markers.push({ key: `s:${point.id}`, x, y, r: 7, point, active: true });
+  }
+
+  const joined = scene.points
+    .selectAll("g.vac")
+    .data(markers, (marker) => marker.key)
+    .join(
+      (enter) => {
+        const node = enter
+          .append("g")
+          .attr("class", "vac")
+          .on("pointerenter", (event, marker) => hoverMarker(event, marker))
+          .on("pointermove", (event) => moveTip(event))
+          .on("pointerleave", () => applyHover(null, 0, 0))
+          .on("click", (event, marker) => {
+            event.stopPropagation();
+            if (event.detail > 1) return;
+            if (marker.cluster) zoomAt(2.2, marker.x, marker.y);
+            else activatePoint(marker.point);
+          });
+        node.append("circle").attr("class", "dot");
+        node.append("text").attr("class", "vac-count");
+        node.append("title");
+        return node;
+      },
+      (update) => update,
+      (exit) => exit.remove()
+    );
+
+  joined
+    .attr("transform", (marker) => `translate(${marker.x},${marker.y})`)
+    .each(function (marker) {
+      const node = d3select(this);
+      const hot = marker.point ? isHotPoint(marker.point) : false;
+      node
+        .select("circle.dot")
+        .attr("r", marker.r)
+        .attr(
+          "fill",
+          marker.cluster
+            ? "var(--data-mid)"
+            : marker.active
+              ? "var(--map-label)"
+              : marker.point.mid
+                ? "var(--data-warm)"
+                : "var(--data-cool)"
+        )
+        .attr("fill-opacity", marker.cluster ? 0.9 : 1)
+        .attr("stroke", marker.active || hot ? "var(--data-warm)" : "var(--map-stroke)")
+        .attr("stroke-width", marker.active || hot ? 2.5 : 1.4);
+      node
+        .select("text.vac-count")
+        .style("display", marker.cluster ? null : "none")
+        .attr("text-anchor", "middle")
+        .attr("dominant-baseline", "middle")
+        .attr("font-size", 11)
+        .attr("font-weight", 600)
+        .attr("fill", "var(--map-label)")
+        .text(marker.cluster ? fmt.format(marker.points.length) : "");
+      node.select("title").text(
+        marker.cluster
+          ? `${fmt.format(marker.points.length)} ${plural(marker.points.length, "вакансия", "вакансии", "вакансий")} · клик приблизит`
+          : `${marker.point.name} · ${marker.point.company || "—"}`
+      );
+    });
+}
+
+/** Клик по вакансии: карточка и аналитика — тот же вход, что из списка. */
+function activatePoint(point) {
+  captureVacancyCardOpened(
+    {
+      id: point.id,
+      name: point.name,
+      company: point.company,
+      city: state.cities[point.city]?.[0],
+      role: state.roleNames[point.role],
+      workplace: point.workplace,
+    },
+    "marker"
+  );
+  select(point, false);
+}
+
+/** Курсор над городом: подсказка и подсветка кольца из списка. */
+function hoverCity(event, city) {
+  const point = localPoint(event);
+  applyHover({ type: "city", city, x: point.x, y: point.y }, point.x, point.y);
+}
+
+/** Курсор над вакансией или кластером. */
+function hoverMarker(event, marker) {
+  const point = localPoint(event);
+  const payload = marker.cluster
+    ? { type: "cluster", points: marker.points, x: marker.x, y: marker.y }
+    : { type: "point", point: marker.point, x: marker.x, y: marker.y };
+  applyHover(payload, point.x, point.y);
+}
+
+/** Подсказка едет за курсором, пока он над маркой. */
+function moveTip(event) {
+  if (!state.hover) return;
+  const point = localPoint(event);
+  state.hover.x = point.x;
+  state.hover.y = point.y;
+  placeTip(point.x, point.y);
+}
+
+/* ---------- кольца километров на городском зуме ---------- */
+
+/** Пикселей в километре на широте `lat`: 0.0089932° меридиана — это 1 км. */
+function pixelsPerKm(lat) {
+  const [x0, y0] = screenOf(0, lat);
+  const [x1, y1] = screenOf(0, lat + 0.0089932);
+  return Math.hypot(x1 - x0, y1 - y0);
+}
+
+function drawDistanceRings(showCities) {
+  const group = scene.rings;
+  const index = state.city ? state.cities.findIndex((city) => city[0] === state.city) : -1;
+  const points =
+    showCities || index < 0 ? [] : state.filtered.filter((point) => point.city === index);
+  if (!points.length) {
+    group.selectAll("*").remove();
+    return;
+  }
+
+  const lat = points.reduce((sum, point) => sum + point.lat, 0) / points.length;
+  const lng = points.reduce((sum, point) => sum + point.lng, 0) / points.length;
+  const [cx, cy] = screenOf(lng, lat);
+  const perKm = pixelsPerKm(lat);
+
+  const rings = [5, 15]
+    .map((km) => ({ km, r: km * perKm }))
+    .filter((ring) => ring.r >= 24 && ring.r <= Math.max(width, height));
+
+  group
+    .selectAll("g.ring-km")
+    .data(rings, (ring) => ring.km)
+    .join(
+      (enter) => {
+        const node = enter.append("g").attr("class", "ring-km");
+        node.append("circle").attr("class", "ring").style("stroke-dasharray", "4 6");
+        node.append("text").attr("class", "city-label").attr("text-anchor", "middle");
+        return node;
+      },
+      (update) => update,
+      (exit) => exit.remove()
+    )
+    .each(function (ring) {
+      const node = d3select(this);
+      node.select("circle.ring").attr("cx", cx).attr("cy", cy).attr("r", ring.r);
+      node
+        .select("text.city-label")
+        .attr("x", cx)
+        .attr("y", cy - ring.r - 3)
+        .attr("font-size", 10)
+        .attr("font-weight", 500)
+        .text(`${ring.km} км`);
+    });
+}
+
+/* ---------- подписи ---------- */
+
+function drawLabels(cities, showCities) {
+  if (!showCities) {
+    scene.labels.selectAll("text.city-label").remove();
+    return;
+  }
+  const layer = mapEl.dataset.layer === "salary" ? "salary" : "density";
+  const placed = layoutLabels(
+    cities.map((city) => ({
+      name: city.name,
+      x: city.screen.x,
+      y: city.screen.y,
+      count: city.count,
+      median: city.median,
+    })),
+    { width, height, mode: layer, limit: labelLimit(width) }
+  );
+
+  scene.labels
+    .selectAll("text.city-label")
+    .data(placed, (label) => label.name)
+    .join(
+      (enter) =>
+        enter
+          .append("text")
+          .attr("class", "city-label")
+          .attr("dominant-baseline", "middle")
+          .attr("font-family", "Rubik, system-ui, sans-serif"),
+      (update) => update,
+      (exit) => exit.remove()
+    )
+    .attr("x", (label) => label.x)
+    .attr("y", (label) => label.y)
+    .attr("text-anchor", (label) => label.anchor)
+    .attr("font-size", 11)
+    .attr("font-weight", (label) => label.weight)
+    .text((label) => label.text);
+}
+
+/* ---------- фокус клавиатуры ---------- */
+
+function clearFocus() {
+  focusIndex = -1;
+  scene?.focus.select("circle").attr("r", 0).attr("cx", -20).attr("cy", -20);
+  const line = $("focus-line");
+  if (line) {
+    line.hidden = true;
+    line.textContent = "";
   }
 }
 
-function unitsPerKm(lat) {
-  const m = state.meta;
-  const unitsPerDegree = m.width / (m.lonMax - m.lonMin);
-  return unitsPerDegree / (111.32 * Math.cos((lat * Math.PI) / 180));
+/** Стрелки ходят по городам в порядке «крупный вперёд», `#live` объявляет город. */
+function focusCity(index) {
+  const order = cityOrder();
+  if (!order.length) return;
+  focusIndex = ((index % order.length) + order.length) % order.length;
+  const city = order[focusIndex];
+  const count = `${fmt.format(city.count)} ${plural(city.count, "вакансия", "вакансии", "вакансий")}`;
+  const line = $("focus-line");
+  if (line) {
+    line.textContent = "";
+    const name = document.createElement("b");
+    name.textContent = city.name;
+    line.append(
+      name,
+      document.createTextNode(
+        city.median == null
+          ? ` · ${count} · медианы нет: вилку назвали меньше трёх раз`
+          : ` · ${count} · медиана ${money(city.median)}`
+      )
+    );
+    line.hidden = false;
+  }
+  $("live").textContent = `${city.name}: ${count}`;
+  requestDraw();
 }
 
-function drawRings() {
-  // Средний центр видимых точек города — от него отсчитываем километры.
-  let lat = 0;
-  let lng = 0;
-  let count = 0;
-  for (const point of state.filtered) {
-    if (!state.city || state.cities[point.city][0] !== state.city) continue;
-    lat += point.lat;
-    lng += point.lng;
-    count += 1;
+function drawFocusRing(cities) {
+  const circle = scene.focus.select("circle");
+  if (focusIndex < 0) {
+    circle.attr("r", 0).attr("cx", -20).attr("cy", -20);
+    return;
   }
-  if (!count) return;
-  lat /= count;
-  lng /= count;
-  const center = toWorld(lat, lng);
-  const unit = unitsPerKm(lat);
-
-  ctx.save();
-  ctx.setLineDash([4, 6]);
-  ctx.lineWidth = 1;
-  ctx.font = "500 10px Rubik, system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "bottom";
-  for (const km of [5, 15]) {
-    const radius = km * unit * state.camera.scale;
-    if (radius < 24 || radius > Math.max(width, height)) continue;
-    ctx.beginPath();
-    ctx.arc(sx(center.x), sy(center.y), radius, 0, Math.PI * 2);
-    ctx.strokeStyle = ink.ring;
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = ink.ringLabel;
-    ctx.fillText(`${km} км`, sx(center.x), sy(center.y) - radius - 3);
-    ctx.setLineDash([4, 6]);
+  const order = cityOrder(cities);
+  if (!order.length) {
+    clearFocus();
+    return;
   }
-  ctx.restore();
+  // Фильтр мог укоротить список: фокус не должен указывать в пустоту.
+  if (focusIndex >= order.length) focusIndex = 0;
+  const city = order[focusIndex];
+  const ring = (mapEl.dataset.layer === "salary" ? SALARY_DOT_RADIUS : radius(city.count)) + 6;
+  circle.attr("cx", city.screen.x).attr("cy", city.screen.y).attr("r", ring);
 }
+
+/* ---------- врезка Москвы ---------- */
+
+/* Врезка — второй кадр Москвы: 468 вакансий на 264 разные точки в общем кадре
+ * выглядят одним кружком. Широта/долгота врезки — из плана, не из данных. */
+const MOSCOW_BOX = { lonMin: 36.0, lonMax: 38.8, latMin: 55.15, latMax: 56.1 };
+
+function drawInset(cities) {
+  const group = scene.inset;
+  group.selectAll("*").remove();
+  // Врезка — привилегия широкого кадра (CSS тоже её гасит на ≤ 860): на узком
+  // она съела бы четверть карты, а зум даёт тот же город крупно.
+  if (width <= NARROW_WIDTH) return;
+  const index = state.cities.findIndex((city) => city[0] === "Москва");
+  const capital = cities.find((city) => city.index === index);
+  const points = index < 0 ? [] : state.filtered.filter((point) => point.city === index);
+  if (!capital || !points.length) return;
+
+  // Правый борт, между колонкой инструментов сверху и легендой снизу: углы
+  // заняты управлением, а море восточнее Камчатки — нет.
+  const box = {
+    x: Math.max(16, width - 264),
+    y: Math.min(
+      Math.max(146, Math.round(height * 0.32)),
+      Math.max(146, height - 216 - 150)
+    ),
+    w: 200,
+    h: 150,
+  };
+  const plot = { x: box.x + 8, y: box.y + 42, w: box.w - 16, h: box.h - 50 };
+  const project = (lng, lat) => [
+    plot.x + ((lng - MOSCOW_BOX.lonMin) / (MOSCOW_BOX.lonMax - MOSCOW_BOX.lonMin)) * plot.w,
+    plot.y + ((MOSCOW_BOX.latMax - lat) / (MOSCOW_BOX.latMax - MOSCOW_BOX.latMin)) * plot.h,
+  ];
+  const bins = hexbins(
+    points.map((point) => project(point.lng, point.lat)),
+    13
+  );
+  const peak = bins.reduce((max, bin) => Math.max(max, bin.n), 1);
+
+  svg
+    .select("#inset-clip-rect")
+    .attr("x", plot.x)
+    .attr("y", plot.y)
+    .attr("width", plot.w)
+    .attr("height", plot.h)
+    .attr("rx", 4);
+
+  group
+    .append("rect")
+    .attr("class", "inset-card")
+    .attr("x", box.x)
+    .attr("y", box.y)
+    .attr("width", box.w)
+    .attr("height", box.h)
+    .attr("rx", 8);
+  group
+    .append("text")
+    .attr("class", "inset-title")
+    .attr("x", box.x + 10)
+    .attr("y", box.y + 20)
+    .text(`Москва · ${fmt.format(capital.count)}`);
+  group
+    .append("text")
+    .attr("class", "inset-sub")
+    .attr("x", box.x + 10)
+    .attr("y", box.y + 33)
+    .text("точки — вакансии hh, не офисы");
+  group
+    .append("rect")
+    .attr("class", "inset-outline")
+    .attr("x", plot.x)
+    .attr("y", plot.y)
+    .attr("width", plot.w)
+    .attr("height", plot.h)
+    .attr("rx", 4);
+
+  group
+    .append("g")
+    .attr("clip-path", "url(#inset-clip)")
+    .selectAll("path")
+    .data(bins)
+    .join("path")
+    .attr("d", (bin) => hexPath(bin.x, bin.y, 13 / Math.sqrt(3) + 0.3))
+    .attr("fill", "var(--data-cool)")
+    .attr("fill-opacity", (bin) => (0.2 + 0.62 * (Math.log1p(bin.n) / Math.log1p(peak))).toFixed(3));
+
+  // Выноска: без неё непонятно, что это за лупа в море и к чему она.
+  const anchorX = box.x + box.w;
+  const anchorY = box.y + box.h;
+  const dx = anchorX - capital.screen.x;
+  const dy = anchorY - capital.screen.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const start = radius(capital.count) + 6;
+  group
+    .insert("line", ":first-child")
+    .attr("class", "leader")
+    .attr("x1", capital.screen.x + (dx / length) * start)
+    .attr("y1", capital.screen.y + (dy / length) * start)
+    .attr("x2", anchorX)
+    .attr("y2", anchorY);
+}
+
+/* ---------- легенда ---------- */
+
+let legendSignature = "";
+
+/* Легенда считается из тех же данных, что и слой: размеры — по городам,
+ * максимум ячейки — фактический пик сетки, а не обещание «320 тыс.». */
+function fillLegend(cities, peak) {
+  const counts = cities
+    .map((city) => city.count)
+    .filter((count) => count > 0)
+    .sort((a, b) => a - b);
+  // Три опоры шкалы: самый маленький город, самый крупный из тех, кто ещё не
+  // упёрся в предел радиуса, и максимум. Медиана по городам дала бы «1 и 1»:
+  // в снимке больше половины городов — одна вакансия.
+  const smallest = counts[0] ?? 1;
+  const largest = counts.length ? counts[counts.length - 1] : 1;
+  const uncapped = counts.filter((count) => !isOverflow(count)).pop() ?? smallest;
+  const picks = [...new Set([smallest, uncapped, largest])].sort((a, b) => a - b);
+  const signature = `${picks.join(",")}|${peak}`;
+  if (signature === legendSignature) return;
+  legendSignature = signature;
+
+  const sizes = $("legend-sizes");
+  if (sizes) {
+    sizes.textContent = "";
+    for (const count of picks) {
+      const item = document.createElement("span");
+      item.className = "size-item";
+      const dot = document.createElement("i");
+      const size = Math.round(2 * radius(count));
+      dot.style.width = `${size}px`;
+      dot.style.height = `${size}px`;
+      const label = document.createElement("b");
+      label.textContent = String(count);
+      item.append(dot, label);
+      sizes.append(item);
+    }
+  }
+
+  const max = $("legend-max");
+  if (max) max.textContent = fmt.format(peak);
+
+  const alpha = $("legend-alpha");
+  if (alpha) {
+    alpha.textContent = "";
+    for (let i = 0; i < 12; i += 1) {
+      const step = document.createElement("i");
+      step.style.opacity = hexAlpha(1 + (i * (peak - 1)) / 11, peak).toFixed(3);
+      alpha.append(step);
+    }
+  }
+}
+
+/* ---------- кадр ---------- */
 
 function draw() {
-  if (!state.meta) return;
-  ctx.clearRect(0, 0, width, height);
-  positionBasemap();
-  const showCities = state.camera.scale < CITY_ZOOM;
-  $("legend-hint").textContent = showCities
-    ? "Кружок — город, размер — число вакансий, цвет — медианная вилка"
-    : "Точка — вакансия. Цвет: янтарный — есть вилка, синий — не указана";
+  if (!state.meta || !frame || !view) return;
+
+  const cities = aggregateCities();
+  const named = namedCities(cities);
+  const showCities = view.k < CITY_ZOOM;
+  const bins = hexbins(
+    state.filtered.map((point) => screenOf(point.lng, point.lat)),
+    width <= NARROW_WIDTH ? HEX_SIDE_NARROW : HEX_SIDE
+  );
+
+  const peak = drawHex(bins);
+  scene.cities.style("display", showCities ? null : "none");
   if (showCities) {
-    drawCities();
-  } else {
-    drawRings();
-    drawPoints();
+    drawCityDensity(cities, named);
+    drawCitySalary(cities);
   }
-  // Маркеры пересобраны — сверяем hover с новыми координатами: после зума
-  // или панорамы старый маркер указывал бы уже не туда.
-  if (!isPanning) {
-    if (pointer) applyHover(hitTest(pointer.x, pointer.y), pointer.x, pointer.y);
-    else if (state.cardHover && tipSource === "card") showPointTip(state.cardHover);
-  }
+  drawVacancies(showCities);
+  drawDistanceRings(showCities);
+  drawLabels(cities, showCities);
+  drawFocusRing(cities);
+  drawInset(cities);
+  fillLegend(cities, peak);
+
+  // Карточка списка подсвечивает точку на карте; после зума её подсказка
+  // должна стоять по новым координатам, а не там, где была до жеста.
+  if (state.cardHover && !state.hover && !isPanning) showPointTip(state.cardHover);
+
   if (!document.documentElement.dataset.rendered) {
     document.documentElement.dataset.rendered = "1";
+  }
+}
+
+/* ---------- слои ---------- */
+
+const LAYER_NOTE = {
+  density:
+    "Слой «плотность»: сетка считает, сколько вакансий попало в ячейку, кольца — города, радиус — число вакансий; у Москвы он упирается в предел и помечен пунктиром.",
+  salary:
+    "Слой «вилка»: цвет — медианная вилка города, полый кружок — вилку назвали меньше трёх раз, медианы нет.",
+};
+
+const LAYER_LIVE = {
+  density: "Слой «плотность»: города, кольца и сетка вакансий",
+  salary: "Слой «вилка»: цвет кружка — медианная вилка города, полый — медианы нет",
+};
+
+function setLayer(layer, announce = true) {
+  const next = layer === "salary" ? "salary" : "density";
+  mapEl.dataset.layer = next;
+  $("legend").dataset.layer = next;
+  for (const button of document.querySelectorAll(".layers button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.layer === next));
+  }
+  mapEl.setAttribute(
+    "aria-label",
+    next === "salary"
+      ? "Карта вакансий в слое вилки: цвет — медианная вилка города, полый кружок — медианы нет"
+      : "Карта вакансий в слое плотности: сетка вакансий, кольца городов, размер — число вакансий"
+  );
+  const note = $("layer-note");
+  if (note) note.textContent = LAYER_NOTE[next];
+  clearFocus();
+  requestDraw();
+  if (announce) $("live").textContent = LAYER_LIVE[next];
+}
+
+function bindLayers() {
+  for (const button of document.querySelectorAll(".layers button")) {
+    button.addEventListener("click", () => setLayer(button.dataset.layer));
+  }
+}
+
+/* ---------- жесты и клавиатура ---------- */
+
+/* Клик после панорамы — не клик: иначе конец перетаскивания открывал бы
+ * вакансию под пальцем. Двойной клик тоже не считается выбором. */
+function gestureMoved(event) {
+  if (event.detail > 1) return true;
+  if (!press || !view) return false;
+  const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y) > 4;
+  return moved || Math.abs(view.k - press.k) > 1e-3;
+}
+
+/** Город выбран кликом или Enter: фильтр в URL, потом кадр на город. */
+function chooseCity(name) {
+  if (!name) return;
+  state.city = name;
+  $("city").value = name;
+  applyFilters();
+  syncQuery(true, "city");
+  zoomToCity(name);
+}
+
+function onMapKeydown(event) {
+  const key = event.key;
+  if (key === "ArrowRight" || key === "ArrowDown") {
+    event.preventDefault();
+    focusCity(focusIndex < 0 ? 0 : focusIndex + 1);
+  } else if (key === "ArrowLeft" || key === "ArrowUp") {
+    event.preventDefault();
+    focusCity(focusIndex < 0 ? 0 : focusIndex - 1);
+  } else if (key === "Home") {
+    event.preventDefault();
+    clearFocus();
+    fitMap(true);
+  } else if (key === "Enter" || key === " ") {
+    event.preventDefault();
+    const order = cityOrder();
+    if (!order.length) return;
+    if (focusIndex < 0) {
+      focusCity(0);
+    } else {
+      chooseCity(order[Math.min(focusIndex, order.length - 1)].name);
+      focusCity(0);
+    }
+  } else if (key === "Escape") {
+    if (focusIndex >= 0) {
+      event.preventDefault();
+      clearFocus();
+    }
+    if (state.city) {
+      state.city = "";
+      $("city").value = "";
+      applyFilters();
+      syncQuery(false, "city");
+    }
+  } else if (key === "+" || key === "=") {
+    event.preventDefault();
+    zoomAt(1.3);
+  } else if (key === "-") {
+    event.preventDefault();
+    zoomAt(1 / 1.3);
   }
 }
 
@@ -1633,7 +2252,7 @@ function bindUi() {
     applyFilters();
     syncQuery(true, "city");
     if (state.city) zoomToCity(state.city);
-    else fitWorld(true);
+    else fitMap(true);
   });
 
   // Два ползунка вместо одного двустворчатого: нативный input дешевле и
@@ -1681,7 +2300,7 @@ function bindUi() {
 
   $("detail-close").addEventListener("click", () => {
     clearSelection();
-    canvas.focus();
+    mapEl.focus();
   });
 
   $("d-save").addEventListener("click", () => {
@@ -1705,7 +2324,7 @@ function bindUi() {
 
   $("zoom-in").addEventListener("click", () => zoomAt(1.6));
   $("zoom-out").addEventListener("click", () => zoomAt(1 / 1.6));
-  $("fit").addEventListener("click", () => fitWorld(true));
+  $("fit").addEventListener("click", () => fitMap(true));
 
   $("slices-open").addEventListener("click", openSlices);
   $("slices-close").addEventListener("click", closeSlices);
@@ -1721,7 +2340,8 @@ function bindUi() {
   $("compare-csv").addEventListener("click", exportCompareCsv);
 
   // Theme switching lives in `src/scripts/theme.ts`; the button ships in the
-  // site nav on every page. This file only repaints its canvas on `data-theme`.
+  // site nav on every page. Марки читают цвета из CSS-переменных, поэтому
+  // смена темы перекрашивает их без единого пересчёта.
 
   $("panel-toggle").addEventListener("click", () => {
     setPanel(!$("catalog").classList.contains("open"));
@@ -1743,221 +2363,28 @@ function bindUi() {
         $("panel-toggle").focus();
       } else if (state.selected) {
         clearSelection();
-        canvas.focus();
+        mapEl.focus();
       }
       return;
     }
-    if (document.activeElement !== canvas) return;
-    const step = 60 / state.camera.scale;
-    const moves = {
-      ArrowLeft: [-step, 0],
-      ArrowRight: [step, 0],
-      ArrowUp: [0, -step],
-      ArrowDown: [0, step],
-    };
-    if (moves[event.key]) {
-      state.camera.x += moves[event.key][0];
-      state.camera.y += moves[event.key][1];
-      clampCamera();
-      requestDraw();
-      event.preventDefault();
-    } else if (event.key === "+" || event.key === "=") {
-      zoomAt(1.3);
-      event.preventDefault();
-    } else if (event.key === "-") {
-      zoomAt(1 / 1.3);
-      event.preventDefault();
-    } else if (event.key === "Home") {
-      fitWorld(true);
-      event.preventDefault();
-    } else if (event.key === "Enter") {
-      const marker = state.hover ?? centeredMarker();
-      if (marker) {
-        activate(marker);
-        event.preventDefault();
-      }
-    }
   });
 
-  /* двойной клик — зум к точке под курсором */
-  canvas.addEventListener("dblclick", (event) => {
-    const rect = canvas.getBoundingClientRect();
-    zoomAt(2.2, event.clientX - rect.left, event.clientY - rect.top);
+  /* Жесты карты — колесо, пинч, панорама, двойной клик — живут в `d3.zoom`
+     (см. `ensureZoom`). Здесь только то, чего d3 не делает: нажатие
+     запоминается, чтобы отличить клик от конца панорамы, а клик по пустому
+     месту снимает выбор вакансии. */
+  mapEl.addEventListener("pointerdown", (event) => {
+    press = { x: event.clientX, y: event.clientY, k: view?.k ?? 0 };
   });
+  mapEl.addEventListener("click", (event) => {
+    if (gestureMoved(event)) return;
+    if (state.selected) clearSelection();
+  });
+  mapEl.addEventListener("pointerleave", () => applyHover(null, 0, 0));
+  mapEl.addEventListener("keydown", onMapKeydown);
 
   mobile.addEventListener("change", () => setPanel(false));
   new ResizeObserver(resize).observe($("map-area"));
-
-  /* колесо: зум к курсору */
-  canvas.addEventListener(
-    "wheel",
-    (event) => {
-      event.preventDefault();
-      const rect = canvas.getBoundingClientRect();
-      zoomAt(Math.exp(-event.deltaY * 0.0016), event.clientX - rect.left, event.clientY - rect.top);
-    },
-    { passive: false }
-  );
-
-  /* перетаскивание с инерцией */
-  let drag = null;
-  let inertia = 0;
-  // Слой подложки поднимается только на время жеста и выбега.
-  const setPanning = (on) => {
-    isPanning = on;
-    $("basemap").classList.toggle("panning", on);
-    if (on) hideTip();
-  };
-  canvas.addEventListener("pointerdown", (event) => {
-    canvas.setPointerCapture(event.pointerId);
-    setPanning(true);
-    drag = {
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      vx: 0,
-      vy: 0,
-      moved: false,
-      time: performance.now(),
-    };
-    cancelAnimationFrame(inertia);
-  });
-  canvas.addEventListener("pointermove", (event) => {
-    if (!drag || drag.id !== event.pointerId) {
-      hoverAt(event);
-      return;
-    }
-    const dx = event.clientX - drag.x;
-    const dy = event.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
-    state.camera.x -= dx / state.camera.scale;
-    state.camera.y -= dy / state.camera.scale;
-    clampCamera();
-    const now = performance.now();
-    const dt = Math.max(1, now - drag.time);
-    drag.vx = (dx / dt) * 1000;
-    drag.vy = (dy / dt) * 1000;
-    drag.time = now;
-    drag.x = event.clientX;
-    drag.y = event.clientY;
-    requestDraw();
-  });
-
-  const endDrag = (event) => {
-    if (!drag || drag.id !== event.pointerId) return;
-    const { moved, vx, vy } = drag;
-    drag = null;
-    if (!moved) {
-      setPanning(false);
-      hitAt(event);
-      return;
-    }
-    let last = performance.now();
-    let velocityX = vx;
-    let velocityY = vy;
-    const glide = (now) => {
-      const dt = Math.min(40, now - last);
-      last = now;
-      state.camera.x -= (velocityX * dt) / 1000 / state.camera.scale;
-      state.camera.y -= (velocityY * dt) / 1000 / state.camera.scale;
-      const damping = Math.pow(0.94, dt / 16);
-      velocityX *= damping;
-      velocityY *= damping;
-      if (Math.abs(velocityX) < 4 && Math.abs(velocityY) < 4) {
-        clampCamera();
-        requestDraw();
-        setPanning(false);
-        return;
-      }
-      requestDraw();
-      inertia = requestAnimationFrame(glide);
-    };
-    if (Math.abs(vx) > 40 || Math.abs(vy) > 40) inertia = requestAnimationFrame(glide);
-    else setPanning(false);
-  };
-  canvas.addEventListener("pointerup", endDrag);
-  canvas.addEventListener("pointercancel", endDrag);
-
-  canvas.addEventListener("pointerleave", () => {
-    canvas.style.cursor = "";
-    pointer = null;
-    applyHover(null, 0, 0);
-  });
-
-  // Смена темы меняет и подложку (CSS-переменные в SVG), и цвета канваса.
-  new MutationObserver(() => {
-    readInk();
-    requestDraw();
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 }
 
-function hitTest(px, py) {
-  let best = null;
-  let bestDistance = Infinity;
-  for (const marker of state.markers) {
-    const distance = Math.hypot(px - marker.x, py - marker.y);
-    if (distance <= marker.r + 4 && distance < bestDistance) {
-      best = marker;
-      bestDistance = distance;
-    }
-  }
-  return best;
-}
-
-function hoverAt(event) {
-  const rect = canvas.getBoundingClientRect();
-  pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-  const marker = hitTest(pointer.x, pointer.y);
-  canvas.style.cursor = marker ? "pointer" : "";
-  applyHover(marker, pointer.x, pointer.y);
-}
-
-/** Маркер ближе всех к центру карты — для Enter без наведения. */
-function centeredMarker() {
-  let best = null;
-  let bestDistance = Infinity;
-  for (const marker of state.markers) {
-    const distance = Math.hypot(marker.x - width / 2, marker.y - height / 2);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = marker;
-    }
-  }
-  return bestDistance <= 140 ? best : null;
-}
-
-function activate(marker) {
-  if (marker.type === "point") {
-    captureVacancyCardOpened(
-      {
-        id: marker.point.id,
-        name: marker.point.name,
-        company: marker.point.company,
-        city: state.cities[marker.point.city]?.[0],
-        role: state.roleNames[marker.point.role],
-        workplace: marker.point.workplace,
-      },
-      "marker",
-    );
-    select(marker.point, false);
-  } else if (marker.type === "cluster") {
-    zoomAt(2.2, marker.x, marker.y);
-  } else if (marker.type === "city") {
-    zoomToCity(marker.city.name);
-  }
-}
-
-function hitAt(event) {
-  const rect = canvas.getBoundingClientRect();
-  const px = event.clientX - rect.left;
-  const py = event.clientY - rect.top;
-  const marker = hitTest(px, py);
-  if (!marker) {
-    if (state.selected) clearSelection();
-    return;
-  }
-  activate(marker);
-}
-
-readInk();
 boot();

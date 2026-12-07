@@ -53,6 +53,10 @@
   --data-cool: #4ecdc4;
   --data-mid: #5fd3c4;
   --data-warm: #ffb84d;
+  /* Средняя ступень шкалы вилки. Отдельный токен, а не `--data-mid`: тот —
+     бирюзовый оттенок интерфейсного состояния, и три ступени «холодно →
+     дорого» без зелёной середины читались бы как один цвет. */
+  --map-ramp-mid: #a8d94f;
 
   /* Map surface — sea, land, region hairline, marker outlines, label halo. */
   --map-sea: #0a0070;
@@ -176,6 +180,8 @@
   --data-cool: #0d7377;
   --data-mid: #127d72;
   --data-warm: #b45309;
+  /* Та же зелёная середина: шкала — не тема, а данные. */
+  --map-ramp-mid: #a8d94f;
 
   --map-sea: #e8e2ba;
   --map-land: #f8f2da;
@@ -223,6 +229,7 @@
   --data-cool: #4ecdc4;
   --data-mid: #6ee7d8;
   --data-warm: #ffb84d;
+  --map-ramp-mid: #a8d94f;
 
   --map-sea: #0f0f12;
   --map-land: #232327;

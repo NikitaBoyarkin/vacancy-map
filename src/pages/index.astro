@@ -217,7 +217,31 @@ const chips = {
 
     <div class="map-area" id="map-area">
       <div class="basemap" id="basemap"></div>
-      <canvas id="map" tabindex="0" aria-label="Карта вакансий: города и точки-вакансии"></canvas>
+      {/* Холст прозрачный: море и суша — предрендеренный `#basemap` под ним.
+          Ни `viewBox`, ни `preserveAspectRatio`: единица координат равна
+          CSS-пикселю, иначе на 500-пиксельной карте кегль подписей сжимался бы
+          вместе с кадром. Группы `#hex`, `#cities`, `#points`, `#rings`,
+          `#labels`, `#focus-ring` собирает скрипт — в разметке пустой SVG. */}
+      <svg
+        id="map"
+        class="map-svg"
+        tabindex="0"
+        role="group"
+        data-layer="density"
+        aria-label="Карта вакансий: города и точки-вакансии"
+        aria-describedby="layer-note"></svg>
+
+      <div class="layers" role="group" aria-label="Слой карты">
+        <button type="button" data-layer="density" aria-pressed="true">Плотность</button>
+        <button type="button" data-layer="salary" aria-pressed="false">Вилка</button>
+      </div>
+
+      <p class="visually-hidden" id="layer-note">
+        Слой «плотность»: сетка считает, сколько вакансий попало в ячейку, кольца — города,
+        радиус — число вакансий; у Москвы он упирается в предел и помечен пунктиром.
+        Слой «вилка»: цвет — медианная вилка города, полый кружок — вилку назвали меньше
+        трёх раз, медианы нет. Слои переключаются кнопками «Плотность» и «Вилка».
+      </p>
 
       <div class="map-tip" id="map-tip" hidden aria-hidden="true">
         <span class="map-tip-title" id="tip-title"></span>
@@ -239,14 +263,30 @@ const chips = {
         </button>
       </div>
 
-      <div class="legend">
-        <div class="legend-scale">
-          <span>80 тыс. ₽</span><i></i><span id="legend-max">320 тыс. ₽</span>
+      <div class="legend" id="legend" data-layer="density">
+        <div class="legend-block" data-for="density">
+          <span class="legend-title">Вакансий в городе</span>
+          <span class="legend-sizes" id="legend-sizes"></span>
+          <span class="legend-note">Размер кружка — число вакансий; пунктир — город упёрся в предел.</span>
+          <span class="legend-row">
+            <span class="legend-title">Точек в ячейке</span>
+            <span class="legend-alpha" id="legend-alpha"></span>
+            <span class="legend-ticks"><span>1</span><span id="legend-max"></span></span>
+          </span>
         </div>
-        <p class="legend-hint" id="legend-hint">
-          Кружок — город, размер — число вакансий, цвет — медианная вилка
-        </p>
+
+        <div class="legend-block" data-for="salary">
+          <span class="legend-title">Медианная вилка</span>
+          <span class="legend-scale"><i></i></span>
+          <span class="legend-ticks">
+            <span>80 тыс. ₽</span><span>212 тыс. ₽</span><span>320 тыс. ₽</span>
+          </span>
+          <span class="legend-hollow"><i></i>Полый кружок — вилку назвали меньше трёх раз, медианы нет</span>
+        </div>
       </div>
+
+      <p class="focus-line" id="focus-line" hidden></p>
+      <p class="visually-hidden" id="live" role="status" aria-live="polite"></p>
 
       <details class="about">
         <summary>Что это за карта</summary>
