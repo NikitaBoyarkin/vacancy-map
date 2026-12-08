@@ -93,7 +93,7 @@ const MONTHS = [
 const nf = new Intl.NumberFormat("ru-RU");
 
 /** Half-even, как Python `round()` в `data/eda.py`: иначе `Math.round(148312.5)`
- *  даёт 148 313 ₽ на 704 страницах против 148 312 ₽ везде остальном. */
+ *  даёт 148 313 ₽ на страницах вакансий против 148 312 ₽ везде остальном. */
 function roundHalfEven(value: number): number {
   const floor = Math.floor(value);
   const diff = value - floor;
@@ -267,9 +267,9 @@ function extractDescriptionBlock(text: string): string | null {
   return text.slice(start, end + DESCRIPTION_END.length);
 }
 
-/** Один проход по снимку вместо четырёх `filter` на каждую из 704 вакансий:
+/** Один проход по снимку вместо четырёх `filter` на каждую вакансию:
  *  тело каждой заметки спрашивает медианы своего города, роли и опыта, и раньше
- *  каждый такой вопрос перебирал весь массив — 4×704² сравнений на сборку. */
+ *  каждый такой вопрос перебирал весь массив — квадратичное число сравнений на сборку. */
 function snapshotIndex(rows: Row[]) {
   const rub = rows.filter((r) => r.mid && r.currency === "RUR").map((r) => r.mid as number);
   const group = (key: (r: Row) => string) => {

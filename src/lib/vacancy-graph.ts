@@ -259,7 +259,7 @@ export interface VacancyInputs {
 /**
  * Граф вакансий: пять хабов ролей и листья-вакансии. Цвет листа — роль,
  * адрес — страница вакансии. Компания и город остаются в `meta` и в поиске,
- * а не отдельными узлами: иначе 704 листа утонули бы в 60+15 хабах.
+ * а не отдельными узлами: иначе листья утонули бы в хабах.
  */
 export function buildVacancyGraph(input: VacancyInputs): GraphData {
   const { rows, roleSlugs } = input;

@@ -75,7 +75,7 @@ export function filterKeyOf(node: GraphNode): string {
     case "city":
     case "company":
       return node.id;
-    // Лист графа вакансий фильтруется своей ролью, а не собой: 704 галочки —
+    // Лист графа вакансий фильтруется своей ролью, а не собой: сотни галочек —
     // это не фильтр, а второй список узлов.
     case "vacancy":
       return `role:${node.group}`;

@@ -20,7 +20,15 @@ import Base from "../../layouts/Base.astro";
 import SectionTabs from "../../components/SectionTabs.astro";
 import VacancyCard from "../../components/VacancyCard.astro";
 import { collectionPage } from "../../lib/schema";
-import { hasSnapshotPair, plural, snapshotDate, stats } from "../../lib/site";
+import {
+  closedVacancies,
+  externalVacancies,
+  hasSnapshotPair,
+  money,
+  plural,
+  snapshotDate,
+  stats,
+} from "../../lib/site";
 import {
   FRESH_DAYS,
   VACANCY_GROUPS,
@@ -72,18 +80,38 @@ const nonRub = items.filter((item) => item.currency && item.currency !== "RUR").
 
 const total = items.length;
 const hasPair = hasSnapshotPair();
+const archive = closedVacancies();
+const external = externalVacancies();
+
+/** «Закрытые»: те же данные снимков, но не текущий рынок — с датами съёмки. */
+const closed = (archive?.items ?? []).map((item) => ({
+  ...item,
+  salary: (() => {
+    if (item.salary_from !== null && item.salary_to !== null) {
+      return `${money(item.salary_from)} – ${money(item.salary_to)}`;
+    }
+    if (item.salary_from !== null) return `от ${money(item.salary_from)}`;
+    if (item.salary_to !== null) return `до ${money(item.salary_to)}`;
+    return "вилку не назвали";
+  })(),
+  lastSeen: snapshotDate(item.last_seen),
+  firstSeen: snapshotDate(item.first_seen),
+}));
 
 /** Вкладки: `id` совпадает с id панели, порядок — порядок чтения. */
 const TABS = [
   { id: "board", label: "Доска" },
   { id: "fresh", label: "Свежие" },
   { id: "no-salary", label: "Без вилки" },
+  ...(external ? [{ id: "external", label: "Другие источники" }] : []),
+  ...(closed.length > 0 ? [{ id: "closed", label: "Закрытые" }] : []),
 ];
 
 const title = "Вакансии — доска снимка hh.ru";
 const description =
   `${total} ${plural(total, "вакансия", "вакансии", "вакансий")} продуктовой и дата-аналитики России: ` +
-  `доска по роли, опыту, формату, вилке и свежести, свежие выпуски и вакансии без вилки. Снимок ${snapshotLabel}.`;
+  `доска по роли, опыту, формату, вилке и свежести, свежие выпуски и вакансии без вилки. Снимок ${snapshotLabel}.` +
+  (closed.length > 0 ? ` Архив — ${closed.length} закрытых объявлений прошлых снимков.` : "");
 
 // Индекс — CollectionPage, а не дефолтный `Dataset` из `Base`: страница
 // публикует список объявлений, каждое со своим адресом.
@@ -110,6 +138,22 @@ const jsonLd = collectionPage({
       {total} {plural(total, "вакансия", "вакансии", "вакансий")} снимка hh.ru от {snapshotLabel}. Это те же
       объявления, что на карте и в аналитике, но разложенные по группам: роль, опыт,
       формат, вилка и свежесть. Каждая карточка ведёт на страницу вакансии.
+      {
+        closed.length > 0 && (
+          <>
+            {" "}Ещё {closed.length} {plural(closed.length, "закрытая вакансия", "закрытые вакансии", "закрытых вакансий")}
+            прошлых снимков — на вкладке «Закрытые»; они не входят в счётчики рынка.
+          </>
+        )
+      }
+      {
+        external && (
+          <>
+            {" "}И {external.items.length} {plural(external.items.length, "вакансия", "вакансии", "вакансий")}
+            второго источника ({external.source}) — отдельной вкладкой.
+          </>
+        )
+      }
     </p>
 
     <p class="company-links">
@@ -118,7 +162,7 @@ const jsonLd = collectionPage({
       {hasPair && <a href={`${base}changes/`}>Изменения</a>}
     </p>
 
-    <SectionTabs label="Разделы вакансий" items={TABS}>
+    <SectionTabs label="Разделы вакансий" items={TABS} sticky={false}>
       {/* Инструменты доски — рядом с вкладками, как фильтры графа: их видит
           только раздел «Доска», остальные панели — готовые срезы. */}
       <Fragment slot="side">
@@ -249,6 +293,93 @@ const jsonLd = collectionPage({
           }
         </section>
       </div>
+      {
+        external && external.items.length > 0 && (
+          <div class="section-panel" id="external" data-tab-panel="external">
+            <section>
+              <h2>Другие источники: {external.source}</h2>
+              <p>
+                {external.items.length} {plural(external.items.length, "вакансия", "вакансии", "вакансий")}
+                направления «Аналитика данных» с карьерного сайта Авито, снято{" "}
+                {snapshotDate(external.generated)}. Это не снимок hh и не рынок: Авито не
+                публикует вилку, поэтому эти строки не входят ни в медианы, ни в денежные
+                полосы доски. Каждая карточка ведёт на свою страницу с фактами и ссылкой на
+                оригинал.
+              </p>
+              <ul class="vacancy-list">
+                {external.items.map((item) => (
+                  <li>
+                    <a class="vacancy-card" href={`${base}vacancy/source/${item.id}/`}>
+                      <span class="vacancy-card-top">
+                        <span class="vacancy-title">{item.title}</span>
+                        <span class="vacancy-salary is-missing">вилку не публикует</span>
+                      </span>
+                      <span class="vacancy-meta">
+                        {[item.company, item.city, item.workplace]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                      <span class="vacancy-source">{item.source}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )
+      }
+
+      {
+        closed.length > 0 && (
+          <div class="section-panel" id="closed" data-tab-panel="closed">
+            <section>
+              <h2>Закрытые вакансии</h2>
+              <p>
+                {closed.length} {plural(closed.length, "вакансия", "вакансии", "вакансий")}
+                из снимков {archive?.first_snapshot ? snapshotDate(archive.first_snapshot) : ""}
+                {" — "}
+                {snapshotLabel}: они были в собранных снимках и больше не появляются в
+                выдаче hh. Это не рынок и не медиана — это собранный корпус, у которого
+                иначе не осталось бы следа. Дата — последний снимок с собранной выдачей,
+                где объявление ещё было; дни без страниц в счёт не идут. Ссылка ведёт на
+                карточку hh, где объявление помечено архивным.
+              </p>
+              <ul class="vacancy-list">
+                {closed.map((item) => (
+                  <li>
+                    <a
+                      class="vacancy-card"
+                      href={item.url}
+                      rel="nofollow noopener"
+                      target="_blank"
+                    >
+                      <span class="vacancy-card-top">
+                        <span class="vacancy-title">{item.title}</span>
+                        <span
+                          class:list={[
+                            "vacancy-salary",
+                            { "is-missing": item.salary === "вилку не назвали" },
+                          ]}
+                        >
+                          {item.salary}
+                        </span>
+                      </span>
+                      <span class="vacancy-meta">
+                        {[item.company || "компания не указана", item.city, item.role, item.experience]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                      <span class="vacancy-source">
+                        в базе до {item.lastSeen} · впервые {item.firstSeen}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )
+      }
     </SectionTabs>
   </main>
 </Base>

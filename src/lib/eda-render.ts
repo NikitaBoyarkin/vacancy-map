@@ -50,7 +50,7 @@ export function esc(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ENTITIES[character] ?? character);
 }
 
-/** Русская форма при числе: 1 вакансия, 2 вакансии, 704 вакансии. */
+/** Русская форма при числе: 1 вакансия, 2 вакансии, 729 вакансий. */
 function plural(n: number, one: string, few: string, many: string): string {
   const tail = n % 100;
   if (tail >= 11 && tail <= 14) return many;
@@ -525,7 +525,7 @@ export function renderSkillsMatrix(view: EdaView): string {
 /* состояния фильтра                                                   */
 /* ------------------------------------------------------------------ */
 
-/** Счётчик в панели фильтров: «182 из 704». */
+/** Счётчик в панели фильтров: «182 из 729». */
 export function renderFilterCount(view: EdaView): string {
   return `${fmtInt(view.total)} из ${fmtInt(view.grandTotal)}`;
 }

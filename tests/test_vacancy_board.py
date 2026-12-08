@@ -30,7 +30,10 @@ COLUMN = re.compile(r'<section class="board-col" data-key="([^"]+)">')
 VACANCY_HREF = re.compile(r'href="[^"]*?/vacancy/(\d+)/"')
 
 FRESH_DAYS = 3
-TABS = ["board", "fresh", "no-salary"]
+# Обязательные первые разделы. Дальше вкладки добавляются по наличию данных
+# (архив, второй источник), поэтому список читается из страницы, а не пишется
+# здесь: гейт проверяет связку «вкладка ↔ панель», а не число разделов.
+REQUIRED_TABS = ["board", "fresh", "no-salary"]
 
 
 @unittest.skipUnless(PAGE.exists(), "нет собранного docs/ — сначала bun run build")
@@ -41,20 +44,22 @@ class VacancyBoardTest(unittest.TestCase):
         payload = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
         cls.rows = payload["vacancies"]
         cls.generated = date.fromisoformat(payload["generated"])
+        cls.tabs = [key for _, key in TAB.findall(cls.html)]
 
         # Панели идут в HTML подряд, поэтому срезы берутся по их маркерам.
         marks = [match.start() for match in PANEL.finditer(cls.html)]
         cls.slices = {}
-        if len(marks) == len(TABS):
+        if len(marks) == len(cls.tabs):
             bounds = marks + [cls.html.find("</main>")]
-            for index, key in enumerate(TABS):
+            for index, key in enumerate(cls.tabs):
                 cls.slices[key] = cls.html[bounds[index] : bounds[index + 1]]
 
     def test_tabs_and_panels_pair_up(self):
-        tabs = [key for href, key in TAB.findall(self.html)]
         panels = [key for panel_id, key in PANEL.findall(self.html)]
-        self.assertEqual(TABS, tabs, "вкладки разделов разошлись с порядком")
-        self.assertEqual(TABS, panels, "панели разделов разошлись с вкладками")
+        self.assertEqual(
+            self.tabs[: len(REQUIRED_TABS)], REQUIRED_TABS, "первые разделы разошлись"
+        )
+        self.assertEqual(self.tabs, panels, "панели разделов разошлись с вкладками")
 
     def test_default_panel_is_the_board(self):
         self.assertEqual("board", PANEL.findall(self.html)[0][1])

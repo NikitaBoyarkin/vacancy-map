@@ -12,6 +12,7 @@
 """
 
 import json
+import re
 import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -138,14 +139,51 @@ def analyst_title(name):
     return any(term in low for term in ANALYST_TITLE + ADJACENT_TITLE)
 
 
+# Лид-роли — отдельный запрос `LEAD_TERMS` в `collect.py`, и он шире рынка:
+# «руководитель отдела аналитиков 1С» и «руководитель направления аналитики
+# снабжения» — это закупки и учёт, а не продуктовая аналитика. Поэтому лид-
+# строка входит в рынок только когда в названии есть продуктовая или дата-ось.
+# Обычные строки канонического запроса этот гейт не трогает: он не должен
+# выкинуть из снимка то, что уже было в рынке.
+LEAD_TITLE = re.compile(
+    r"руководител|\bлид\b|тимлид|head of|директор|начальник|team lead", re.IGNORECASE
+)
+MARKET_ANCHOR = re.compile(
+    r"продукт|product|данн|\bdata\b|\bbi\b|\bbi-|e-?com|веб|web|мобильн|маркетинг|цифров",
+    re.IGNORECASE,
+)
+# «Аналитик-ассистент руководителя отдела маркетинга» — не лид-роль: слово
+# «руководителя» стоит в родительном падеже и описывает, кому помогают.
+ASSISTANT_TITLE = re.compile(
+    r"^\s*(аналитик-)?(ассистент|помощник|стажёр|стажер)", re.IGNORECASE
+)
+
+
+def market_title(name, extra=False):
+    """Название в рынке. `extra=True` — строка лид-запроса.
+
+    К обычным строкам канонического запроса гейт не применяется: он не должен
+    выкинуть то, что уже было в рынке. К лид-строкам — применяется целиком:
+    нужна и лид-роль, и продуктовая или дата-ось в названии.
+    """
+    if not analyst_title(name):
+        return False
+    if not extra:
+        return True
+    if ASSISTANT_TITLE.search(name or ""):
+        return False
+    return bool(LEAD_TITLE.search(name or "") and MARKET_ANCHOR.search(name or ""))
+
+
 def load_snapshot(path):
     seen = {}
     for file in sorted((path / "raw").glob("*.json")):
+        extra = file.name.startswith("x")
         for item in json.loads(file.read_text(encoding="utf-8")):
             vid = item.get("id")
             if not vid or vid in seen:
                 continue
-            if not analyst_title(item.get("name")):
+            if not market_title(item.get("name"), extra):
                 continue
             seen[vid] = item
     meta = json.loads((path / "meta.json").read_text(encoding="utf-8"))
@@ -172,6 +210,96 @@ def gross_mid(item):
 
 def median(values):
     return round(statistics.median(values)) if values else None
+
+
+def workplace_of(formats):
+    formats = [FORMATS.get(f, (f or "").lower()) for f in formats or []]
+    if "удалённо" in formats and len(formats) == 1:
+        return "удалённо"
+    if formats:
+        return " / ".join(formats)
+    return "не указан"
+
+
+def build_history(available, current_ids, generated):
+    """Вакансии прошлых снимков, которых нет в текущем.
+
+    Архив нужен, чтобы собранный корпус не пропадал: вакансия закрывается —
+    и её страница, вилка и компания исчезают из сайта. Здесь они остаются
+    списком с датами первой и последней съёмки. Это не рынок и не медиана:
+    гейт `current_ids` отсекает всё, что живо сейчас, а страница «Закрытые»
+    подписана словами, а не цветом.
+    """
+    seen = {}
+    for path in available:
+        date = path.name
+        for file in sorted((path / "raw").glob("*.json")):
+            extra = file.name.startswith("x")
+            for item in json.loads(file.read_text(encoding="utf-8")):
+                vid = item.get("id")
+                if not vid or not market_title(item.get("name"), extra):
+                    continue
+                entry = seen.get(vid)
+                if entry is None:
+                    seen[vid] = {
+                        "id": vid,
+                        "title": item.get("name") or "",
+                        "company": item.get("company") or "",
+                        "city": clean_city(item.get("area_name")) or "",
+                        "role": role_of(item.get("name")),
+                        "experience": EXPERIENCE[
+                            EXPERIENCE_MAP.get(item.get("experience") or "", 1)
+                        ],
+                        "workplace": workplace_of(item.get("formats")),
+                        "salary_from": item.get("salary_from"),
+                        "salary_to": item.get("salary_to"),
+                        "currency": item.get("currency")
+                        if (item.get("salary_from") or item.get("salary_to"))
+                        else None,
+                        "mid": gross_mid(item),
+                        "published": (item.get("published") or "")[:10],
+                        "url": item.get("url"),
+                        "first_seen": date,
+                        "last_seen": date,
+                    }
+                else:
+                    entry["first_seen"] = min(entry["first_seen"], date)
+                    entry["last_seen"] = max(entry["last_seen"], date)
+    items = [row for vid, row in seen.items() if vid not in current_ids]
+    items.sort(key=lambda row: (row["last_seen"], row["published"]), reverse=True)
+    # Даты, где действительно лежат страницы выдачи: six снимков без `raw/` —
+    # упавшие сборки, и «в этот день вакансии не было» про них сказать нельзя.
+    read = [path.name for path in available if any((path / "raw").glob("*.json"))]
+    return {
+        "generated": generated,
+        "total": len(items),
+        "first_snapshot": read[0] if read else None,
+        "last_snapshot": read[-1] if read else None,
+        "snapshots": read,
+        "items": items,
+    }
+
+
+def build_external(root, generated):
+    """Второй источник: вакансии карьерного сайта Авито.
+
+    Собирает `data/collect_avito.py` в `data/avito/<дата>.json`; здесь они
+    превращаются в публичный ассет. Вилки у Авито нет по определению — сайт её
+    не публикует, — поэтому строки источника не входят ни в медианы, ни в
+    денежные полосы доски: у них своя полка «Другие источники».
+    """
+    folder = root / "data" / "avito"
+    files = sorted(folder.glob("*.json")) if folder.exists() else []
+    if not files:
+        return None
+    latest = json.loads(files[-1].read_text(encoding="utf-8"))
+    items = latest.get("items") or []
+    return {
+        "generated": latest.get("collected") or generated,
+        "source": latest.get("source") or "career.avito.com",
+        "total": len(items),
+        "items": items,
+    }
 
 
 def main():
@@ -312,6 +440,25 @@ def main():
         json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
 
+    # Архив: вакансии прошлых снимков, которых нет в текущем. Ассет отдельный,
+    # чтобы медианы и статистика читали только рынок: счётчики выше в архив не
+    # смотрят, а страница «Закрытые» берёт числа отсюда.
+    current_ids = {item["id"] for item in raw}
+    history_asset = build_history(available, current_ids, payload["generated"])
+    (ASSETS / "history.json").write_text(
+        json.dumps(history_asset, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+    external = build_external(ROOT, payload["generated"])
+    external_path = ASSETS / "external.json"
+    if external:
+        external_path.write_text(
+            json.dumps(external, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+    elif external_path.exists():
+        external_path.unlink()
+
     salaries = [r["mid"] for r in rows if r["mid"] and r["currency"] == "RUR"]
     stats = {
         "generated": payload["generated"],
@@ -399,7 +546,9 @@ def main():
         )
     print(
         f"файлы: vacancies {int((ASSETS / 'vacancies.json').stat().st_size / 1024)} КБ, "
-        f"dynamics {int((ASSETS / 'dynamics.json').stat().st_size / 1024)} КБ"
+        f"dynamics {int((ASSETS / 'dynamics.json').stat().st_size / 1024)} КБ, "
+        f"history {history_asset['total']} закрытых"
+        + (f", external {external['total']}" if external else "")
     )
 
 

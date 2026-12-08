@@ -1,0 +1,280 @@
+---
+/**
+ * `/vacancy/source/<id>/` — страница вакансии второго источника (career.avito.com).
+ *
+ * Почему отдельный маршрут, а не `[id]` вакансий hh: у источника другая модель.
+ * У Авито нет ни вилки, ни опыта, ни даты публикации, а текст объявления
+ * отдаётся внутри закрытого iframe (`careers.avito.ru`) — открытого описания
+ * у нас нет. Запихнуть такие строки в коллекцию `vacancies` значит ослабить
+ * схему снимка ради 17 карточек: `experience` пришлось бы расширять
+ * значением «не указан», а оно поедет в фильтры, доску и медианы.
+ *
+ * Поэтому страница честно называет состояния источника: «вилка не названа»,
+ * «описание — у источника». Никакого пересказа объявления: текст живёт на
+ * сайте работодателя, у нас — факты карточки и ссылка.
+ *
+ * Адрес намеренно под `/vacancy/`: читатель ищет вакансию там же, где остальные,
+ * а сегмент `source` отделяет чужую модель данных от снимка hh.
+ */
+import Base from "../../../layouts/Base.astro";
+import { breadcrumbList, webPage } from "../../../lib/schema";
+import { externalVacancies, plural, snapshotDate } from "../../../lib/site";
+
+export function getStaticPaths() {
+  const source = externalVacancies();
+  if (!source) return [];
+  return source.items.map((item) => ({
+    params: { id: String(item.id) },
+    props: { item, others: source.items, generated: source.generated, origin: source.source },
+  }));
+}
+
+const { item, others, generated, origin } = Astro.props;
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const absolute = (path: string) =>
+  new URL(`${base}${path}`, site).href.replace(/([^:])\/{2,}/g, "$1/");
+
+const collected = snapshotDate(generated);
+const title = `${item.title} — ${item.city}`.slice(0, 60);
+const description =
+  `Вакансия «${item.title}», Авито, ${item.city}: ${item.workplace}. ` +
+  `Карьерный сайт career.avito.com, снято ${collected}.`;
+
+const jsonLd = [
+  webPage({ name: title, description, url: absolute(`vacancy/source/${item.id}/`) }),
+  breadcrumbList([
+    { name: "Карта", url: absolute("") },
+    { name: "Вакансии", url: absolute("vacancy/") },
+    { name: "Другие источники", url: absolute("vacancy/#external") },
+    { name: item.title },
+  ]),
+];
+
+const neighbours = others.filter((other) => other.id !== item.id);
+const sections = item.description ?? [];
+
+/** Роль и опыт у источника не заполнены: подставлять «1–3 года» — выдумка. */
+const facts = [
+  { label: "Компания", value: item.company },
+  { label: "Город", value: item.city },
+  { label: "Формат", value: item.workplace },
+  { label: "Источник", value: origin },
+  { label: "Снято", value: collected },
+  { label: "Вилка", value: "не публикуется" },
+];
+---
+
+<Base
+  {title}
+  {description}
+  path={`/vacancy/source/${item.id}/`}
+  ogType="article"
+  {jsonLd}
+>
+  <main id="main" class="page source-vacancy">
+    <nav class="breadcrumbs" aria-label="Хлебные крошки">
+      <ol>
+        <li><a href={base}>Карта</a></li>
+        <li><a href={`${base}vacancy/`}>Вакансии</a></li>
+        <li><a href={`${base}vacancy/#external`}>Другие источники</a></li>
+        <li><span aria-current="page">{item.title}</span></li>
+      </ol>
+    </nav>
+
+    <a class="page-back" href={`${base}vacancy/#external`}>К другим источникам</a>
+
+    <p class="source-company">{item.company}</p>
+    <h1>{item.title}</h1>
+    <p class="page-lead">
+      {item.city} · {item.workplace} · карьерный сайт Авито
+    </p>
+
+    <div class="source-facts">
+      {
+        facts.map((fact) => (
+          <div class="source-fact">
+            <span>{fact.label}</span>
+            <b>{fact.value}</b>
+          </div>
+        ))
+      }
+    </div>
+
+    <p class="source-actions">
+      <a
+        class="button button-accent"
+        href={item.url}
+        target="_blank"
+        rel="nofollow noopener"
+      >
+        Открыть на career.avito.com
+      </a>
+      <a class="button" href={`${base}vacancy/#external`}>Все вакансии источника</a>
+    </p>
+
+    <section>
+      <h2>Вилка не названа</h2>
+      <p>
+        Авито не публикует зарплату на карьерном сайте — ни вилку, ни «от».
+        Это состояние источника, а не ноль и не «неизвестно»: поэтому вакансия
+        не участвует ни в медианах, ни в денежных полосах
+        <a href={`${base}vacancy/`}>доски</a>, и здесь нет выведенной вилки.
+      </p>
+    </section>
+
+    {
+      sections.length > 0 ? (
+        <section>
+          <h2>Описание вакансии</h2>
+          {sections.map((section) => (
+            <div class="source-section">
+              <h3>{section.title}</h3>
+              {section.blocks.map((block) =>
+                block.kind === "ul" ? (
+                  <ul>
+                    {block.items.map((line) => (
+                      <li>{line}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>{block.text}</p>
+                ),
+              )}
+            </div>
+          ))}
+          <p class="source-note">
+            Текст вакансии — работодатель, получен с career.avito.com {collected}.
+            Оригинал: <a href={item.url} rel="nofollow noopener">{item.url}</a>.
+          </p>
+        </section>
+      ) : (
+        <section>
+          <h2>Описание — у источника</h2>
+          <p>
+            Ручка описаний Авито не ответила на момент съёмки, поэтому текста
+            объявления у нас нет. Перепечатать его «по смыслу» значило бы
+            переписать объявление работодателя, поэтому страница держит только
+            факты карточки: название, город, формат и дату съёмки. Обязанности
+            и условия — по ссылке на оригинал.
+          </p>
+          <p class="source-note">
+            Опыт и грейд источник тоже не указывает. Это не «без опыта»: поле
+            просто не заполнено, и подставлять сюда значение из снимка hh было
+            бы выдумкой.
+          </p>
+          <p class="source-note">
+            <a href={item.url} rel="nofollow noopener">Открыть оригинал</a>
+          </p>
+        </section>
+      )
+    }
+
+    {
+      neighbours.length > 0 && (
+        <section>
+          <h2>
+            Ещё {neighbours.length}{" "}
+            {plural(neighbours.length, "вакансия", "вакансии", "вакансий")} источника
+          </h2>
+          <ul class="vacancy-list">
+            {neighbours.map((other) => (
+              <li>
+                <a class="vacancy-card" href={`${base}vacancy/source/${other.id}/`}>
+                  <span class="vacancy-card-top">
+                    <span class="vacancy-title">{other.title}</span>
+                    <span class="vacancy-salary is-missing">вилку не публикует</span>
+                  </span>
+                  <span class="vacancy-meta">
+                    {[other.company, other.city, other.workplace].filter(Boolean).join(" · ")}
+                  </span>
+                  <span class="vacancy-source">{origin}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+  </main>
+</Base>
+
+<style>
+  .source-company {
+    margin: 0 0 0.2rem;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  .page.source-vacancy h1,
+  .page.source-vacancy .page-lead {
+    max-width: 46rem;
+  }
+
+  .source-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1px;
+    margin: 1.6rem 0;
+    background: var(--border-color);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .source-fact {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem 0.9rem;
+    background: var(--card-background);
+  }
+
+  .source-fact span {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+  }
+
+  .source-fact b {
+    font-weight: 500;
+    font-size: 0.98rem;
+  }
+
+  .source-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 0 0 1.4rem;
+  }
+
+  .source-note {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+
+  .source-section {
+    margin: 0 0 1.2rem;
+  }
+
+  .source-section h3 {
+    margin: 1.2rem 0 0.4rem;
+    font-size: 1rem;
+  }
+
+  .source-section p {
+    margin: 0 0 0.7rem;
+    line-height: 1.6;
+  }
+
+  .source-section ul {
+    margin: 0 0 0.8rem;
+    padding-left: 1.2rem;
+  }
+
+  .source-section li {
+    margin: 0 0 0.35rem;
+    line-height: 1.55;
+  }
+</style>

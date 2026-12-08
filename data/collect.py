@@ -114,6 +114,27 @@ TITLE_GAP_TERMS_2 = (
     "фуллстек-аналитик",
     "аналитик a/b",
 )
+# Пятый проход, замер 2026-12-08: лид-роли. Хаб вакансий ведёт их отдельной
+# полкой («Лид продуктовой аналитики», «Руководитель команды аналитики»), а
+# базовый запрос ловил только «руководитель продуктовой аналитики» — без
+# слова «группа», «направление» и без английских форм. Отдельным запросом, а
+# не добавкой к каноническому OR: у hh обрезка ~730 строк на сложный запрос, и
+# восемь новых формулировок в общей скобке сдвинули бы ранжированную выборку,
+# выкинув из неё столько же случайных строк. Здесь сбор аддитивный: снимок
+# складывает канонический запрос и лид-запрос, `build_web.py` склеивает по id.
+# Шум лид-среза (1С, финансы, закупки, «руководитель отдела аналитики
+# недвижимости») отсекает гейт `market_title` в `build_web.py`: лид-роль
+# попадает в рынок, только если в названии есть продуктовая или дата-ось.
+LEAD_TERMS = (
+    "руководитель аналитики",
+    "руководитель отдела аналитики",
+    "руководитель направления аналитики",
+    "руководитель группы аналитиков",
+    "тимлид аналитики",
+    "team lead аналитики",
+    "head of analytics",
+    "директор по аналитике",
+)
 # Проверены и отклонены тем же замером — не потому, что мало вакансий, а потому
 # что выборка чужая (заголовков с формулировкой / из них в рынке):
 #   аналитик маркетплейсов  58 / ~0  — менеджеры-аналитики по продажам на WB/Ozon
@@ -124,14 +145,9 @@ TITLE_GAP_TERMS_2 = (
 # Добавить их — значит сдвинуть медианы рынка вниз чужими вакансиями и
 # противоречить определению рынка в README («системных и бизнес-аналитиков не
 # берём»). Поэтому в запрос они не входят.
-QUERY = (
-    "("
-    + " OR ".join(
-        f'"{term}"'
-        for term in BASE_TERMS + ADJACENT_TERMS + TITLE_GAP_TERMS + TITLE_GAP_TERMS_2
-    )
-    + ")"
-)
+TERMS = BASE_TERMS + ADJACENT_TERMS + TITLE_GAP_TERMS + TITLE_GAP_TERMS_2
+QUERY = "(" + " OR ".join(f'"{term}"' for term in TERMS) + ")"
+LEAD_QUERY = "(" + " OR ".join(f'"{term}"' for term in LEAD_TERMS) + ")"
 PERIODS = [1, 3, 7, 30]
 AREA_RUSSIA = 113
 PER_PAGE = 50
@@ -178,9 +194,9 @@ def fetch_with_retry(url, attempts=4):
     raise last
 
 
-def search_url(page=None, period=None):
+def search_url(page=None, period=None, text=None):
     params = {
-        "text": QUERY,
+        "text": text or QUERY,
         "search_field": "name",
         "area": AREA_RUSSIA,
         "items_on_page": PER_PAGE,
@@ -307,6 +323,45 @@ def collect_pages(target, pages, fresh):
     return saved
 
 
+def collect_lead(target, pages, fresh):
+    """Лид-роли отдельным запросом, аддитивно к каноническому снимку.
+
+    Файлы `x{страница}.json` `build_web.py` отличает от канонических `p…` и
+    пропускает через более строгий гейт: лид-роль без продуктовой или дата-оси
+    в названии в рынок не входит (см. `LEAD_TERMS`).
+    """
+    raw = target / "raw"
+    raw.mkdir(parents=True, exist_ok=True)
+    saved, rows, total = 0, 0, None
+    for page in range(pages):
+        path = raw / f"x{page:02d}.json"
+        if path.exists() and not fresh:
+            continue
+        try:
+            result = fetch_with_retry(search_url(page=page, text=LEAD_QUERY))
+        except Exception as error:
+            print(f"  ! лид-роли, страница {page}: {error}")
+            break
+        if not result:
+            print(f"  ! лид-роли, страница {page}: нет состояния")
+            break
+        items = result.get("vacancies") or []
+        if not items:
+            break
+        total = result.get("totalResults")
+        path.write_text(
+            json.dumps([parse_vacancy(item) for item in items], ensure_ascii=False),
+            encoding="utf-8",
+        )
+        saved += 1
+        rows += len(items)
+        print(f"  лид-роли, страница {page}: {len(items)} из {total}")
+        if (page + 1) * PER_PAGE >= (total or 0):
+            break
+        pause()
+    return {"total": total, "pages": saved, "rows": rows}
+
+
 def collect_flow():
     """Возраст открытых вакансий: сколько опубликовано за 1/3/7/30 дней."""
     totals = {}
@@ -353,6 +408,8 @@ def main():
     print(f"Снимок {args.date} → {target.relative_to(ROOT)}")
     saved = collect_pages(target, args.pages, args.fresh)
     print(f"страниц сохранено: {saved}")
+    lead = collect_lead(target, args.pages, args.fresh)
+    print(f"лид-роли: {lead['rows']} строк, страниц {lead['pages']}")
 
     print("Поток по возрасту:")
     totals = collect_flow()
@@ -368,6 +425,8 @@ def main():
         {
             "date": args.date,
             "query": QUERY,
+            "leadQuery": LEAD_QUERY,
+            "lead": lead,
             "periodTotals": totals,
             "flow": flow,
         }

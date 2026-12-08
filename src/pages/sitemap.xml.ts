@@ -11,7 +11,7 @@
  */
 import type { APIContext } from "astro";
 import { getCollection } from "astro:content";
-import { hasSnapshotPair, stats } from "../lib/site";
+import { externalVacancies, hasSnapshotPair, stats } from "../lib/site";
 import { cityIndex, companyIndex, ROLES, uniqueSlugs } from "../lib/aggregates";
 
 const STATIC_PAGES = ["/", "/about/", "/eda/", "/role/", "/city/", "/company/", "/graph/", "/vacancy/"];
@@ -34,6 +34,12 @@ export async function GET({ site }: APIContext): Promise<Response> {
   const cityPaths = cityIndex(rows).map((city) => `/city/${city.slug}/`);
   const companyPaths = companyIndex(rows, 60).map((item) => `/company/${item.slug}/`);
   const changePaths = hasSnapshotPair() ? ["/changes/"] : [];
+  // Второй источник: у каждой карточки свой адрес, поэтому он в sitemap так же
+  // обязателен, как страницы снимка — иначе тест паритета поймает «собрано, но
+  // не объявлено».
+  const sourcePaths = (externalVacancies()?.items ?? []).map(
+    (item) => `/vacancy/source/${item.id}/`,
+  );
 
   const paths = [
     ...STATIC_PAGES,
@@ -42,6 +48,7 @@ export async function GET({ site }: APIContext): Promise<Response> {
     ...companyPaths,
     ...changePaths,
     ...ids.map((id) => `/vacancy/${id}/`),
+    ...sourcePaths,
   ];
 
   const urls = paths

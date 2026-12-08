@@ -104,7 +104,7 @@ const clamp = (text: string, max: number) =>
   text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 
 /** Компания в именительном падеже после «в» давала «Вакансия «…» в Государственное
- *  бюджетное учреждение…» на всех 704 страницах, поэтому падеж убран совсем. */
+ *  бюджетное учреждение…» на всех страницах, поэтому падеж убран совсем. */
 const title = clamp(`${data.title} — ${data.city}`, 60);
 const description = clamp(
   `Вакансия «${data.title}», ${data.company || "компания не указана"}, ${data.city}: ` +

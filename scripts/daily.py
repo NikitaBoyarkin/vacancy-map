@@ -89,6 +89,37 @@ def pending_descriptions():
     ]
 
 
+def seed_descriptions(snapshot):
+    """Переносит прошлый кэш описаний в файл нового снимка.
+
+    Без этого каждый новый снимок начинался бы с пустого кэша: `pending` стал
+    бы «весь рынок > 200» и краул молча пропускался, а `vacancy-notes.ts` без
+    файла оставил бы у всех страниц `jobPosting.description` без текста
+    объявления. Текст описания не стареет вместе со снимком — карточка та же,
+    дата съёмки у каждой записи своя (`fetched`), поэтому переносим записи, а
+    не дату.
+    """
+    web = ROOT / "public" / "assets" / "vacancies.json"
+    target = ROOT / DESCRIPTIONS / f"{snapshot}.json"
+    if not snapshot or target.exists() or not web.exists():
+        return None
+    caches = sorted((ROOT / DESCRIPTIONS).glob("*.json"))
+    if not caches:
+        return None
+    source = caches[-1]
+    current = {
+        str(row[0]) for row in json.loads(web.read_text(encoding="utf-8"))["vacancies"]
+    }
+    items = json.loads(source.read_text(encoding="utf-8")).get("items", {})
+    kept = {key: value for key, value in items.items() if key in current}
+    target.write_text(
+        json.dumps({"snapshot": snapshot, "items": kept}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    log(f"описания перенесены из {source.name}: {len(kept)} записей")
+    return len(kept)
+
+
 def refresh_descriptions(snapshot, ids):
     """Докачивает описания новых вакансий. Best-effort: без `uv`, без сети или с
     чужим ответом hh сайт всё равно должен собраться сегодня — описание это
@@ -169,6 +200,16 @@ def main():
             )
         log(f"страниц в снимке: {pages}")
 
+        # Второй источник — карьерный сайт Авито. Своего API с этой машины он не
+        # отдаёт, поэтому сбор best-effort: sitemap + страницы публикаций. Если
+        # сайт ответил не так — день продолжается без обновления этой полки.
+        try:
+            run([sys.executable, "data/collect_avito.py"])
+            status["steps"].append({"step": "avito"})
+        except Exception as error:
+            log(f"Авито не обновился ({error}) — сборка продолжается")
+            status["steps"].append({"step": "avito", "error": str(error)[:200]})
+
         run([sys.executable, "data/build_web.py"])
         # `/eda/` собирает панели из `vacancies.json` (+ `skills.json`), а
         # `eda.json` остаётся каноном для тестов и README. Без этого шага
@@ -184,6 +225,10 @@ def main():
         # Описания новых вакансий — до сборки: `prebuild` вставит блоки в заметки,
         # а страница прочитает кэш для `jobPosting`. Ошибка краула не останавливает
         # день: страница вакансии живёт и без описания.
+        snapshot, _ = pending_descriptions()
+        seeder = seed_descriptions(snapshot)
+        if seeder is not None:
+            status["steps"].append({"step": "descriptions-seed", "items": seeder})
         snapshot, missing = pending_descriptions()
         status["steps"].append(refresh_descriptions(snapshot, missing))
 

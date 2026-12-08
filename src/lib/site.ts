@@ -96,7 +96,7 @@ export function salaryCoverage(): { withSalary: number; share: number } {
   return { withSalary: current.with_salary, share: percent(current.with_salary, current.total) };
 }
 
-/** Русская форма при числе: 1 вакансия, 2 вакансии, 704 вакансии. */
+/** Русская форма при числе: 1 вакансия, 2 вакансии, 729 вакансий. */
 export function plural(n: number, one: string, few: string, many: string): string {
   const tail = n % 100;
   if (tail >= 11 && tail <= 14) return many;
@@ -116,7 +116,7 @@ export interface TopVacancy {
  * Первые N вакансий снимка по дате публикации — для `<noscript>` на главной.
  *
  * Карта рисует список скриптом, поэтому у входа на сайт не было ни одной
- * статической ссылки на 704 страницы вакансий: ни краулер, ни читатель без JS
+ * статической ссылки на страницы вакансий: ни краулер, ни читатель без JS
  * не могли пройти дальше. Двадцать ссылок — минимальная подложка, а не дубль
  * списка.
  */
@@ -137,13 +137,98 @@ export function topVacancies(limit = 20): TopVacancy[] {
     }));
 }
 
+export interface ClosedVacancy {
+  id: number;
+  title: string;
+  company: string;
+  city: string;
+  role: string;
+  experience: string;
+  workplace: string;
+  salary_from: number | null;
+  salary_to: number | null;
+  currency: string | null;
+  mid: number | null;
+  published: string;
+  url: string;
+  first_seen: string;
+  last_seen: string;
+}
+
+export interface ClosedHistory {
+  generated: string;
+  total: number;
+  first_snapshot: string | null;
+  last_snapshot?: string | null;
+  /** Даты снимков, где реально лежат страницы выдачи: дни без `raw/` — не «пусто». */
+  snapshots?: string[];
+  items: ClosedVacancy[];
+}
+
+/**
+ * Архив снимков: вакансии прошлых сборок, которых нет в текущем рынке.
+ *
+ * Отдельный ассет, а не вырезка из `vacancies.json`: медианы и счётчики
+ * считаются только по живому снимку, а архив — по собранному корпусу. Файла
+ * может не быть (свежий клон без сборки) — тогда архива нет, а не пустая полка.
+ */
+export function closedVacancies(): ClosedHistory | null {
+  const file = path.join(process.cwd(), "public/assets/history.json");
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf-8")) as ClosedHistory;
+  } catch {
+    return null;
+  }
+}
+
+export type SourceBlock =
+  | { kind: "p"; text: string }
+  | { kind: "ul"; items: string[] };
+
+export interface SourceSection {
+  title: string;
+  blocks: SourceBlock[];
+}
+
+export interface ExternalVacancy {
+  id: number;
+  title: string;
+  company: string;
+  city: string;
+  workplace: string;
+  location: string;
+  url: string;
+  source: string;
+  /** Разделы объявления словами работодателя; пусто — источник их не отдал. */
+  description?: SourceSection[];
+  description_state?: "ok" | "unavailable";
+}
+
+export interface ExternalSource {
+  generated: string;
+  source: string;
+  total: number;
+  items: ExternalVacancy[];
+}
+
+/**
+ * Второй источник — карьерный сайт Авито. Не рынок и не медиана: у Авито нет
+ * вилки, поэтому эти строки живут своей полкой и не входят в статистику hh.
+ */
+export function externalVacancies(): ExternalSource | null {
+  const file = path.join(process.cwd(), "public/assets/external.json");
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf-8")) as ExternalSource;
+  } catch {
+    return null;
+  }
+}
+
 export interface NavItem {
   /** Path relative to the site base; `""` is the map itself. */
   href: string;
   label: string;
-}
-
-/**
+}/**
  * Top-level sections. A route appears here only once the build produces it:
  * the nav is the list of real pages, not a wish list of 404s.
  *
