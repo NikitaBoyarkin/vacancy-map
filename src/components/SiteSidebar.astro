@@ -1,0 +1,94 @@
+---
+/**
+ * Левое меню разделов: панель на всю высоту экрана, закрытая по умолчанию.
+ *
+ * Почему меню, а не полоса ссылок в шапке: девять разделов в строке
+ * переносились на две строки уже на 900px, а на телефоне занимали половину
+ * первого экрана над картой. Панель даёт каждому пункту строку, иконку и цель
+ * в 40px — а шапка освобождается под поиск и тему.
+ *
+ * Правила, которые здесь важнее разметки:
+ *
+ * 1. **Ссылки остаются в HTML.** Панель — это `translateX`, а не условный
+ *    рендер: все разделы есть в собранной странице, поэтому краулер и читатель
+ *    без JS видят тот же набор, что и с открытым меню.
+ * 2. **Панель закрыта без JS.** `inert` в разметке снимает скрипт. Иначе Tab
+ *    уходил бы в панель, которую не видно.
+ * 3. **Иконки — литералы модуля.** `set:html` здесь безопасен, потому что
+ *    строки не приходят из данных: это фиксированный список путей к
+ *    иконкам, а не пользовательский ввод.
+ */
+import { isNavActive, navItems, plural, snapshotDate, stats } from "../lib/site";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const here = Astro.url.pathname;
+const NAV = navItems();
+const snapshot = stats();
+
+/** 24×24, штриховые, в духе `.icon` из `app.css` (stroke 1.8, round caps). */
+const ICONS: Record<string, string> = {
+  "": '<path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  "vacancy/": '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+  "eda/": '<path d="M4 20h16"/><path d="M8 20v-5M13 20V8M18 20v-9"/>',
+  "role/":
+    '<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/>',
+  "city/": '<path d="M3 21h18"/><path d="M6 21V9h5v12"/><path d="M15 21V4h4v17"/>',
+  "company/":
+    '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/>',
+  "graph/":
+    '<circle cx="17" cy="6" r="2.2"/><circle cx="6" cy="12" r="2.2"/><circle cx="17" cy="18" r="2.2"/><path d="m8 11 7-4M8 13l7 4"/>',
+  "changes/":
+    '<path d="M4 8h13"/><path d="m14 5 3 3-3 3"/><path d="M20 16H7"/><path d="m10 13-3 3 3 3"/>',
+  "about/": '<circle cx="12" cy="12" r="8.5"/><path d="M12 11.5V16"/><path d="M12 8h.01"/>',
+};
+---
+
+<aside id="site-sidebar" class="site-sidebar" aria-label="Разделы сайта" inert>
+  <div class="site-sidebar-head">
+    <span class="site-sidebar-title">Разделы</span>
+    <button
+      class="site-sidebar-close"
+      id="site-sidebar-close"
+      type="button"
+      aria-label="Закрыть меню"
+    >
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m6 6 12 12M18 6 6 18"></path>
+      </svg>
+    </button>
+  </div>
+
+  <nav class="side-nav">
+    <ul>
+      {
+        NAV.map((item) => (
+          <li>
+            <a
+              href={`${base}${item.href}`}
+              aria-current={isNavActive(item.href, here, base) ? "page" : undefined}
+            >
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" set:html={ICONS[item.href]} />
+              <span>{item.label}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+
+  {/* Подпись называет, о каком рынке это меню: разделы одни и те же, а снимок
+      меняется, и «какой это день» — честная часть оглавления. */}
+  <p class="site-sidebar-foot">
+    Снимок hh.ru, {snapshotDate(snapshot.generated)}<br />
+    {snapshot.total} {plural(snapshot.total, "вакансия", "вакансии", "вакансий")} · {snapshot.cities}{" "}
+    {plural(snapshot.cities, "город", "города", "городов")}
+  </p>
+</aside>
+
+{/* Затемнение — отдельный слой, а не `::backdrop`: панель не `<dialog>`, и
+    клик по затемнению закрывает меню скриптом, а не нативным поведением. */}
+<div class="site-sidebar-scrim" id="site-sidebar-scrim" aria-hidden="true"></div>
+
+<script>
+  import "../scripts/sidebar.ts";
+</script>

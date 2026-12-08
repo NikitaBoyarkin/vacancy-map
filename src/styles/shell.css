@@ -1,0 +1,259 @@
+/* Shell: the dot wallpaper under the page and the left drawer that carries the
+ * section index.
+ *
+ * Separate file for the same reason `chrome.css` and `surfaces.css` are: the
+ * nav, the footer and the map column already live in `chrome.css`, and a
+ * drawer's rules (fixed layer, scrim, focus order) are a different concern
+ * from a strip that scrolls with the header.
+ *
+ * Neither piece is decoration of a single page: both are rendered by
+ * `Base.astro`, so they are present on the map, on `/about/` and inside a
+ * vacancy note without any page opting in.
+ */
+
+/* ---------------------------------------------------------- wallpaper --- */
+
+/* The page ground is `--gradient-page` on `html`; this paints the dot grid one
+   layer above it and below every box. A fixed, pointer-transparent layer rather
+   than `background-attachment: fixed` on `body`: the latter repaints the whole
+   pattern on every scroll frame. `--z-decor` is negative on purpose — the dots
+   have to be behind prose, not tint it.
+ *
+ * Geometry is the reference site's (portfolio `global.css`, `.graph-board`):
+ * one 1px dot at 1px/1px of a 32px tile. The ink is per theme through
+ * `--wallpaper-line`, so the recipe itself is theme-independent. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-decor);
+  pointer-events: none;
+  background-image: radial-gradient(circle at 1px 1px, var(--wallpaper-line) 1px, transparent 0);
+  background-size: 32px 32px;
+}
+
+/* Texture is the first thing that must go: on paper it eats the ink, and in a
+   user-chosen palette it is noise between the chosen colours. */
+@media print, (forced-colors: active), (prefers-contrast: more) {
+  body::before {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------- drawer --- */
+
+/* Hidden by default at every width — the drawer is a menu, not a rail.
+ *
+ * `visibility` is in the transition so the panel is unreachable while it is
+ * off-screen: a translated box is still focusable, and Tab would walk into a
+ * menu nobody can see. `inert` (set in the markup, dropped by the script) is
+ * the second lock, for the frame before hydration.
+ *
+ * `--sidebar-w` is the same token the map catalog uses, so the two left
+ * surfaces cannot drift apart; `86vw` keeps it inside a phone. */
+.site-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  width: min(var(--sidebar-w), 86vw);
+  padding: calc(env(safe-area-inset-top) + var(--space-4)) var(--space-4)
+    calc(env(safe-area-inset-bottom) + var(--space-4));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--background-secondary);
+  border-right: 1px solid var(--border-color);
+  box-shadow: 24px 0 60px var(--shadow-color);
+  visibility: hidden;
+  transform: translateX(-102%);
+  /* `visibility` не интерполируется, и это здесь важно: при открытии она
+     переключается сразу, а при закрытии — только после слайда (задержка
+     `--dur-slow`), чтобы панель не исчезала на середине движения. Обратный
+     порядок (обычный `transition: visibility 280ms`) оставлял элемент
+     `hidden` на первом кадре — и `focus()` в этот момент молча падал на
+     `<body>`, то есть меню открывалось с фокусом вне меню. */
+  transition:
+    transform var(--dur-slow) var(--ease-drawer),
+    visibility 0s linear var(--dur-slow);
+}
+
+/* State lives on `<html>`, not on the panel: the scrim, the scroll lock and the
+   panel are three elements and one boolean should drive all three. */
+html[data-sidebar="open"] .site-sidebar {
+  visibility: visible;
+  transform: none;
+  transition:
+    transform var(--dur-slow) var(--ease-drawer),
+    visibility 0s linear;
+}
+
+/* `overflow: hidden` on the root is the scroll lock. It is only applied while
+   open, so a page that closes the drawer gets its document back unchanged. */
+html[data-sidebar="open"] {
+  overflow: hidden;
+}
+
+.site-sidebar-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-overlay) - 1);
+  background: color-mix(in srgb, var(--background-primary) 58%, transparent);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-base) ease-out,
+    visibility var(--dur-base) ease-out;
+}
+
+html[data-sidebar="open"] .site-sidebar-scrim {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Заголовок и кнопка закрытия — шапка панели, а не раздел меню. */
+.site-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.site-sidebar-title {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.site-sidebar-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--text-muted);
+  background: var(--background-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.site-sidebar-close:hover {
+  color: var(--text-accent);
+  border-color: var(--text-accent);
+}
+
+.site-sidebar-close:active {
+  transform: scale(0.94);
+}
+
+.side-nav {
+  margin-top: var(--space-3);
+}
+
+.side-nav ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Строка меню — иконка, подпись, точка активного раздела. Иконка задаёт
+   левый край на 20px, поэтому подписи всех пунктов выровнены независимо от
+   длины и не «пляшут» при переключении. */
+.side-nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  text-decoration: none;
+  border-radius: var(--radius-md);
+  transition:
+    color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.side-nav a:hover {
+  color: var(--text-normal);
+  background: var(--interactive-hover);
+}
+
+.side-nav a:active {
+  transform: scale(0.99);
+}
+
+.side-nav a[aria-current="page"] {
+  color: var(--text-normal);
+  background: var(--interactive-hover);
+  box-shadow: inset 0 0 0 1px var(--border-color);
+}
+
+.side-nav .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--text-muted);
+}
+
+.side-nav a:hover .icon,
+.side-nav a[aria-current="page"] .icon {
+  color: var(--text-accent);
+}
+
+/* Снимок в подвале панели: панель называет, о каком рынке меню, а не только
+   куда идти. `margin-top: auto` прижимает подпись к низу, иначе она висит
+   сразу под последним пунктом и читается как ещё один пункт. */
+.site-sidebar-foot {
+  margin-top: auto;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------------------- mobile --- */
+
+@media (max-width: 560px) {
+  .site-sidebar {
+    width: 88vw;
+  }
+}
+
+/* ------------------------------------------------------- no motion --- */
+
+/* The drawer still has to move — it is off-canvas — but it may arrive
+   instantly instead of gliding: a 280ms slide is exactly the motion a
+   reduced-motion profile is asking not to see. */
+@media (prefers-reduced-motion: reduce) {
+  .site-sidebar,
+  .site-sidebar-scrim {
+    transition-duration: 0.01ms;
+  }
+}
+
+@media (forced-colors: active) {
+  .site-sidebar {
+    border-right: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .side-nav a[aria-current="page"] {
+    box-shadow: inset 0 0 0 1px Highlight;
+  }
+
+  .site-sidebar-close {
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+}

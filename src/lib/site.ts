@@ -228,7 +228,23 @@ export interface NavItem {
   /** Path relative to the site base; `""` is the map itself. */
   href: string;
   label: string;
-}/**
+}
+
+/**
+ * Активен ли пункт меню на странице `pathname`. `base` — `BASE_URL` с хвостовым
+ * слэшем: карта живёт в `/vacancy-map/`, и адрес, собранный без базы, не совпадёт
+ * ни с одним пунктом.
+ *
+ * Живёт здесь, а не в `SiteNav.astro`, потому что пункты рисуют два файла —
+ * полоса в шапке (`<noscript>`) и само меню, — и две копии сравнения путей
+ * разошлись бы на первом же составном разделе вроде `/role/` и `/role/<slug>/`.
+ */
+export function isNavActive(href: string, pathname: string, base: string): boolean {
+  const target = `${base}${href}`;
+  return href === "" ? pathname === target : pathname.startsWith(target);
+}
+
+/**
  * Top-level sections. A route appears here only once the build produces it:
  * the nav is the list of real pages, not a wish list of 404s.
  *

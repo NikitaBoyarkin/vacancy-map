@@ -137,6 +137,13 @@
     var(--card-background) 100%
   );
 
+  /* Wallpaper ink — the dot grid `shell.css` paints under the content. Not a
+     surface: alpha stays tiny so it reads as texture, never as a layer, and the
+     dot is a single `radial-gradient` stop rather than a background image.
+     Composed from `--text-normal`, so each theme re-inks it through its own
+     ink; the alpha is restated per theme only where the ground asks for it. */
+  --wallpaper-line: color-mix(in srgb, var(--text-normal) 7%, transparent);
+
   /* Elevation — geometry stated once, colour read from `--shadow-color`, so a
      theme re-inks the shadow without redefining three recipes. */
   --shadow-sm: 0 1px 2px var(--shadow-color);
@@ -213,6 +220,10 @@
 
   /* Z-index scale */
   --z-base: 0;
+  /* Decoration sits *behind* the document, above the html background. A
+     negative literal rather than a token would work too, but then nobody
+     reading `.map-area`/`.tools` could tell what the -1 competes with. */
+  --z-decor: -1;
   --z-sticky: 100;
   --z-panel: 150;
   --z-overlay: 1000;
@@ -269,6 +280,10 @@
     color-mix(in srgb, var(--card-background) 94%, var(--background-primary))
   );
 
+  /* На кремовой бумаге та же доля чернил читается плотнее, чем кремовые точки
+     на индиго: шаг держим 8%, иначе сетка начинает спорить с прозой. */
+  --wallpaper-line: color-mix(in srgb, var(--text-normal) 8%, transparent);
+
   color-scheme: light;
 }
 
@@ -316,6 +331,10 @@
     color-mix(in srgb, var(--text-accent) 14%, transparent),
     transparent 70%
   );
+
+  /* Точки на почти чёрной подложке: коралловым, а не кремовым — кремовая сетка
+     на #171717 читается как шум матрицы, акцентный оттенок — как подсветка. */
+  --wallpaper-line: color-mix(in srgb, var(--text-accent) 10%, transparent);
 
   color-scheme: dark;
 }

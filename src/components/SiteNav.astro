@@ -1,7 +1,13 @@
 ---
 /**
- * Site chrome: brand, section links, theme toggle. Rendered on every page by
- * `Base.astro`, above the map workspace and above an article's reading column.
+ * Site chrome: brand, the menu trigger, search and the theme toggle. Rendered
+ * on every page by `Base.astro`, above the map workspace and above an article's
+ * reading column.
+ *
+ * Разделы сайта здесь больше не лежат: девять пунктов переехали в левое меню
+ * (`SiteSidebar.astro`) — в строке они переносились на вторую строку уже на
+ * 900px. Ссылки всё равно остаются на каждой странице: панель меню всегда в
+ * HTML, а `<noscript>` ниже дублирует её полосой для читателя без JS.
  *
  * The brand is a `<span>`, not an `<h1>`: the page's own heading is the only
  * h1, and on the map it is visually hidden (the map is the page).
@@ -9,38 +15,63 @@
  * Every href goes through `BASE_URL` — the site is served from
  * `/vacancy-map/`, so a hand-written leading slash 404s in production.
  */
-import { navItems } from "../lib/site";
+import { isNavActive, navItems } from "../lib/site";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const here = Astro.url.pathname;
 const NAV = navItems();
-
-const isActive = (href: string) => {
-  const target = `${base}${href}`;
-  return href === "" ? here === target : here.startsWith(target);
-};
 ---
 
 <header class="site-nav">
+  {/* Кнопка меню: единственный вход в разделы. `aria-controls` называет
+      панель, `aria-expanded` держит состояние — его переключает
+      `scripts/sidebar.ts`. Без JS кнопка ничего не открывает, поэтому набор
+      разделов ниже повторён в `<noscript>`. */}
+  <button
+    class="nav-toggle"
+    id="site-menu"
+    type="button"
+    aria-expanded="false"
+    aria-controls="site-sidebar"
+    aria-label="Меню разделов"
+    title="Меню разделов"
+  >
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 7h16M4 12h16M4 17h16"></path>
+    </svg>
+  </button>
+
   <a class="site-brand" href={base}>
     <span class="brand-dot" aria-hidden="true"></span>
     <span class="site-brand-name">Аналитики</span>
     <span class="site-brand-sub">карта рынка</span>
   </a>
 
-  <nav class="site-links" aria-label="Разделы сайта">
-    {
-      NAV.map((item) => (
-        <a href={`${base}${item.href}`} aria-current={isActive(item.href) ? "page" : undefined}>
-          {item.label}
-        </a>
-      ))
-    }
-  </nav>
+  {/* Без JS меню не открыть, поэтому разделы дублируются полосой. В браузере с
+      JS это содержимое вообще не парсится как разметка — ссылок в DOM нет, и
+      дубля для скриптов и краулеров тоже нет. */}
+  <noscript>
+    <nav class="site-noscript" aria-label="Разделы сайта">
+      {
+        NAV.map((item) => (
+          <a
+            href={`${base}${item.href}`}
+            aria-current={isNavActive(item.href, here, base) ? "page" : undefined}
+          >
+            {item.label}
+          </a>
+        ))
+      }
+    </nav>
+  </noscript>
 
   {/* Поиск был только на карте: с городской страницы или из вакансии найти
       что-либо было нельзя. Форма обычная GET — работает без JS. */}
   <form class="site-search" method="get" action={base} role="search">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="11" cy="11" r="6.5"></circle>
+      <path d="m16 16 4 4"></path>
+    </svg>
     <label class="visually-hidden" for="site-q">Поиск по вакансиям</label>
     <input id="site-q" type="search" name="q" placeholder="Найти" autocomplete="off" />
   </form>

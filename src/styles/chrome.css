@@ -68,45 +68,67 @@
   white-space: nowrap;
 }
 
-.site-links {
+/* Кнопка меню. Тот же размер и та же нейтральная заливка, что у переключателя
+   темы: в шапке два иконочных контрола рядом, и разные высоты читались бы как
+   два разных класса элементов.
+
+   Нажатие 44px на тач-экранах добавляет `@media (pointer: coarse)` в
+   `app.css` — здесь только видимая геометрия. */
+.nav-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--text-muted);
+  background: var(--background-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.nav-toggle:hover {
+  color: var(--text-accent);
+  border-color: var(--text-accent);
+}
+
+.nav-toggle:active {
+  transform: scale(0.94);
+}
+
+/* Открытое меню: кнопка не меняет иконку на крестик — крестик живёт в самой
+   панели, рядом с заголовком «Разделы», и закрывает меню там, где его видно.
+   Здесь меняется только цвет, чтобы связь «нажал — открылось» была видна. */
+.nav-toggle[aria-expanded="true"] {
+  color: var(--text-accent);
+  border-color: var(--text-accent);
+}
+
+/* Полоса разделов для читателя без JS. В браузере с JS этот блок не парсится
+   как разметка, поэтому дубля ссылок в DOM нет. */
+.site-noscript {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-1);
-  margin-left: auto;
-  overflow-x: auto;
-  scrollbar-width: none;
+  margin-left: var(--space-2);
 }
 
-.site-links::-webkit-scrollbar {
-  display: none;
-}
-
-.site-links a {
+.site-noscript a {
   padding: 2px var(--space-3);
   border-radius: var(--radius-full);
   color: var(--text-muted);
   font-size: 0.85rem;
   text-decoration: none;
   white-space: nowrap;
-  transition:
-    color var(--dur-fast) ease,
-    background-color var(--dur-fast) ease,
-    transform var(--dur-fast) var(--ease-out);
 }
 
-.site-links a:hover {
+.site-noscript a:hover,
+.site-noscript a[aria-current="page"] {
   color: var(--text-normal);
   background: var(--interactive-hover);
-}
-
-.site-links a:active {
-  transform: scale(0.96);
-}
-
-.site-links a[aria-current="page"] {
-  color: var(--text-normal);
-  background: var(--interactive-hover);
-  box-shadow: inset 0 0 0 1px var(--border-color);
 }
 
 .site-footer {
@@ -150,17 +172,29 @@ html {
   scroll-padding-top: calc(var(--nav-h) + var(--space-4));
 }
 
-/* Поиск в шапке: компактное поле, не спорящее с переключателем темы. */
+/* Поиск в шапке: компактное поле, не спорящее с переключателем темы. Иконка —
+   часть поля, а не кнопка: она называет назначение, а не запускает действие,
+   поэтому `pointer-events: none` и `aria-hidden` в разметке. */
 .site-search {
+  position: relative;
   display: flex;
   align-items: center;
-  margin-left: var(--space-2);
+  margin-left: auto;
+}
+
+.site-search .icon {
+  position: absolute;
+  left: var(--space-3);
+  width: 15px;
+  height: 15px;
+  color: var(--text-muted);
+  pointer-events: none;
 }
 
 .site-search input {
-  width: 9rem;
-  min-height: 28px;
-  padding: 2px var(--space-3);
+  width: 10rem;
+  min-height: 30px;
+  padding: 2px var(--space-3) 2px 2rem;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-full);
   background: var(--card-background);
@@ -178,8 +212,8 @@ html {
   outline-offset: 1px;
 }
 
-/* До 900px восемь ссылок не влезают в строку: полоса уезжала за край без
-   аффорданса, и пять разделов становились недостижимы на телефоне. */
+/* Полоса `<noscript>` — единственное, что переносится: шапка теперь держит
+   четыре элемента, и на 390px они влезают в одну строку. */
 @media (max-width: 900px) {
   .site-nav {
     flex-wrap: wrap;
@@ -187,15 +221,13 @@ html {
     padding-bottom: var(--space-1);
   }
 
-  .site-links {
+  .site-noscript {
     order: 3;
     flex: 1 0 100%;
-    flex-wrap: wrap;
-    overflow-x: visible;
     margin-left: 0;
   }
 
-  .site-links a {
+  .site-noscript a {
     padding: 2px var(--space-2);
     font-size: 0.8rem;
   }
