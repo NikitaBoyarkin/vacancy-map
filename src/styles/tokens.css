@@ -24,6 +24,34 @@
   src: url("/fonts/rubik-latin-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+
+/* Cormorant — the display serif the reference site sets its wordmark, page
+   titles and section headings in. Copied from
+   `NikitaBoyarkin.github.io/public/fonts/`, not linked: the two repos share no
+   build. Variable weight axis (400–700) so an existing `font-weight: 600` or
+   `700` keeps working without synthetic bold.
+
+   Two subsets only. The reference also ships `-cyrillic-ext` and `-latin-ext`
+   (another 53 KB) for ranges this site never sets in the display face: every
+   `--font-display` consumer is a Russian heading or a numeral, so U+0400-045F
+   plus the punctuation range in the Latin subset covers all of it. */
+@font-face {
+  font-family: "Cormorant";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/cormorant-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Cormorant";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/cormorant-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   /* 60% — dominant surfaces. The page ground is a filled colour field, not a
      neutral canvas: L* ≈ 24, so the elevation ladder runs DOWNWARD and the
@@ -46,6 +74,16 @@
   --text-accent-hover: #ffa68a;
   --accent-ink: #1a1a1a;
   --border-active: #ff8569;
+
+  /* Primary control fill — the near-black neutral pair the reference uses, so
+     the coral stays a *signal* (link, hairline, focus ring) instead of becoming
+     a button colour. `--button-ink` is cream on the dark fill: 15.7:1.
+     Deliberately literals rather than per-theme tokens: in cyberpunk the
+     reference paints `--button-bg` magenta, and a control that has to stay
+     neutral cannot inherit that. */
+  --button-bg: #171717;
+  --button-bg-hover: #2e2e2e;
+  --button-ink: #f8f2da;
 
   /* Data ink. Deliberately NOT the accent: a salary gradient is information,
      not an affordance. Same family the reference site ships as
@@ -85,6 +123,19 @@
     color-mix(in srgb, var(--card-background) 88%, var(--background-primary))
   );
   --gradient-rule: linear-gradient(90deg, var(--text-accent) 0%, transparent 70%);
+  --gradient-button: linear-gradient(135deg, var(--button-bg), var(--button-bg-hover));
+  /* Page ground — the only surface here that is not decoration: it *is* the
+     page. Three stops down the dominant-surface ladder on a 135° diagonal, so
+     the ground reads as a direction instead of a flat indigo. Composed from
+     tokens, so all three themes re-ink it with no override; the third stop is
+     what makes the direction visible, because primary and secondary are one
+     near-identical step apart in the dark theme. */
+  --gradient-page: linear-gradient(
+    135deg,
+    var(--background-primary) 0%,
+    var(--background-secondary) 55%,
+    var(--card-background) 100%
+  );
 
   /* Elevation — geometry stated once, colour read from `--shadow-color`, so a
      theme re-inks the shadow without redefining three recipes. */
@@ -99,8 +150,21 @@
   --state-bad: #ff7d90;
 
   --font-sans: "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* The editorial face, not a second UI face. Only where the reference site
+     uses it: the wordmark, a page `<h1>`, an article `<h2>` and a figure
+     numeral. Card titles inside the map panel and the dialog stay
+     `--font-sans` on purpose — a serif card title is the reference's look for
+     a *catalogue card*, and this app has none. */
+  --font-display: "Cormorant", "Georgia", "Times New Roman", "Literata", "Noto Serif", "PT Serif", serif;
   --font-mono: "SF Mono", Monaco, "Roboto Mono", monospace;
+
+  /* Page-title scale, copied from the reference. The clamp floor is 2.5rem at
+     every viewport, so a page `<h1>` cannot sink toward the 1.6rem section
+     `<h2>` on a narrow screen and invert the hierarchy. */
+  --type-page-title: clamp(2.5rem, 2.5rem + 0.6vw, 3rem);
+  /* One body size for prose. The app chrome keeps its own sub-1rem sizes, so
+     this token reaches the reading column and nothing on the map. */
+  --text-body: 1.125rem;
 
   /* Running-text measure. 66ch sits inside the 55–75 character band; the
      measure is capped per text element, not on the layout column. */
@@ -124,8 +188,8 @@
   --radius-xl: 16px;
   --radius-full: 9999px;
 
-  --card-padding: var(--space-4);
-  --card-radius: var(--radius-lg);
+  --card-padding: var(--space-6);
+  --card-radius: var(--radius-xl);
 
   /* Motion — one duration scale and three curves for every transition in the
      app, so a new component inherits the feel instead of inventing a fourth
@@ -254,6 +318,20 @@
   );
 
   color-scheme: dark;
+}
+
+/* Decoration must not survive a flat-surfaces request. Print, a user-selected
+   high-contrast palette and a forced-colors mode all get the plain token fill:
+   a gradient over cream paper eats the ink, and `forced-colors` repaints the
+   stops without warning. Copied from the reference's own collapse block. */
+@media print, (forced-colors: active), (prefers-contrast: more) {
+  html:root {
+    --gradient-hero: none;
+    --gradient-surface: var(--card-background);
+    --gradient-button: var(--button-bg);
+    --gradient-rule: none;
+    --gradient-page: none;
+  }
 }
 
 /* Duration alone is not enough: a `0.01ms` animation keeps re-firing, and

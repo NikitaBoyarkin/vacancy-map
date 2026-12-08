@@ -29,7 +29,7 @@
   padding: var(--space-5);
   background: var(--gradient-surface);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--card-radius);
   box-shadow: var(--shadow-sm);
   transition:
     border-color var(--dur-fast) ease,
@@ -37,10 +37,15 @@
     transform var(--dur-fast) var(--ease-out);
 }
 
+/* The reference's row-card hover: a 3px lift, not the 6px the main project
+   grid uses — the surface is smaller here, so the same travel would read as a
+   jump. The border goes coral-mixed rather than full accent so the card does
+   not look selected. */
 .card-link:hover,
 .card-link:focus-within {
-  border-color: var(--border-active);
-  box-shadow: var(--shadow-md);
+  border-color: color-mix(in srgb, var(--text-accent) 30%, transparent);
+  box-shadow: 0 12px 28px var(--shadow-color);
+  transform: translateY(-3px);
 }
 
 /* A whole-card press travels less than a button's for the same perceived

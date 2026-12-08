@@ -12,24 +12,37 @@ html,
 body {
   margin: 0;
   width: 100%;
-  height: 100%;
 }
 
-/* `PageBackdrop` is `position:absolute; inset:0`: без positioned-предка его
-   containing block — viewport, и градиент обрывается на 100vh посреди
-   длинной страницы. */
+/* The page ground lives on the root and `body` stays transparent, so the ramp
+   is the canvas rather than a box inside it.
+
+   `height: 100%` had to go. A percentage height makes the root box exactly one
+   viewport tall, and the root's background image is sized against that box
+   while the colour still propagates across the whole canvas — measured on
+   `/about/`: the ramp stopped dead at 800 px and the rest of the 3460 px page
+   fell back to flat `--background-primary`. `min-height` keeps the same
+   full-viewport map shell without pinning the box, so the ramp spans the
+   document. `.app` and the canvas are unchanged by this: measured 1200×694
+   before and after. */
 html {
   position: relative;
+  min-height: 100%;
+  background: var(--gradient-page) var(--background-primary);
 }
 
 body {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  background: var(--background-primary);
+  /* Transparent on purpose: the page colour sits one level up. */
+  background-color: transparent;
   color: var(--text-normal);
   font-family: var(--font-sans);
-  font-size: 1rem;
+  /* The prose size, not the UI size. Every control, chip and label in this app
+     sets its own sub-1rem size, so this reaches the reading column and leaves
+     the map alone. */
+  font-size: var(--text-body);
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
 }
@@ -133,16 +146,23 @@ a {
 }
 
 .button-accent {
-  border-color: var(--text-accent);
-  background: var(--text-accent);
-  color: var(--accent-ink);
+  /* The reference's *primary* control: a near-black gradient fill with cream
+     ink, not a coral fill. Coral is this system's signal colour — links,
+     hairlines, focus rings — and a page whose main button is coral spends the
+     10% budget on the one element that least needs it. Both stops are gated
+     button tokens, so `--button-ink` holds 15.7:1 anywhere on the ramp. */
+  border-color: transparent;
+  background: var(--gradient-button);
+  color: var(--button-ink);
   font-weight: 600;
 }
 
 .button-accent:hover {
-  background: var(--text-accent-hover);
-  border-color: var(--text-accent-hover);
-  color: var(--accent-ink);
+  border-color: color-mix(in srgb, var(--text-accent) 45%, transparent);
+  background: var(--button-bg-hover);
+  color: var(--button-ink);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--text-accent) 25%, transparent);
 }
 
 /* ---------- top bar ---------- */
@@ -1186,7 +1206,9 @@ mark {
 }
 
 .detail h2 {
-  font-family: var(--font-display);
+  /* Sans, not the display serif: this is a title inside a dense map panel, and
+     the reference sets its *catalogue* card titles in sans too. */
+  font-family: var(--font-sans);
   font-size: 1.45rem;
   font-weight: 600;
   line-height: 1.2;

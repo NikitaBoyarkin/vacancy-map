@@ -73,7 +73,8 @@
 }
 
 .modal-card h2 {
-  font-family: var(--font-display);
+  /* Sans: a dialog title is control chrome, not editorial. */
+  font-family: var(--font-sans);
   font-size: 1.6rem;
   font-weight: 600;
 }
@@ -151,6 +152,15 @@
 
 .page {
   max-width: 760px;
+  /* `width` + `min-width` together, not either alone. `<main class="page">` is a
+     flex item of the column `body`, so its width is stretched to the container
+     — until its *content* is wider, and then it simply overflows the viewport.
+     `/city/` carries a 7-column table: measured 523px inside a 390px viewport
+     (133px of horizontal scroll, 203px at 320px), and `.table-scroll` could
+     never do its job because it was 100% of an already-too-wide parent.
+     `min-width: 0` alone is not enough here; the flex stretch wins. */
+  width: 100%;
+  min-width: 0;
   margin: 0 auto;
   padding: var(--space-10) var(--space-5) var(--space-12);
 }
@@ -184,9 +194,10 @@
 
 .page h1 {
   font-family: var(--font-display);
-  font-size: clamp(2.3rem, 1.6rem + 2vw, 3rem);
-  font-weight: 600;
-  line-height: 1.1;
+  font-size: var(--type-page-title);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
   margin-bottom: var(--space-3);
 }
 
@@ -199,7 +210,8 @@
 .page h2 {
   font-family: var(--font-display);
   font-size: 1.6rem;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   margin: var(--space-8) 0 var(--space-3);
 }
 
@@ -215,6 +227,14 @@
 
 .page li {
   margin-bottom: var(--space-2);
+  /* Prose is 18px now (--text-body), and a bullet in `/about/` carries
+     `codeforgermany/click_that_hood` — one unbreakable token. At 16px it fit a
+     280px column; at 18px its min-content became 332px and `.page` (a flex
+     item with `min-width: auto`) grew past the 320px viewport instead of
+     shrinking: measured 32px of horizontal overflow. `anywhere` is the keyword
+     that lowers min-content, which is what a flex item measures — `break-word`
+     leaves it unchanged and does not fix this. */
+  overflow-wrap: anywhere;
 }
 
 .page strong {
