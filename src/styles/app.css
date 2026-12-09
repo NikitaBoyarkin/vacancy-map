@@ -1241,31 +1241,132 @@ mark {
   width: min(380px, calc(100% - 32px));
 }
 
-/* Панель выбора компактнее карточки: заголовок в две строки, действия
-   в две колонки. Иначе граф выталкивает кнопки за нижнюю кромку экрана —
-   проверено скриншотом 1440×900. */
+/* Панель выбора — bento-сетка плиток, а не простыня: у каждой плитки своя
+   работа (кто это, связи, вилка, медиана города, действия), и глаз читает
+   их как сетку. Плитка — единственный носитель фона: у панели его нет,
+   поэтому «плавающего окна» с тенью здесь больше не видно. */
+.detail.mini {
+  width: min(392px, calc(100% - 32px));
+  max-width: calc(100vw - 32px);
+  z-index: 2;
+  /* Карточка остаётся карточкой — у неё своя поверхность. Без неё зазоры
+     сетки просвечивали карту и легенду: получались плитки на ветру, а не
+     bento-карточка. Плитки внутри держат свой тон поверх этого фона. */
+  padding: var(--space-2);
+  background: var(--card-background);
+  border: 1px solid var(--border-color);
+  border-radius: var(--card-radius);
+  box-shadow: 0 24px 60px var(--shadow-color);
+}
+
+/* Кнопка закрытия — тоже плитка: без своей подложки она повисала бы
+   прямо на карте между заголовком и графом. */
+.detail.mini .close {
+  z-index: 1;
+  background: var(--card-background);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+}
+
+/* Пока панель выбора открыта, легенда того же угла уходит: зазоры bento-сетки
+   её просвечивают, а роль легенды на время выбора уже сыграна. */
+.map-area.has-panel .legend {
+  /* Без плавности: уходящая легенда успевала просвечивать в зазорах, а
+     её место в кадре уже занято панелью. */
+  display: none;
+}
+
+.bento {
+  display: grid;
+  /* `minmax(0, …)`, а не `1fr`: колонка с SVG держит собственную минимальную
+     ширину (320 px кадра графа), и `1fr` тянул всю карточку за правую кромку
+     экрана на 390 px. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.bento-tile {
+  min-width: 0;
+  padding: 10px 12px;
+  /* Плитка чуть светлее самой карточки: сетка читается как сетка, а не как
+     рамки на одном поле. */
+  background: var(--background-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+/* Широкая плитка на всю карточку: заголовок, граф, действия. */
+.bento-head,
+.bento-graph,
+.bento-actions {
+  grid-column: 1 / -1;
+}
+
+/* Место под кнопку закрытия: она живёт в правом верхнем углу панели. */
+.bento-head {
+  padding-right: 38px;
+  min-width: 0;
+}
+
+.bento-label {
+  margin: 0 0 6px;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
 .detail.mini h2 {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 1.05rem;
+  font-size: 1rem;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  /* `-webkit-box` с `overflow: hidden` считает минимальную ширину по всей
+     строке: заголовок в 330 px раздувал карточку до 430 на экране 390.
+     `anywhere` возвращает минимальной ширине один символ. */
+  overflow-wrap: anywhere;
+}
+
+.detail.mini .detail-meta {
+  margin-top: 6px;
+  font-size: 0.74rem;
 }
 
 .detail.mini .salary {
-  margin-top: var(--space-2);
-  font-size: 1rem;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.detail.mini .salary.is-muted {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.detail.mini .bento-value {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-graph .mini-graph {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
 }
 
 .detail.mini .detail-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: var(--space-2);
+  margin: 0;
 }
 
-/* Главное действие — своей строкой, остальные три делят вторую: кнопка
-   «поделиться» одна на строке выглядит как забытая. */
 .detail.mini .detail-primary {
   flex: 1 1 100%;
   justify-content: center;
@@ -1503,6 +1604,20 @@ mark {
     left: var(--space-2);
     bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
     width: auto;
+  }
+
+  /* У `.detail.mini` своя ширина — на узком экране она перебивала `width: auto`
+     и карточка уезжала за правую кромку. */
+  .detail.mini {
+    width: auto;
+    max-width: none;
+  }
+
+  /* Панель прибита к кадру, а не к `.map-area`: у полосы с картой ширина
+     бывает больше вьюпорта (шапка тянет документ), и `right: 8` уводило
+     правую кромку карточки за экран. `fixed` считает от вьюпорта. */
+  .detail {
+    position: fixed;
   }
 
   .legend {

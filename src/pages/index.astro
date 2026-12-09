@@ -306,10 +306,10 @@ const chips = {
         </p>
       </details>
 
-      {/* Панель выбора — не карточка, а мини-граф: центр — вакансия, вокруг
-          роль, город, компания и соседи по этим связям. Шапка и действия
-          остаются текстом: граф отвечает «где она стоит на рынке», а не
-          «что это за вакансия». Рисует `renderMiniGraph` в `map.ts`. */}
+      {/* Панель выбора — bento-карточка: плитки разного размера, главная —
+          мини-граф. Не «простыня» с тенью: у каждой плитки своя работа
+          (кто это, где стоит, сколько платят, что делать), и глаз читает
+          их как сетку, а не как абзац. Рисует `renderMiniGraph` в `map.ts`. */}
       <section
         class="detail mini"
         id="detail"
@@ -319,27 +319,46 @@ const chips = {
         <button class="close" id="detail-close" type="button" aria-label="Закрыть карточку">
           <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
         </button>
-        <div class="detail-top">
-          <span class="company" id="d-company"></span>
-          <span class="badge" id="d-grade"></span>
-        </div>
-        <h2 id="d-name"></h2>
-        <p class="detail-meta">
-          <span id="d-city"></span><span class="dot">·</span><span id="d-workplace"></span
-          ><span class="dot">·</span><span id="d-date"></span>
-        </p>
-        <p class="salary" id="d-salary"></p>
-        <svg
-          class="mini-graph"
-          id="mini-graph"
-          viewBox={`0 0 ${MINI_WIDTH} ${MINI_HEIGHT}`}
-          role="img"
-          aria-labelledby="mini-graph-title"
-        >
-          <title id="mini-graph-title">Связи выбранной вакансии</title>
-        </svg>
-        <p class="visually-hidden" id="mini-graph-desc"></p>
-        <div class="detail-actions">
+
+        <div class="bento">
+          <div class="bento-tile bento-head">
+            <div class="detail-top">
+              <span class="company" id="d-company"></span>
+              <span class="badge" id="d-grade"></span>
+            </div>
+            <h2 id="d-name"></h2>
+            <p class="detail-meta">
+              <span id="d-city"></span><span class="dot">·</span><span id="d-workplace"></span
+              ><span class="dot">·</span><span id="d-date"></span>
+            </p>
+          </div>
+
+          <div class="bento-tile bento-graph">
+            <p class="bento-label">Связи</p>
+            <svg
+              class="mini-graph"
+              id="mini-graph"
+              viewBox={`0 0 ${MINI_WIDTH} ${MINI_HEIGHT}`}
+              role="img"
+              aria-labelledby="mini-graph-title"
+            >
+              <title id="mini-graph-title">Связи выбранной вакансии</title>
+            </svg>
+            <p class="visually-hidden" id="mini-graph-desc"></p>
+          </div>
+
+          <div class="bento-tile bento-salary">
+            <p class="bento-label">Вилка</p>
+            <p class="salary" id="d-salary"></p>
+          </div>
+
+          <div class="bento-tile bento-median">
+            <p class="bento-label">Медиана в городе</p>
+            <p class="bento-value" id="d-city-median"></p>
+          </div>
+
+          <div class="bento-tile bento-actions">
+            <div class="detail-actions">
           <a
             class="button button-accent detail-primary"
             id="d-link"
@@ -359,6 +378,8 @@ const chips = {
           <button class="secondary" id="d-share" type="button" title="Скопировать ссылку" aria-label="Скопировать ссылку">
             <svg class="icon" aria-hidden="true"><use href="#i-share"></use></svg>
           </button>
+            </div>
+          </div>
         </div>
       </section>
     </div>

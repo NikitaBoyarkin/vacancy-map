@@ -2162,16 +2162,23 @@ function select(point, recenter) {
   // город. Выбор — дискретное действие, подсказке здесь делать нечего.
   hideTip();
   $("detail").classList.add("open");
+  // Легенда стоит в том же углу, что и панель. Пока панель была сплошной,
+  // она просто закрывала её; у bento-сетки между плитками есть зазоры, и
+  // легенда начала просвечивать. Пока выбор открыт — легенда уходит.
+  $("map-area").classList.add("has-panel");
   $("d-company").textContent = point.company || "Компания не указана";
   $("d-name").textContent = point.name;
   $("d-grade").textContent = state.experienceMeta[point.exp] || "";
   $("d-city").textContent = state.cities[point.city][0];
   $("d-workplace").textContent = point.workplace;
   $("d-date").textContent = point.published || "";
-  $("d-salary").textContent =
-    point.from || point.to
-      ? `${point.from ? "от " + fmt.format(point.from) : ""}${point.from && point.to ? " " : ""}${point.to ? "до " + fmt.format(point.to) : ""}\u00a0₽`
-      : "";
+  // Плитка без числа читается как незагруженная. «Не названа» — состояние,
+  // и оно называется словами, как «нет медианы» на карте.
+  const hasSalary = Boolean(point.from || point.to);
+  $("d-salary").textContent = hasSalary
+    ? `${point.from ? "от " + fmt.format(point.from) : ""}${point.from && point.to ? " " : ""}${point.to ? "до " + fmt.format(point.to) : ""}\u00a0₽`
+    : "не названа";
+  $("d-salary").classList.toggle("is-muted", !hasSalary);
   const outbound = $("d-link");
   outbound.href = point.url || "#";
   // id уезжает в data-атрибут: делегированный обработчик в analytics.ts читает
@@ -2181,6 +2188,15 @@ function select(point, recenter) {
     // и человек терял срез, к которому шёл (role/city/exp/min/max/sort).
     const from = location.search ? `?from=${encodeURIComponent(location.search)}` : "";
     $("d-note").href = `${base}vacancy/${point.id}/${from}`;
+  // Плитка «медиана в городе»: null — это не ноль, а «вилку назвали меньше
+  // трёх раз». Подпись говорит состоянием, число — числом.
+  const cityRow = state.cities[point.city];
+  const cityMedian = $("d-city-median");
+  cityMedian.textContent = cityRow?.[4] ? money(cityRow[4]) : "нет медианы";
+  cityMedian.title = cityRow?.[4]
+    ? `Медиана по ${fmt.format(cityRow[5])} вакансиям города с вилкой`
+    : "Вилку назвали меньше трёх вакансий города — медианы нет";
+
   const saveButton = $("d-save");
   saveButton.setAttribute("aria-pressed", String(state.saved.has(point.id)));
   saveButton.querySelector("span").textContent = state.saved.has(point.id) ? "Отложено" : "Отложить";
@@ -2201,6 +2217,7 @@ function select(point, recenter) {
 function clearSelection() {
   state.selected = null;
   $("detail").classList.remove("open");
+  $("map-area").classList.remove("has-panel");
   renderMiniGraph(null);
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   renderList();
