@@ -38,6 +38,7 @@ import {
   toCsv,
 } from "../lib/compare";
 import { companiesWithContacts } from "../lib/contacts";
+import { buildMiniGraph } from "../lib/mini-graph";
 import { salaryStats } from "../lib/aggregates";
 import {
   captureFiltersApplied,
@@ -2043,8 +2044,123 @@ function onMapKeydown(event) {
 
 /* ---------- выбор вакансии ---------- */
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/**
+ * Мини-граф выбранной вакансии: центр — она сама, кольцо — роль, город и
+ * компания, дальше — соседи по этим связям.
+ *
+ * Раскладка приходит из `src/lib/mini-graph.ts` (чистая, проверена тестом);
+ * здесь только SVG и клики. Сосед — та же точка снимка, поэтому клик по нему
+ * не уводит со страницы, а выбирает вакансию: панель и граф перестраиваются.
+ */
+function renderMiniGraph(point) {
+  const svg = $("mini-graph");
+  const out = $("mini-graph-desc");
+  if (!svg) return;
+  if (!point) {
+    while (svg.childNodes.length > 1) svg.removeChild(svg.lastChild);
+    if (out) out.textContent = "";
+    return;
+  }
+
+  const graph = buildMiniGraph({
+    seed: {
+      id: point.id,
+      name: point.name,
+      company: point.company,
+      role: point.role,
+      city: point.city,
+      mid: point.mid,
+    },
+    pool: state.points,
+    roleName: state.roleNames[point.role] ?? "",
+    cityName: state.cities[point.city]?.[0] ?? "",
+  });
+
+  svg.setAttribute("viewBox", `0 0 ${graph.width} ${graph.height}`);
+  // `<title>` остаётся: он подписывает саму картинку для скринридера.
+  while (svg.childNodes.length > 1) svg.removeChild(svg.lastChild);
+
+  const byKey = new Map(graph.nodes.map((node) => [node.key, node]));
+
+  for (const link of graph.links) {
+    const from = byKey.get(link.from);
+    const to = byKey.get(link.to);
+    if (!from || !to) continue;
+    const line = document.createElementNS(SVG_NS, "line");
+    line.setAttribute("class", `mini-link mini-link--${link.kind}`);
+    line.setAttribute("x1", String(from.x));
+    line.setAttribute("y1", String(from.y));
+    line.setAttribute("x2", String(to.x));
+    line.setAttribute("y2", String(to.y));
+    svg.append(line);
+  }
+
+  for (const node of graph.nodes) {
+    const group = document.createElementNS(SVG_NS, "g");
+    group.setAttribute(
+      "class",
+      `mini-node mini-node--${node.kind}${node.key === "center" ? " mini-node--center" : ""}`,
+    );
+    group.setAttribute("transform", `translate(${node.x} ${node.y})`);
+
+    const circle = document.createElementNS(SVG_NS, "circle");
+    circle.setAttribute("r", String(node.r));
+    group.append(circle);
+
+    if (node.vacancy) {
+      // Сосед: точка, по которой можно кликнуть и посмотреть её собственные связи.
+      const neighbour = node.vacancy;
+      group.setAttribute("tabindex", "0");
+      group.setAttribute("role", "button");
+      group.setAttribute(
+        "aria-label",
+        `${neighbour.name}. ${neighbour.company || "компания не указана"}. ${money(neighbour.mid)}`,
+      );
+      const title = document.createElementNS(SVG_NS, "title");
+      title.textContent = neighbour.name;
+      group.append(title);
+      group.addEventListener("click", () => select(neighbour, false));
+      group.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        select(neighbour, false);
+      });
+    }
+
+    if (node.key !== "center" && node.kind !== "vacancy") {
+      const label = document.createElementNS(SVG_NS, "text");
+      label.setAttribute("class", "mini-label");
+      // Подпись хаба идёт наружу по его же радиусу: сверху — над узлом,
+      // справа и слева — сбоку. Общая «под узлом» ставила «Казань» на соседнюю
+      // точку, а прижатие к краю отрывало подпись от своего кружка.
+      const dx = Math.cos(node.angle);
+      const dy = Math.sin(node.angle);
+      const anchor = Math.abs(dx) < 0.2 ? "middle" : dx > 0 ? "start" : "end";
+      label.setAttribute("x", String(round1(dx * (node.r + 6))));
+      label.setAttribute("y", String(round1(dy * (node.r + 6) + (dy < 0 ? -2 : 9))));
+      label.setAttribute("text-anchor", anchor);
+      label.textContent = node.label;
+      group.append(label);
+    }
+
+    svg.append(group);
+  }
+
+  if (out) out.textContent = graph.summary;
+}
+
+function round1(value) {
+  return Math.round(value * 10) / 10;
+}
+
 function select(point, recenter) {
   state.selected = point;
+  // Подсказка карты остаётся от наведения на точку, по которой кликнули:
+  // после перелёта камеры она висит над панелью и рассказывает про соседний
+  // город. Выбор — дискретное действие, подсказке здесь делать нечего.
+  hideTip();
   $("detail").classList.add("open");
   $("d-company").textContent = point.company || "Компания не указана";
   $("d-name").textContent = point.name;
@@ -2068,6 +2184,7 @@ function select(point, recenter) {
   const saveButton = $("d-save");
   saveButton.setAttribute("aria-pressed", String(state.saved.has(point.id)));
   saveButton.querySelector("span").textContent = state.saved.has(point.id) ? "Отложено" : "Отложить";
+  renderMiniGraph(point);
 
   if (recenter) {
     moveTo({ x: point.world.x, y: point.world.y, scale: Math.max(state.camera.scale, 40) }, true);
@@ -2084,6 +2201,7 @@ function select(point, recenter) {
 function clearSelection() {
   state.selected = null;
   $("detail").classList.remove("open");
+  renderMiniGraph(null);
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   renderList();
   requestDraw();

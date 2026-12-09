@@ -3,6 +3,7 @@ import Base from "../layouts/Base.astro";
 import { GROUPS, SORTS } from "../lib/sort";
 import { plural, salaryCoverage, snapshotDate, stats, topVacancies } from "../lib/site";
 import { ROLES } from "../lib/aggregates";
+import { MINI_HEIGHT, MINI_WIDTH } from "../lib/mini-graph";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
@@ -305,7 +306,16 @@ const chips = {
         </p>
       </details>
 
-      <section class="detail" id="detail" aria-live="polite">
+      {/* Панель выбора — не карточка, а мини-граф: центр — вакансия, вокруг
+          роль, город, компания и соседи по этим связям. Шапка и действия
+          остаются текстом: граф отвечает «где она стоит на рынке», а не
+          «что это за вакансия». Рисует `renderMiniGraph` в `map.ts`. */}
+      <section
+        class="detail mini"
+        id="detail"
+        aria-live="polite"
+        aria-describedby="mini-graph-desc"
+      >
         <button class="close" id="detail-close" type="button" aria-label="Закрыть карточку">
           <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
         </button>
@@ -319,6 +329,16 @@ const chips = {
           ><span class="dot">·</span><span id="d-date"></span>
         </p>
         <p class="salary" id="d-salary"></p>
+        <svg
+          class="mini-graph"
+          id="mini-graph"
+          viewBox={`0 0 ${MINI_WIDTH} ${MINI_HEIGHT}`}
+          role="img"
+          aria-labelledby="mini-graph-title"
+        >
+          <title id="mini-graph-title">Связи выбранной вакансии</title>
+        </svg>
+        <p class="visually-hidden" id="mini-graph-desc"></p>
         <div class="detail-actions">
           <a
             class="button button-accent detail-primary"
