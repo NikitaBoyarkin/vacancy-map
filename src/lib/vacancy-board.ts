@@ -18,6 +18,7 @@
  */
 import { ROLES, type Experience, type Role } from "./aggregates";
 import { vacanciesWord } from "./plural";
+import { prepare, rank, type Prepared } from "./search";
 
 /** Подмножество полей вакансии, нужное доске. */
 export interface VacancyItem {
@@ -28,6 +29,12 @@ export interface VacancyItem {
   role: Role;
   experience: Experience;
   workplace: string;
+  /**
+   * Грейд из карточки («senior», «middle»). В разметке карточки он виден только
+   * подписи поиска: колонки по грейду на доске нет, а искать по нему надо так же,
+   * как на карте.
+   */
+  grade?: string | null;
   /** ISO-дата публикации; возраст считается от неё, а не от сборки. */
   published: string;
   salaryFrom: number | null;
@@ -256,19 +263,37 @@ export function boardCountLabel(count: number): string {
 }
 
 /**
- * Поиск по доске: название, компания и город. «ё» и «е» — одно название,
- * регистр не важен. Пустой запрос возвращает весь список.
+ * Поисковый индекс доски: поля берутся из `VacancyItem`, а подписи — те же, что
+ * читатель видит на карточке. Собирается один раз на странице: `prepare`
+ * стеммит поля, и делать это на каждый keystroke незачем.
+ */
+export function vacancySearchIndex(
+  list: readonly VacancyItem[],
+): Prepared<VacancyItem>[] {
+  return list.map((item) =>
+    prepare(item, {
+      title: item.title,
+      company: item.company,
+      city: item.city,
+      // Роль, опыт, формат и грейд — не служебные индексы, а подписи карточки:
+      // «senior» и «удалённо» ищутся по тем словам, которые видны (грейд — в
+      // подсказке поиска, остальные — прямо в карточке).
+      tags: [item.role, item.experience, item.workplace, item.grade ?? ""],
+    }),
+  );
+}
+
+/**
+ * Поиск по доске. Раньше здесь стояла подстрока по склеенной строке — на живом
+ * снимке это значило «аналитик москва» → ноль, а «спб» → одна вакансия вместо
+ * семидесяти петербургских. Теперь отбор идёт тем же ранкером, что и на карте
+ * (`search.ts`): несколько слов, синонимы городов, транслит, опечатка.
+ * Пустой запрос возвращает весь список.
  */
 export function filterVacancies(
   list: readonly VacancyItem[],
   query: string,
 ): VacancyItem[] {
-  const needle = query.trim().toLocaleLowerCase("ru").replace(/ё/g, "е");
-  if (!needle) return [...list];
-  return list.filter((item) =>
-    `${item.title} ${item.company} ${item.city}`
-      .toLocaleLowerCase("ru")
-      .replace(/ё/g, "е")
-      .includes(needle),
-  );
+  if (!query.trim()) return [...list];
+  return rank(vacancySearchIndex(list), query).items;
 }

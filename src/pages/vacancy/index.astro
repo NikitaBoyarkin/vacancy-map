@@ -56,6 +56,9 @@ const items: VacancyItem[] = entries.map(({ data }) => ({
   role: data.role,
   experience: data.experience,
   workplace: data.workplace,
+  // Грейд не показан в карточке, но ищется как подпись: на карте он в том же
+  // наборе полей, и «senior» на доске обязан означать то же, что на карте.
+  grade: data.grade,
   published: data.published,
   salaryFrom: data.salaryFrom,
   salaryTo: data.salaryTo,
@@ -390,10 +393,12 @@ const jsonLd = collectionPage({
     isVacancyGroup,
     isVacancySort,
     vacancyBoard,
+    vacancySearchIndex,
     type VacancyGroupKey,
     type VacancyItem,
     type VacancySortKey,
   } from "../../lib/vacancy-board";
+  import { rank } from "../../lib/search";
 
   const board = document.querySelector<HTMLElement>("#vacancy-board");
   const groupSelect = document.querySelector<HTMLSelectElement>("#vacancy-group");
@@ -420,6 +425,7 @@ const jsonLd = collectionPage({
         role: (card.dataset.role ?? "другое") as VacancyItem["role"],
         experience: (card.dataset.experience ?? "без опыта") as VacancyItem["experience"],
         workplace: card.dataset.workplace ?? "",
+        grade: card.dataset.grade ?? "",
         published: card.dataset.published ?? "",
         salaryFrom: num(card.dataset.from),
         salaryTo: num(card.dataset.to),
@@ -429,19 +435,22 @@ const jsonLd = collectionPage({
       byEntry.set(entry, card);
       return entry;
     });
+    // Обратная связка: отбор возвращает элементы, а прятать надо карточки.
+    const entryOfCard = new Map(cards.map((card, i) => [card, entries[i]]));
 
-    // «ё» и «е» — одно название с точки зрения поиска, регистр не важен.
-    const normalize = (value: string) =>
-      value.toLocaleLowerCase("ru").replace(/ё/g, "е");
+    // Индекс собирается один раз: `prepare` стеммит поля заголовка, компании и
+    // города, и делать это на каждый keystroke незачем.
+    const index = vacancySearchIndex(entries);
 
     const applyFilter = () => {
-      const query = normalize(input.value.trim());
+      // Тем же ранкером, что и на карте: несколько слов, синонимы городов,
+      // транслит, опечатка. Подстрока по склеенной строке давала ноль на
+      // «аналитик москва» и одну запись на «спб».
+      const matched = new Set<VacancyItem>(rank(index, input.value).items);
       let visible = 0;
       for (const card of cards) {
-        const haystack = normalize(
-          `${card.dataset.title ?? ""} ${card.dataset.company ?? ""} ${card.dataset.city ?? ""}`,
-        );
-        const show = query === "" || haystack.includes(query);
+        const entry = entryOfCard.get(card);
+        const show = entry !== undefined && matched.has(entry);
         card.hidden = !show;
         if (show) visible += 1;
       }

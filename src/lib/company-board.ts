@@ -15,6 +15,7 @@
 
 import type { CompanyEntry } from "./aggregates";
 import { companiesWord, vacanciesWord } from "./plural";
+import { prepare, rank, type Prepared } from "./search";
 
 /** Реэкспорт: страница импортирует тип из этого модуля, чтобы не тянуть агрегаты. */
 export type { CompanyEntry };
@@ -217,4 +218,29 @@ export function companyBoard(
 /** «3 компании · 12 вакансий» — подпись колонки; склонение считается здесь. */
 export function boardCountLabel(companies: number, vacancies: number): string {
   return `${companies} ${companiesWord(companies)} · ${vacancies} ${vacanciesWord(vacancies)}`;
+}
+
+/**
+ * Поисковый индекс доски: только название работодателя — других полей у
+ * карточки компании нет. Собирается один раз на странице.
+ */
+export function companySearchIndex(
+  list: readonly CompanyEntry[],
+): Prepared<CompanyEntry>[] {
+  return list.map((entry) =>
+    prepare(entry, { title: entry.company, company: "", city: "", tags: [] }),
+  );
+}
+
+/**
+ * Поиск по работодателям. Подстрока по названию ловила только точное написание
+ * («тинькофф» не находил «Т-Банк», «альфа» — «Альфа-Банк» с дефисом не всегда),
+ * поэтому отбор идёт тем же ранкером, что и на карте.
+ */
+export function filterCompanies(
+  list: readonly CompanyEntry[],
+  query: string,
+): CompanyEntry[] {
+  if (!query.trim()) return [...list];
+  return rank(companySearchIndex(list), query).items;
 }

@@ -168,12 +168,14 @@ const jsonLd = collectionPage({
   import {
     boardCountLabel,
     companyBoard,
+    companySearchIndex,
     isCompanyGroup,
     isCompanySort,
     type CompanyEntry,
     type CompanyGroupKey,
     type CompanySortKey,
   } from "../../lib/company-board";
+  import { rank } from "../../lib/search";
 
   const board = document.querySelector<HTMLElement>("#company-board");
   const groupSelect = document.querySelector<HTMLSelectElement>("#company-group");
@@ -202,15 +204,19 @@ const jsonLd = collectionPage({
       return entry;
     });
 
-    // «ё» и «е» — одно название с точки зрения поиска, а регистр не важен.
-    const normalize = (value: string) => value.toLocaleLowerCase("ru").replace(/ё/g, "е");
+    // Индекс собирается один раз: `prepare` свёртывает регистр и «ё» и стеммит
+    // название работодателя — на каждый keystroke это ни к чему.
+    const index = companySearchIndex(entries);
+    const entryOfCard = new Map(cards.map((card, i) => [card, entries[i]]));
 
     const applyFilter = () => {
-      const query = normalize(input.value.trim());
+      // Ранкер карты, а не подстрока: «тинькофф» находит «Т-Банк», «альфабанк»
+      // — «Альфа-Банк», а опечатка не обнуляет доску.
+      const matched = new Set<CompanyEntry>(rank(index, input.value).items);
       const visible = new Set<HTMLElement>();
       for (const card of cards) {
-        const name = normalize(card.dataset.company ?? "");
-        const show = query === "" || name.includes(query);
+        const entry = entryOfCard.get(card);
+        const show = entry !== undefined && matched.has(entry);
         card.hidden = !show;
         if (show) visible.add(card);
       }

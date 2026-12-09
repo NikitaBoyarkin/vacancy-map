@@ -18,6 +18,7 @@
  */
 
 import { SALARY_TOP, salaryMatches } from "./filters";
+import { prepare, rank } from "./search";
 import { formatDay } from "./sort";
 
 /** Срез не публикуется, если в нём меньше вакансий. */
@@ -159,22 +160,51 @@ export function activeFilterCount(filters: EdaFilters): number {
   return count;
 }
 
-export function applyFilters(rows: readonly EdaRow[], filters: EdaFilters): EdaRow[] {
-  const query = filters.query.trim().toLowerCase();
-  return rows.filter((row) => {
+/**
+ * Подписи осей для поискового индекса: роль и опыт в строке — индексы, а искать
+ * надо по словам карточки. `/eda/` передаёт их из снимка; тест, которому подписи
+ * не нужны, может их не передавать.
+ */
+export type FilterLabels = {
+  roles?: readonly string[];
+  experience?: readonly string[];
+};
+
+export function applyFilters(
+  rows: readonly EdaRow[],
+  filters: EdaFilters,
+  labels: FilterLabels = {},
+): EdaRow[] {
+  const query = filters.query.trim();
+  // Отбор без запроса — чистое сужение по чипам и ползунку.
+  const narrowed = rows.filter((row) => {
     if (filters.roles.length && !filters.roles.includes(row.role)) return false;
     if (filters.exp.length && !filters.exp.includes(row.exp)) return false;
     if (filters.formats.length && !filters.formats.includes(row.format)) return false;
     if (filters.city && row.city !== filters.city) return false;
     if (filters.company && row.company !== filters.company) return false;
-    if (query) {
-      const haystack = `${row.name} ${row.company}`.toLowerCase();
-      if (!haystack.includes(query)) return false;
-    }
     if (filters.salaryOnly && row.mid === null) return false;
     if (!salaryMatches(row.mid, filters.min, filters.max)) return false;
     return true;
   });
+  if (!query) return [...narrowed];
+
+  // Запрос идёт тем же ранкером, что и на карте: подстрока по «название +
+  // компания» не находила ни город («москва» — ноль), ни несколько слов
+  // («аналитик удалённо»), ни опечатку.
+  const index = narrowed.map((row) =>
+    prepare(row, {
+      title: row.name,
+      company: row.company,
+      city: row.city,
+      tags: [
+        labels.roles?.[row.role] ?? "",
+        labels.experience?.[row.exp] ?? "",
+        row.format,
+      ],
+    }),
+  );
+  return rank(index, query).items;
 }
 
 /* ------------------------------------------------------------------ */
@@ -887,7 +917,10 @@ export function buildView(
   state: EdaState,
   ctx: BuildContext,
 ): EdaView {
-  const filtered = applyFilters(rows, state.filters);
+  const filtered = applyFilters(rows, state.filters, {
+    roles: ctx.roles,
+    experience: ctx.experience,
+  });
   const salaries = filtered
     .filter((row) => row.mid !== null)
     .map((row) => row.mid as number);

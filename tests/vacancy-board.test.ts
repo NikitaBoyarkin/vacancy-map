@@ -164,6 +164,27 @@ describe("поиск и подписи", () => {
     expect(ids(filterVacancies(list, "  "))).toEqual([1, 2]);
   });
 
+  test("несколько слов и синоним города — не подстрока", () => {
+    // Подстрока по склеенной строке давала здесь ноль: «аналитик москва»
+    // не встречается подряд ни в одной карточке, а «спб» — ни в одном городе.
+    expect(ids(filterVacancies(list, "аналитик москва"))).toEqual([1]);
+    expect(ids(filterVacancies(list, "спб"))).toEqual([2]);
+    expect(ids(filterVacancies(list, "питер"))).toEqual([2]);
+  });
+
+  test("опечатка не обнуляет доску", () => {
+    expect(ids(filterVacancies(list, "аналитк"))).toEqual([1, 2]);
+  });
+
+  test("грейд ищется как подпись, хотя колонки по нему нет", () => {
+    const graded = [
+      item({ id: 1, title: "Аналитик данных", grade: "senior" }),
+      item({ id: 2, title: "Ведущий аналитик", grade: "lead" }),
+    ];
+    expect(ids(filterVacancies(graded, "senior"))).toEqual([1]);
+    expect(ids(filterVacancies(graded, "lead"))).toEqual([2]);
+  });
+
   test("вилку назвали хотя бы с одной стороны", () => {
     expect(hasSalary(item({ salaryFrom: null, salaryTo: 100 }))).toBe(true);
     expect(hasSalary(item({ salaryFrom: null, salaryTo: null }))).toBe(false);

@@ -168,6 +168,31 @@ describe("чистые функции", () => {
     expect(filtered.every((row) => row.role === 1 && row.exp === 1)).toBe(true);
   });
 
+  test("поиск идёт по городу и по нескольким словам, а не подстрокой", () => {
+    const base = {
+      cityIndex: 0,
+      company: "Ромашка",
+      mid: 100_000,
+      role: 0,
+      exp: 0,
+      format: "офис",
+      published: "2026-12-01",
+      url: "#",
+    };
+    const sample: EdaRow[] = [
+      { ...base, id: 1, name: "Аналитик данных", city: "Москва" },
+      { ...base, id: 2, name: "Продуктовый аналитик", city: "Санкт-Петербург" },
+    ];
+    const labels = { roles: ["данные", "продуктовый"], experience: ["1–3 года"] };
+    const q = (query: string) =>
+      applyFilters(sample, { ...EMPTY_FILTERS, query }, labels).map((row) => row.id);
+    // Подстрока по «название + компания» не находила ни город, ни два слова.
+    expect(q("москва")).toEqual([1]);
+    expect(q("спб")).toEqual([2]);
+    expect(q("аналитик москва")).toEqual([1]);
+    expect(q("аналитк")).toEqual([1, 2]);
+  });
+
   test("срез из четырёх вакансий не показывается", () => {    const thin: EdaRow[] = Array.from({ length: 4 }, (_, index) => ({
       ...rows[0],
       id: index,

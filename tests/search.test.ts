@@ -242,3 +242,81 @@ describe("опечатки и транслит", () => {
     expect(rank(index, "аналитик").corrected).toBeUndefined();
   });
 });
+
+/**
+ * Набор, на котором ломались две верхние ступени. «продакт» упирался в слово
+ * «продукт» в заголовке и до правильного синонима не доходил, а «dbt»
+ * превращался в «вие» и находил вакансию со словом «reviews» через транслит
+ * (`vie`). Оба случая — не косметика: первый ставил наверх не того, второй
+ * отвечал на запрос, которого не было.
+ */
+const stageRows: Row[] = [
+  {
+    id: 20,
+    title: "Продуктовый аналитик",
+    company: "WINLINE",
+    city: "Москва",
+    tags: ["продуктовый", "3–6 лет", "офис", ""],
+  },
+  {
+    id: 21,
+    title: "Системный аналитик (финтех продукт)",
+    company: "Орбита",
+    city: "Москва",
+    tags: ["системный", "1–3 года", "офис", ""],
+  },
+  {
+    id: 22,
+    title: "Аналитик (reviews)",
+    company: "МАГНИТ",
+    city: "Москва",
+    tags: ["данные", "1–3 года", "офис", ""],
+  },
+  {
+    id: 23,
+    title: "Аналитик данных (Python, Excel)",
+    company: "Профи",
+    city: "Москва",
+    tags: ["данные", "1–3 года", "офис", ""],
+  },
+  {
+    id: 24,
+    title: "BI-аналитик (дашборды)",
+    company: "СБЕР",
+    city: "Москва",
+    tags: ["BI и веб", "1–3 года", "офис", ""],
+  },
+];
+
+const stageIndex = stageRows.map((row) =>
+  prepare(row, { title: row.title, company: row.company, city: row.city, tags: row.tags }),
+);
+
+const stageIds = (query: string) => rank(stageIndex, query).items.map((item) => item.id);
+
+describe("ступени на шумном наборе", () => {
+  test("короткое латинское слово не переписывается раскладкой", () => {
+    const ranked = rank(stageIndex, "dbt");
+    expect(ranked.items).toEqual([]);
+    expect(ranked.corrected).toBeUndefined();
+  });
+
+  test("раскладка всё ещё чинит длинный промах", () => {
+    expect(rank(stageIndex, "fyfkbnbr").corrected).toBe("аналитик");
+  });
+
+  test("синоним включается, когда токен не совпал буквально, и идёт по счёту", () => {
+    const ranked = rank(stageIndex, "продакт");
+    expect(ranked.corrected).toBe("продуктовый");
+    // «Продуктовый аналитик» выше «финтех продукт»: расширенный прогон
+    // сильнее прямого, а не приставлен в хвост.
+    expect(ranked.items.map((item) => item.id)).toEqual([20, 21]);
+  });
+
+  test("русское имя технологии находит латинское и наоборот", () => {
+    expect(stageIds("питон")).toEqual([23]);
+    expect(rank(stageIndex, "эксель").corrected).toBe("excel");
+    expect(rank(stageIndex, "dashboard").corrected).toBe("дашборд");
+    expect(stageIds("dashboard")).toEqual([24]);
+  });
+});

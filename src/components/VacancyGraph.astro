@@ -751,6 +751,7 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
 
 <script>
   import { clampPan, nextMatchIndex } from "../lib/graph-view";
+  import { prepare, rank } from "../lib/search";
 
   type Viewer = {
     root: HTMLElement;
@@ -778,12 +779,14 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
     const id = root.dataset.vg ?? "";
     if (!svg || !viewport || !stage) return;
 
-    const searchText = new Map<string, string>();
-    for (const node of root.querySelectorAll<HTMLElement>(".vg-node")) {
+    // Поисковый индекс узла: подпись из `<title>` — единственное поле, которое
+    // у узла есть. `prepare` тот же, что у карточек, поэтому «ё», опечатка и
+    // несколько слов ведут себя как на карте, а не как `includes`.
+    const nodeIndex = [...root.querySelectorAll<HTMLElement>(".vg-node")].map((node) => {
       // Полная подпись уже лежит в <title>; второй копии в data-атрибуте не надо.
       const text = node.querySelector("title")?.textContent ?? node.textContent ?? "";
-      searchText.set(node.dataset.id ?? "", text.toLowerCase());
-    }
+      return prepare(node.dataset.id ?? "", { title: text, company: "", city: "", tags: [] });
+    });
 
     const viewer: Viewer = {
       root,
@@ -1135,7 +1138,7 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
     };
 
     const updateSearch = () => {
-      const query = (search?.value ?? "").trim().toLowerCase();
+      const query = (search?.value ?? "").trim();
       matchIndex = -1;
       if (!query) {
         matches = [];
@@ -1148,11 +1151,12 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
         setCount("");
         return;
       }
+      const hits = new Set(rank(nodeIndex, query).items);
       const dim = new Map<string, boolean>();
       matches = [];
       for (const node of viewer.nodes) {
         const hidden = node.dataset.hidden === "1";
-        const hit = !hidden && (searchText.get(node.dataset.id ?? "") ?? "").includes(query);
+        const hit = !hidden && hits.has(node.dataset.id ?? "");
         node.dataset.dim = hit ? "0" : "1";
         if (hit) node.dataset.hit = "1";
         else delete node.dataset.hit;

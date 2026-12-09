@@ -11,6 +11,7 @@ import {
   companyBoard,
   compareCompanies,
   describeCompanyGroup,
+  filterCompanies,
   isCompanyGroup,
   isCompanySort,
   vacanciesWord,
@@ -174,5 +175,23 @@ describe("подписи", () => {
     expect(isCompanyGroup("bogus")).toBe(false);
     expect(isCompanySort("median-desc")).toBe(true);
     expect(isCompanySort("bogus")).toBe(false);
+  });
+});
+
+describe("поиск работодателя", () => {
+  const list = [
+    entry({ company: "Т-Банк" }),
+    entry({ company: "Альфа-Банк" }),
+    entry({ company: "СБЕР" }),
+  ];
+
+  test("пустой запрос отдаёт всех", () => {
+    expect(names(filterCompanies(list, "  "))).toEqual(["Т-Банк", "Альфа-Банк", "СБЕР"]);
+  });
+
+  test("старое имя и опечатка находят компанию", () => {
+    // Подстрока по названию не знала ни «тинькофф», ни пропущенного мягкого знака.
+    expect(names(filterCompanies(list, "тинькофф"))).toEqual(["Т-Банк"]);
+    expect(names(filterCompanies(list, "алфа банк"))).toEqual(["Альфа-Банк"]);
   });
 });
