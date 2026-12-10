@@ -15,7 +15,14 @@ import {
   translitRu,
 } from "../src/lib/search";
 
-type Row = { id: number; title: string; company: string; city: string; tags: string[] };
+type Row = {
+  id: number;
+  title: string;
+  company: string;
+  city: string;
+  tags: string[];
+  skills?: string[];
+};
 
 const rows: Row[] = [
   {
@@ -318,5 +325,142 @@ describe("ступени на шумном наборе", () => {
     expect(rank(stageIndex, "эксель").corrected).toBe("excel");
     expect(rank(stageIndex, "dashboard").corrected).toBe("дашборд");
     expect(stageIds("dashboard")).toEqual([24]);
+  });
+});
+
+/**
+ * Навыки из карточки (`key_skills`) — слова объявления, а не подпись строки.
+ * До этого поля «airflow» и «dbt» находили ноль вакансий на настоящем снимке,
+ * хотя навык назван в карточке у десятков из них.
+ */
+describe("навыки из карточки", () => {
+  const skillRows: Row[] = [
+    {
+      id: 30,
+      title: "Аналитик данных",
+      company: "Альфа",
+      city: "Москва",
+      tags: ["данные", "офис"],
+      skills: ["SQL", "Apache Airflow"],
+    },
+    {
+      id: 31,
+      title: "BI аналитик",
+      company: "Бета",
+      city: "Москва",
+      tags: ["данные", "офис"],
+      skills: ["Tableau", "DWH"],
+    },
+    {
+      id: 32,
+      title: "Airflow инженер данных",
+      company: "Гамма",
+      city: "Москва",
+      tags: ["данные", "офис"],
+      skills: ["Python"],
+    },
+  ];
+  const skillIndex = skillRows.map((row) =>
+    prepare(row, {
+      title: row.title,
+      company: row.company,
+      city: row.city,
+      tags: row.tags,
+      skills: row.skills,
+    }),
+  );
+  const skillIds = (query: string) => rank(skillIndex, query).items.map((item) => item.id);
+
+  test("навык, названный только в карточке, находится", () => {
+    expect(skillIds("tableau")).toEqual([31]);
+    expect(skillIds("dwh")).toEqual([31]);
+  });
+
+  test("вхождение от трёх символов достаёт навык", () => {
+    // Название вакансии сильнее навыка, поэтому 32 идёт первым и здесь.
+    expect(skillIds("airfl")).toEqual([32, 30]);
+    expect(skillIds("apache")).toEqual([30]);
+  });
+
+  test("заголовок сильнее навыка: совпадение в названии идёт первым", () => {
+    expect(skillIds("airflow")[0]).toBe(32);
+  });
+
+  test("навыки не подменяют подписи: тег ищется как тег", () => {
+    const [prepared] = skillIndex;
+    expect(prepared.tagWords).toEqual(["данные", "офис"]);
+    expect(prepared.skillWords).toContain("airflow");
+  });
+});
+
+describe("двухбуквенная латиница", () => {
+  const shortRows: Row[] = [
+    {
+      id: 40,
+      title: "Старший аналитик (портал gosuslugi.ru)",
+      company: "Портал",
+      city: "Москва",
+      tags: ["данные"],
+    },
+    {
+      id: 41,
+      title: "Аналитик данных",
+      company: "GO ПАРК",
+      city: "Москва",
+      tags: ["данные"],
+    },
+    {
+      id: 42,
+      title: "BI-разработчик",
+      company: "Дельта",
+      city: "Москва",
+      tags: ["BI и веб"],
+    },
+  ];
+  const shortIndex = shortRows.map((row) =>
+    prepare(row, { title: row.title, company: row.company, city: row.city, tags: row.tags }),
+  );
+  const shortIds = (query: string) => rank(shortIndex, query).items.map((item) => item.id);
+
+  test("подстрокой не ищется: «go» больше не находит gosuslugi", () => {
+    expect(shortIds("go")).toEqual([41]);
+  });
+
+  test("границей слова служит пунктуация: «bi» находит BI-разработчика", () => {
+    expect(shortIds("bi")).toEqual([42]);
+  });
+});
+
+describe("ступени на наборе, где нечёткий проход даёт много строк", () => {
+  // Настоящий снимок: нечёткий проход по опечатке возвращает сотни строк,
+  // поэтому порог «меньше пяти» ступень опечатки выключал навсегда.
+  const manyRows: Row[] = Array.from({ length: 12 }, (_, at) => ({
+    id: 100 + at,
+    title: `Аналитик данных ${at}`,
+    company: "Компания",
+    city: "Москва",
+    tags: ["данные", "офис"],
+  }));
+  const manyIndex = manyRows.map((row) =>
+    prepare(row, { title: row.title, company: row.company, city: row.city, tags: row.tags }),
+  );
+
+  test("опечатка исправляется, даже когда совпадений заведомо больше пяти", () => {
+    const ranked = rank(manyIndex, "аналатик");
+    expect(ranked.items.length).toBeGreaterThan(5);
+    expect(ranked.corrected).toBe("аналитик");
+  });
+
+  test("служебные слова не съедают потолок токенов", () => {
+    expect(tokenize("и в на с у о по аналитик")).toEqual(["аналитик"]);
+  });
+
+  test("опечатка в смешанном запросе не остаётся в подсказке", () => {
+    expect(rank(index, "сеньор аналатик").corrected).toBe("senior аналитик");
+  });
+
+  test("синоним на «-ка» больше не мёртвый ключ", () => {
+    expect(rank(extraIndex, "дистанционка").corrected).toBe("удалённо");
+    expect(extraIds("дистанционка")).toEqual([11]);
   });
 });

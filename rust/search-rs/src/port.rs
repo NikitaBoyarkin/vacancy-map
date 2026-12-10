@@ -36,6 +36,8 @@ pub struct Prepared {
     pub tag_words: Vec<String>,
     pub tag_stems: Vec<String>,
     pub tag_text: String,
+    pub skill_words: Vec<String>,
+    pub skill_stems: Vec<String>,
     pub meta_words: Vec<String>,
     pub translit_title: String,
     pub translit_hay: String,
@@ -45,7 +47,7 @@ pub struct Prepared {
 }
 
 /// Поля `Prepared` в порядке объявления TS: `prepare` отдаёт ровно такой объект.
-const PREPARED_FIELDS: [&str; 16] = [
+const PREPARED_FIELDS: [&str; 18] = [
     "item",
     "title",
     "titleWords",
@@ -59,6 +61,8 @@ const PREPARED_FIELDS: [&str; 16] = [
     "tagWords",
     "tagStems",
     "tagText",
+    "skillWords",
+    "skillStems",
     "metaWords",
     "translitTitle",
     "translitHay",
@@ -105,6 +109,8 @@ impl Prepared {
             tag_words: list("tagWords")?,
             tag_stems: list("tagStems")?,
             tag_text: field("tagText")?,
+            skill_words: list("skillWords")?,
+            skill_stems: list("skillStems")?,
             meta_words: list("metaWords")?,
             translit_title: field("translitTitle")?,
             translit_hay: field("translitHay")?,
@@ -131,6 +137,8 @@ impl Prepared {
         out.insert("tagWords".into(), strings(&self.tag_words));
         out.insert("tagStems".into(), strings(&self.tag_stems));
         out.insert("tagText".into(), Value::String(self.tag_text.clone()));
+        out.insert("skillWords".into(), strings(&self.skill_words));
+        out.insert("skillStems".into(), strings(&self.skill_stems));
         out.insert("metaWords".into(), strings(&self.meta_words));
         out.insert("translitTitle".into(), Value::String(self.translit_title.clone()));
         out.insert("translitHay".into(), Value::String(self.translit_hay.clone()));
@@ -628,7 +636,7 @@ fn aliases_for(city: &str) -> Vec<String> {
 }
 
 /// Синонимы запроса, ключ — основа слова.
-const SYNONYMS: [(&str, &str); 25] = [
+const SYNONYMS: [(&str, &str); 29] = [
     ("сеньор", "senior"),
     ("синьор", "senior"),
     ("мидл", "middle"),
@@ -638,8 +646,12 @@ const SYNONYMS: [(&str, &str); 25] = [
     ("тимлид", "lead"),
     ("удаленк", "удалённо"),
     ("дистант", "удалённо"),
-    ("дистанционн", "удалённо"),
+    ("дистанционк", "удалённо"),
     ("remote", "удалённо"),
+    ("office", "офис"),
+    ("hybrid", "гибрид"),
+    ("marketplace", "маркетплейс"),
+    ("fintech", "финтех"),
     ("гибридк", "гибрид"),
     ("тинькофф", "т-банк"),
     ("тинек", "т-банк"),
@@ -670,6 +682,7 @@ fn build_row(
     company_raw: &str,
     city_raw: &str,
     tags_raw: &[String],
+    skills_raw: &[String],
 ) -> Prepared {
     let title = normalize(title_raw.to_string()).unwrap_or_default();
     let company = normalize(company_raw.to_string()).unwrap_or_default();
@@ -678,6 +691,11 @@ fn build_row(
         .iter()
         .filter(|tag| !tag.is_empty())
         .map(|tag| normalize(tag.clone()).unwrap_or_default())
+        .collect();
+    let skill_words: Vec<String> = skills_raw
+        .iter()
+        .filter(|skill| !skill.is_empty())
+        .flat_map(|skill| words_of_inner(&normalize(skill.clone()).unwrap_or_default()))
         .collect();
     let title_words = words_of_inner(&title);
     let company_words = words_of_inner(&company);
@@ -688,12 +706,18 @@ fn build_row(
     meta_words.extend(company_words.iter().cloned());
     meta_words.extend(city_words.iter().cloned());
     meta_words.extend(tag_words.iter().cloned());
+    meta_words.extend(skill_words.iter().cloned());
     meta_words.extend(aliases.iter().cloned());
     let translit_hay = latin_fold_inner(&format!(
-        "{} {} {}",
+        "{} {} {}{}",
         company,
         city,
-        tags.join(" ")
+        tags.join(" "),
+        if skills_raw.is_empty() {
+            String::new()
+        } else {
+            format!(" {}", skills_raw.join(" "))
+        }
     ));
     let mut row = Prepared {
         item,
@@ -708,6 +732,8 @@ fn build_row(
         tag_stems: stems_of_inner(&tag_words),
         tag_words,
         tag_text: fold_dashes_inner(&tags.join(" · ")),
+        skill_stems: stems_of_inner(&skill_words),
+        skill_words,
         meta_words,
         translit_title: latin_fold_inner(title_raw),
         translit_hay,
@@ -772,7 +798,14 @@ pub fn prepare(item: Value, fields: Value) -> Result<Value, String> {
             .collect::<Vec<String>>(),
         _ => return Err("TypeError: Cannot read properties of undefined (reading 'filter')".into()),
     };
-    let row = build_row(item, &title, &company, &city, &tags);
+    let skills = match fields.get("skills") {
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(|value| value.as_str().map(|text| text.to_string()))
+            .collect::<Vec<String>>(),
+        _ => Vec::new(),
+    };
+    let row = build_row(item, &title, &company, &city, &tags, &skills);
     Ok(row.to_value())
 }
 
@@ -791,16 +824,12 @@ const PREFIX_MIN: usize = 2;
 /// Больше шести токенов запрос не различит.
 const MAX_TOKENS: usize = 6;
 
-fn in_field(token: &str, len: usize) -> bool {
-    len >= SUBSTRING_MIN || is_short_latin(token)
-}
-
-/// Латинские сокращения — исключение: `bi` и `ml` значимы и в два символа.
-fn is_short_latin(token: &str) -> bool {
-    token.len() == 2
-        && token
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+fn in_field(len: usize) -> bool {
+    // Двухбуквенные латинские термины («bi», «ml») границу слова получают от
+    // `words_of`: «BI-аналитик» даёт слово `bi`. Подстрокой их пускать нельзя —
+    // `go` находил «gosuslugi» и «Google», `ab` — «Reliability», `ci` —
+    // «Scientist», `le` — «lead» и «middle» сразу.
+    len >= SUBSTRING_MIN
 }
 
 struct TokenInfo {
@@ -876,7 +905,7 @@ fn score_entry(
             title_add = 5.0;
         } else if len >= PREFIX_MIN && entry.title.starts_with(token) {
             title_add = 4.0;
-        } else if in_field(token, len) && entry.title.contains(token) {
+        } else if in_field(len) && entry.title.contains(token) {
             title_add = 3.0;
         }
         add += title_add;
@@ -886,7 +915,7 @@ fn score_entry(
             company_add = 3.0;
         } else if entry.company_stems.iter().any(|x| x == stem) {
             company_add = 2.5;
-        } else if in_field(token, len) && entry.company.contains(token) {
+        } else if in_field(len) && entry.company.contains(token) {
             company_add = 2.0;
         }
         add += company_add;
@@ -899,7 +928,7 @@ fn score_entry(
             city_add = 3.0;
         } else if entry.city_stems.iter().any(|x| x == stem) {
             city_add = 2.5;
-        } else if in_field(token, len) && entry.city.contains(token) {
+        } else if in_field(len) && entry.city.contains(token) {
             city_add = 2.0;
         }
         add += city_add;
@@ -915,7 +944,7 @@ fn score_entry(
                 .any(|x| x == stem || x.starts_with(stem))
         {
             tag_add = 1.5;
-        } else if in_field(token, len) && entry.tag_words.iter().any(|x| x.contains(token)) {
+        } else if in_field(len) && entry.tag_words.iter().any(|x| x.contains(token)) {
             tag_add = 1.0;
         }
         // Диапазон опыта живёт в подписи одним куском («3–6 лет»).
@@ -924,7 +953,23 @@ fn score_entry(
         }
         add += tag_add;
 
-        let native_hit = title_add + company_add + city_add + tag_add > 0.0;
+        // Навыки из карточки: тот же тир, что и подписи, но ниже.
+        let mut skill_add = 0.0;
+        if entry.skill_words.iter().any(|x| x == token) {
+            skill_add = 1.5;
+        } else if utf16_len(stem) >= 3
+            && entry
+                .skill_stems
+                .iter()
+                .any(|x| x == stem || x.starts_with(stem))
+        {
+            skill_add = 1.25;
+        } else if in_field(len) && entry.skill_words.iter().any(|x| x.contains(token)) {
+            skill_add = 1.0;
+        }
+        add += skill_add;
+
+        let native_hit = title_add + company_add + city_add + tag_add + skill_add > 0.0;
 
         // Опечатка закрывает дыру, но никогда не обгоняет литеральное совпадение.
         if info.budget > 0 {
@@ -1167,24 +1212,21 @@ fn is_stop(token: &str) -> bool {
 /// Port of `tokenize` (`src/lib/search.ts:791`).
 fn tokenize(query: &str) -> Vec<String> {
     let folded = fold_dashes_inner(js_trim(query));
-    let mut all: Vec<String> = folded
+    let all: Vec<String> = folded
         .split(is_js_space)
         .filter(|part| !part.is_empty())
         .map(|part| normalize(part.to_string()).unwrap_or_default())
         .filter(|part| !part.is_empty())
-        .take(MAX_TOKENS)
         .collect();
+    // Потолок — ПОСЛЕ выброса служебных слов, иначе предлоги занимают шесть
+    // мест и значимое слово теряется: «и в на с у о по аналитик».
     let meaningful: Vec<String> = all
         .iter()
         .filter(|token| chars_len(token) > 1 && !is_stop(token))
         .cloned()
         .collect();
-    if meaningful.is_empty() {
-        all.shrink_to_fit();
-        all
-    } else {
-        meaningful
-    }
+    let selected = if meaningful.is_empty() { all } else { meaningful };
+    selected.into_iter().take(MAX_TOKENS).collect()
 }
 
 /// Меньше этого числа буквальных совпадений запрос считается «тонким».
@@ -1262,44 +1304,81 @@ fn rank_rows(
     if thin || native_gap {
         // 2. Синонимы: запрос расширяется, а не исправляется.
         if let Some((normalized, display)) = synonym_tokens(&typed) {
-            let mapped = run(entries, &normalized, allowed);
-            if !mapped.items.is_empty() {
-                let items = merge_runs(vec![direct.rows.clone(), mapped.rows]);
+            let mut mapped = normalized.clone();
+            let mut shown = display.clone();
+            // Токен, которого синоним не касается и который буквально не
+            // нашёлся, чиним тем же словарём здесь же: иначе объявленная строка
+            // остаётся с опечаткой («сеньор аналатик» → «senior аналатик»).
+            let gaps: Vec<bool> = typed
+                .iter()
+                .enumerate()
+                .map(|(at, token)| {
+                    mapped[at] == *token
+                        && direct.native_counts[at] == 0
+                        && correction_budget(token) > 0
+                })
+                .collect();
+            if gaps.iter().any(|gap| *gap) {
+                let vocabulary = build_vocabulary(entries, allowed);
+                for (at, gap) in gaps.iter().enumerate() {
+                    if !*gap {
+                        continue;
+                    }
+                    if let Some(fixed) = correct_token(&typed[at], &vocabulary) {
+                        mapped[at] = fixed.clone();
+                        shown[at] = fixed;
+                    }
+                }
+            }
+            let retry = run(entries, &mapped, allowed);
+            if !retry.items.is_empty() {
+                let items = merge_runs(vec![direct.rows.clone(), retry.rows]);
                 let mut tokens: Vec<String> = typed.clone();
-                for token in normalized {
+                for token in mapped {
                     if !tokens.contains(&token) {
                         tokens.push(token);
                     }
                 }
-                return (items, tokens, Corrected::Text(display.join(" ")));
+                return (items, tokens, Corrected::Text(shown.join(" ")));
             }
         }
     }
 
-    if thin {
-        // 3. Опечатка: токен без буквального совпадения заменяется словом индекса.
-        let vocabulary = build_vocabulary(entries, allowed);
-        let mut corrected: Vec<String> = typed.clone();
-        let mut changed = false;
-        for (at, token) in typed.iter().enumerate() {
-            if direct.native_counts[at] != 0 {
-                continue;
+    {
+        // 3. Опечатка: токен без БУКВАЛЬНОГО совпадения и с бюджетом правки.
+        //    Порог «меньше пяти строк» не годится: нечёткий проход сам набирает
+        //    сотни строк, и ступень не включалась на настоящем снимке.
+        let fixable: Vec<bool> = typed
+            .iter()
+            .enumerate()
+            .map(|(at, token)| {
+                direct.native_counts[at] == 0 && correction_budget(token) > 0
+            })
+            .collect();
+        if fixable.iter().any(|flag| *flag) {
+            let vocabulary = build_vocabulary(entries, allowed);
+            let mut corrected: Vec<String> = typed.clone();
+            let mut changed = false;
+            for (at, token) in typed.iter().enumerate() {
+                if !fixable[at] {
+                    continue;
+                }
+                if let Some(fixed) = correct_token(token, &vocabulary) {
+                    corrected[at] = fixed;
+                    changed = true;
+                }
             }
-            if let Some(fixed) = correct_token(token, &vocabulary) {
-                corrected[at] = fixed;
-                changed = true;
-            }
-        }
-        if changed {
-            let fixed = run(entries, &corrected, allowed);
-            if !fixed.items.is_empty() {
-                let announce = corrected.join(" ") != typed_joined;
-                let message = if announce {
-                    Corrected::Text(corrected.join(" "))
-                } else {
-                    Corrected::Undefined
-                };
-                return (fixed.items, corrected, message);
+            if changed {
+                let fixed = run(entries, &corrected, allowed);
+                if !fixed.items.is_empty() {
+                    let announce = corrected.join(" ") != typed_joined;
+                    let message = if announce {
+                        Corrected::Text(corrected.join(" "))
+                    } else {
+                        Corrected::Undefined
+                    };
+                    return (fixed.items, corrected, message);
+                }
             }
         }
     }
@@ -1352,8 +1431,9 @@ pub fn rank(entries: Vec<Value>, query: String) -> Result<Value, String> {
 
 use wasm_bindgen::prelude::*;
 
-/// Подготовленный индекс снимка. Строка — `[title, company, city, [tags]]`;
-/// запись на входе одна, на запрос — только текст и маска допустимых строк.
+/// Подготовленный индекс снимка. Строка — `[title, company, city, [tags]]`
+/// или `[title, company, city, [tags], [skills]]`; запись на входе одна, на
+/// запрос — только текст и маска допустимых строк.
 #[wasm_bindgen]
 pub struct SearchEngine {
     rows: Vec<Prepared>,
@@ -1384,7 +1464,19 @@ impl SearchEngine {
                         .collect()
                 })
                 .unwrap_or_default();
-            rows.push(build_row(Value::Null, title, company, city, &tags));
+            // Навыки — необязательное пятое поле: старый индекс из четырёх
+            // элементов остаётся валидным, а карта шлёт пятое, когда файл
+            // `skills.json` догрузился.
+            let skills: Vec<String> = fields
+                .get(4)
+                .and_then(Value::as_array)
+                .map(|list| {
+                    list.iter()
+                        .filter_map(|skill| skill.as_str().map(|text| text.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            rows.push(build_row(Value::Null, title, company, city, &tags, &skills));
         }
         Ok(SearchEngine { rows })
     }

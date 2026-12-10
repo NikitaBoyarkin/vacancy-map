@@ -2,8 +2,11 @@
 
 Вход:  public/assets/vacancies.json   — точки карты (вилки уже приведены к gross)
        public/assets/dynamics.json    — срезы hh (возраст, роли, опыт)
-       data/skills/<дата>.json        — навыки из карточек (если enrich.py прогнан)
+       data/skills/<дата>.json        — навыки из карточек (если enrich.py прогнан);
+                                        берётся самый свежий файл не новее снимка
 Выход: public/assets/eda.json         — квантили, гистограмма, компании, навыки, форматы
+       public/assets/skills.json      — канонические навыки для `/eda/` и сырые
+                                        термины (`terms`) для поиска по карте
 
 Правило выборки: медиана считается только при n >= MIN_MEDIAN, срез не
 публикуется при n < MIN_CELL. Иначе один дорогой «тимлид» рисует график,
@@ -99,6 +102,30 @@ def histogram(values):
 def canonical_skills(names):
     low = " ; ".join(names).lower()
     return [name for name, pattern in SKILL_PATTERNS.items() if pattern.search(low)]
+
+
+def skills_cache(snapshot):
+    """Кэш навыков не новее снимка и его дата: `(cache, дата)` или `(None, None)`.
+
+    `daily.py` каждый день собирает снимок и гоняет `eda.py`, но `enrich.py`
+    (карточки hh → `key_skills`) не запускает: это отдельный краул. Поэтому
+    файла ровно на дату снимка обычно НЕТ, и поиск по названию файла отдавал
+    пустой раздел навыков при живом кэше на день-два старше. Пропуск по id
+    делает старый кэш безопасным: навыки берутся только у вакансий, которые в
+    снимке есть.
+    """
+    if not SKILLS.is_dir():
+        return None, None
+    dated = sorted(
+        (path.stem, path)
+        for path in SKILLS.glob("*.json")
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", path.stem)
+    )
+    usable = [item for item in dated if item[0] <= snapshot]
+    if not usable:
+        return None, None
+    date, path = usable[-1]
+    return json.loads(path.read_text(encoding="utf-8")), date
 
 
 def format_of(workplace):
@@ -417,24 +444,34 @@ def main():
     }
     eda["cities"].sort(key=lambda city: -city["n"])
 
-    skills_path = SKILLS / f"{payload['generated']}.json"
-    cache = (
-        json.loads(skills_path.read_text(encoding="utf-8"))
-        if skills_path.exists()
-        else None
-    )
+    cache, skills_from = skills_cache(payload["generated"])
     eda["skills"] = skills_block(rows, roles, cache)
 
     # Клиентская модель `/eda/` пересчитывает навыки при каждом фильтре, поэтому
     # канонические имена нужны и в браузере. Словарь синонимов живёт в Python:
     # отдаём уже сведённые навыки, а не сырые строки из карточек — второй копии
     # правила «Postgres → PostgreSQL» в TypeScript быть не должно.
+    #
+    # Здесь же лежит единственный ассет с навыками для карты: поиск индексирует
+    # их наравне с подписями, поэтому «airflow», «dbt», «etl» находят вакансии,
+    # где технология названа только в карточке.
     skills_asset = {"generated": payload["generated"], "skills": {}}
+    if skills_from:
+        skills_asset["skillsFrom"] = skills_from
+    terms_asset = {}
     if cache:
         for row in rows:
-            names = canonical_skills(cache.get(str(row["id"]), []))
+            raw = cache.get(str(row["id"]), [])
+            names = canonical_skills(raw)
             if names:
                 skills_asset["skills"][str(row["id"])] = names
+            # Поиск индексирует то, что написал работодатель, а не свёрнутый
+            # словарь: «Jira», «BPMN», «Power Query» в канонический список не
+            # входят, а словом вакансии они остаются. Канонизация живёт для
+            # матрицы навыков, где дубли мешают, а не для поиска.
+            if raw:
+                terms_asset[str(row["id"])] = [name for name in raw if name.strip()]
+    skills_asset["terms"] = terms_asset
     (ASSETS / "skills.json").write_text(
         json.dumps(skills_asset, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",

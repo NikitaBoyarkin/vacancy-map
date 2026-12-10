@@ -83,7 +83,7 @@ const ru = {
   /* ---------- список вакансий ---------- */
   "list.corrected": "Показали по запросу «{query}».",
   "list.emptySearch":
-    "Ничего не нашлось. Ищем по названию, компании, городу, роли, опыту и формату — попробуйте короче.",
+    "Ничего не нашлось. Ищем по названию, компании, городу, роли, опыту, формату и навыкам из карточки — попробуйте короче.",
   "list.emptyFiltered": "Под эти фильтры не подошла ни одна вакансия.",
   "list.reset": "Сбросить фильтры",
   "card.saved": " · отложено",
@@ -211,7 +211,7 @@ const en: Record<keyof typeof ru, string> = {
   /* ---------- job list ---------- */
   "list.corrected": "Showing results for “{query}”.",
   "list.emptySearch":
-    "Nothing found. We search title, company, city, role, experience and work format — try a shorter query.",
+    "Nothing found. We search title, company, city, role, experience, work format and the skills listed in the job — try a shorter query.",
   "list.emptyFiltered": "No job matches these filters.",
   "list.reset": "Reset filters",
   "card.saved": " · saved",

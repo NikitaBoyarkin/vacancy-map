@@ -367,11 +367,17 @@ function zoomToCity(name, animate = true) {
 
 async function boot() {
   try {
-    const [meta, loaded, loadedStats, loadedDynamics, contacts] = await Promise.all([
+    const [meta, loaded, loadedStats, loadedDynamics, loadedSkills, contacts] = await Promise.all([
       fetch(asset("map-meta.json")).then((r) => r.json()),
       fetch(asset("vacancies.json")).then((r) => r.json()),
       fetch(asset("stats.json")).then((r) => r.json()),
       fetch(asset("dynamics.json")).then((r) => r.json()),
+      // Необязательный файл: без навыков карта ищет по заголовку, компании,
+      // городу и подписям — как раньше. Ключи — id вакансий, поэтому старый
+      // файл рядом с новым снимком безопасен: лишние id просто не совпадут.
+      fetch(asset("skills.json"))
+        .then((r) => (r.ok ? r.json() : { terms: {} }))
+        .catch(() => ({ terms: {} })),
       // Необязательный файл: карта без контактов остаётся картой.
       fetch(asset("contacts.json"))
         .then((r) => (r.ok ? r.json() : { companies: {} }))
@@ -417,6 +423,9 @@ async function boot() {
     // `scripts/build_basemap.py`). Это единственное место, где проекция
     // считается один раз на точку, — дальше только умножение на зум.
     const world = projectFrame(meta, { w: 1, h: 1 }).world;
+    // Навыки из карточки — слова, а не подпись строки: в списке и на карточке
+    // их не видно, но поиск по ним идёт («airflow», «dbt», «jira»).
+    const skillTerms = loadedSkills?.terms ?? {};
     // `prepared` — поисковый индекс вакансии, собранный один раз: скоринг идёт
     // на каждый keystroke и не должен стеммить поля заново. Собирается лениво:
     // если поднялся wasm-движок, индекс ему не нужен и загрузка не тратит 60 мс.
@@ -439,6 +448,7 @@ async function boot() {
         workplace: row[10],
         url: row[11],
         published: row[12],
+        skills: skillTerms[String(row[0])] ?? [],
         world: { x: worldX, y: worldY },
       };
       return point;
@@ -694,6 +704,7 @@ function preparePoint(point) {
       company: point.company,
       city: state.cities[point.city][0],
       tags: pointTags(point),
+      skills: point.skills,
     });
   }
   return point.prepared;
@@ -702,7 +713,13 @@ function preparePoint(point) {
 /** Строки индекса в порядке `state.points` — порядок движка и карты один. */
 function engineRows() {
   return state.points.map((point) => {
-    return [point.name, point.company, state.cities[point.city][0], pointTags(point)];
+    return [
+      point.name,
+      point.company,
+      state.cities[point.city][0],
+      pointTags(point),
+      point.skills ?? [],
+    ];
   });
 }
 
@@ -772,6 +789,12 @@ function applyFilters() {
 const SUGGEST_ID = "search-result";
 let suggestItems = [];
 let suggestActive = -1;
+/**
+ * Запрос, по которому список и подвал построены сейчас. Поле обновляет
+ * `state.query` сразу, а пересчёт идёт под дебаунсом 90 мс — без этой отметки
+ * Enter в окне дебаунса открывал вакансию из предыдущего запроса.
+ */
+let renderedQuery = "";
 
 function closeSuggestions() {
   $("search-results").hidden = true;
@@ -849,6 +872,17 @@ function pickSuggestion(point) {
 }
 
 /**
+ * Список и подвал должны описывать тот запрос, который стоит в поле. Поле
+ * обновляет `state.query` сразу, а пересчёт идёт под дебаунсом 90 мс: Enter в
+ * этом окне открывал вакансию из предыдущего запроса, а стрелка ходила по
+ * старым строкам. Перед действием доводим список до текущего текста.
+ */
+function syncSuggestions() {
+  if (renderedQuery === state.query.trim()) return;
+  applyFilters();
+}
+
+/**
  * Пересобирает список совпадений. Открывает его только там, где поиск идёт
  * прямо сейчас, — фокус в поле. Клик по чипу не должен раскрывать список,
  * который читатель закрыл.
@@ -856,6 +890,10 @@ function pickSuggestion(point) {
 function refreshSuggestions() {
   const box = $("search-results");
   const query = state.query.trim();
+  // Пересчёт по тому же запросу (например, догрузился wasm-движок) не должен
+  // сбивать строку, по которой читатель ходит стрелками.
+  const keepActive = renderedQuery === query && !box.hidden ? suggestActive : -1;
+  renderedQuery = query;
   suggestActive = -1;
   // Чистим строки и подвал по отдельности: `textContent` контейнера снёс бы и
   // сам `listbox`, в который ниже кладутся варианты.
@@ -865,12 +903,14 @@ function refreshSuggestions() {
   suggestItems = [];
   $("search").removeAttribute("aria-activedescendant");
   if (!query) {
+    $("search-live").textContent = "";
     closeSuggestions();
     return;
   }
 
   const { shown, more } = suggestions(state.filtered);
   suggestItems = shown;
+  const announce = [];
   if (!shown.length) {
     const empty = document.createElement("p");
     empty.className = "suggest-empty";
@@ -878,6 +918,7 @@ function refreshSuggestions() {
       ? t("search.emptyCorrected", { query: state.corrected })
       : t("search.empty");
     box.append(empty);
+    announce.push(empty.textContent);
   } else {
     shown.forEach((point, index) => list.append(suggestRow(point, index)));
     const foot = document.createElement("div");
@@ -890,6 +931,7 @@ function refreshSuggestions() {
     else parts.push(t("search.found", { count: num(state.filtered.length) }));
     if (more > 0) parts.push(t("search.more", { count: num(more) }));
     left.textContent = parts.join(" · ");
+    announce.push(left.textContent);
     const right = document.createElement("span");
     right.className = "suggest-keys";
     const up = document.createElement("kbd");
@@ -903,8 +945,14 @@ function refreshSuggestions() {
     box.append(foot);
   }
 
-  if (document.activeElement === $("search")) openSuggestions();
-  else closeSuggestions();
+  $("search-live").textContent = announce.join(". ");
+  if (document.activeElement === $("search")) {
+    openSuggestions();
+    // Активная строка пережила пересчёт — вернуть подсветку на неё же.
+    if (keepActive >= 0 && suggestItems.length) {
+      setSuggestActive(Math.min(keepActive, suggestItems.length - 1));
+    }
+  } else closeSuggestions();
 }
 
 /* Совпадение подсвечивается узлами текста, а не HTML: наружу из
@@ -2728,6 +2776,7 @@ function bindUi() {
   // дело, и запрос ещё нужен. Пустой запрос возвращает прежнее поведение —
   // фокус уходит в первую карточку панели.
   $("search").addEventListener("keydown", (event) => {
+    syncSuggestions();
     const open = !$("search-results").hidden;
     if (event.key === "ArrowDown" && state.query.trim()) {
       event.preventDefault();

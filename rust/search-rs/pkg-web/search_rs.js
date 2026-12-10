@@ -1,8 +1,9 @@
 /* @ts-self-types="./search_rs.d.ts" */
 
 /**
- * Подготовленный индекс снимка. Строка — `[title, company, city, [tags]]`;
- * запись на входе одна, на запрос — только текст и маска допустимых строк.
+ * Подготовленный индекс снимка. Строка — `[title, company, city, [tags]]`
+ * или `[title, company, city, [tags], [skills]]`; запись на входе одна, на
+ * запрос — только текст и маска допустимых строк.
  */
 export class SearchEngine {
     __destroy_into_raw() {

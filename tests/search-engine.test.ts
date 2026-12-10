@@ -10,6 +10,7 @@ import { describe, expect, test } from "bun:test";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { prepare, rank } from "../src/lib/search";
+import initWeb, { SearchEngine as WebSearchEngine } from "../rust/search-rs/pkg-web/search_rs.js";
 
 type Snapshot = {
   cities: string[][];
@@ -19,7 +20,21 @@ type Snapshot = {
   vacancies: (string | number)[][];
 };
 
-type EngineRow = [string, string, string, string[]];
+type EngineRow = [string, string, string, string[], string[]];
+
+/** Навыки из карточки: тот же файл, что грузит карта (`terms`, сырые названия). */
+type SkillsAsset = { terms?: Record<string, string[]> };
+
+const skillsAsset: SkillsAsset = (() => {
+  try {
+    return JSON.parse(
+      readFileSync(new URL("../public/assets/skills.json", import.meta.url), "utf8"),
+    ) as SkillsAsset;
+  } catch {
+    return {};
+  }
+})();
+const skillTerms = skillsAsset.terms ?? {};
 
 const snapshot: Snapshot = JSON.parse(
   readFileSync(new URL("../public/assets/vacancies.json", import.meta.url), "utf8"),
@@ -36,6 +51,7 @@ const fields = snapshot.vacancies.map((row) => ({
     row[10] as string,
     (row[9] as number) >= 0 ? snapshot.grades[row[9] as number] : "",
   ].filter(Boolean),
+  skills: skillTerms[String(row[0])] ?? [],
 }));
 
 const prepared = fields.map((row) =>
@@ -44,10 +60,17 @@ const prepared = fields.map((row) =>
     company: row.company,
     city: row.city,
     tags: row.tags,
+    skills: row.skills,
   }),
 );
 
-const rows: EngineRow[] = fields.map((row) => [row.title, row.company, row.city, row.tags]);
+const rows: EngineRow[] = fields.map((row) => [
+  row.title,
+  row.company,
+  row.city,
+  row.tags,
+  row.skills,
+]);
 
 const require = createRequire(import.meta.url);
 const { SearchEngine } = require("../rust/search-rs/pkg/search_rs.js") as {
@@ -123,6 +146,14 @@ const QUERIES = [
   "ЁЛКА",
   "маркетинг и e-commerce",
   "руководитель",
+  // Слова, которые есть только в карточке вакансии (`key_skills`).
+  "airflow",
+  "spark",
+  "dbt",
+  "jira",
+  "tableau",
+  "etl",
+  "a/b тесты",
 ];
 
 const FULL = fields.map((_, index) => index);
@@ -173,5 +204,31 @@ describe("wasm-движок поиска", () => {
   test("пустой запрос возвращает все допустимые строки в исходном порядке", () => {
     const result = JSON.parse(engine.run("", subset(EVEN).mask)) as Result;
     expect(result.order).toEqual(EVEN);
+  });
+});
+
+/**
+ * Браузер грузит `pkg-web/`, а тест выше — `pkg/` (node-таргет). Это разные
+ * сборки одного кода: сломанная или устаревшая браузерная не падала ни одним
+ * тестом. Здесь она поднимается по-настоящему — с явной подгрузкой `.wasm`.
+ */
+describe("браузерная сборка wasm (pkg-web)", () => {
+  test("отвечает так же, как rank, на том же индексе", async () => {
+    const bytes = readFileSync(
+      new URL("../rust/search-rs/pkg-web/search_rs_bg.wasm", import.meta.url),
+    );
+    await initWeb({ module_or_path: new Uint8Array(bytes) });
+    const web = new WebSearchEngine(JSON.stringify(rows));
+    const { entries, mask } = subset(FULL);
+    for (const query of ["аналитик", "airflow", "senior", "аналатик", "спб", "sql"]) {
+      const got = JSON.parse(web.run(query, mask)) as Result;
+      const expected = rank(entries, query);
+      expect(
+        got.order.map((index) => fields[index].id),
+        `${JSON.stringify(query)}: порядок`,
+      ).toEqual(expected.items.map((item) => (item as { id: number }).id));
+      expect(got.tokens, `${JSON.stringify(query)}: токены`).toEqual(expected.tokens);
+      expect(got.corrected, `${JSON.stringify(query)}: corrected`).toEqual(expected.corrected);
+    }
   });
 });

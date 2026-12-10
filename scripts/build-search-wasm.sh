@@ -28,4 +28,12 @@ wasm-bindgen --target web \
 # читает CommonJS-вывод wasm-bindgen как ESM и падает на `exports`.
 printf '{"type":"commonjs"}\n' > pkg/package.json
 
+# Отпечаток исходника в ОБОИХ каталогах. Сборка идёт в два шага, и падение
+# между ними оставляло `pkg/` свежим (тесты зелёные), а `pkg-web/` старым —
+# то есть браузер тихо работал на прошлом ядре. `tests/search-artifacts.test.ts`
+# сверяет отпечатки с `src/port.rs` и падает, если они разошлись.
+stamp="$(shasum -a 256 src/port.rs | cut -d' ' -f1)"
+printf '%s\n' "$stamp" > pkg/.built-from
+printf '%s\n' "$stamp" > pkg-web/.built-from
+
 ls -lh pkg-web/search_rs_bg.wasm

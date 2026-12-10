@@ -1,1 +1,0 @@
-import{n as e}from"./t.D6ZyXhkF.js";import{t}from"./units.D_k5faAY.js";function n(n,r){return e(n,r,t,`unit.companies`)}function r(n,r){return e(n,r,t,`unit.vacancies`)}export{r as n,n as t};

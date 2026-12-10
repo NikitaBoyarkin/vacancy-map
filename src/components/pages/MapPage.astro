@@ -155,6 +155,10 @@ const chips = {
         >
         </div>
       </div>
+      {/* Счёт и «ничего не нашлось» живут вне `listbox`, поэтому скринридер о них
+           не узнаёт сам: это отдельная вежливая область, которую `map.ts`
+           наполняет тем же текстом, что видит глаз. */}
+      <p class="visually-hidden" id="search-live" role="status" aria-live="polite"></p>
     </div>
 
     <span class="counter" id="counter"></span>
