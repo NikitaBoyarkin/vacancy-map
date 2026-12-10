@@ -30,7 +30,6 @@ import {
 import { groupPoints, isGroupKey, isSortKey, sortPoints } from "../lib/sort";
 import { highlightRanges, prepare, rank } from "../lib/search";
 import { nextIndex, optionId, suggestions } from "../lib/search-suggest";
-import { loadSearchEngine } from "../lib/search-engine";
 import {
   MAX_COMPARE,
   MIN_COMPARE,
@@ -367,21 +366,15 @@ function zoomToCity(name, animate = true) {
 
 async function boot() {
   try {
-    const [meta, loaded, loadedStats, loadedDynamics, loadedSkills, contacts] = await Promise.all([
+    // Критический путь — только то, что видно на первом кадре: проекция,
+    // строки снимка и счётчики. Навыки поиска (17,7 КБ gz), контакты компаний
+    // (7,7 КБ) и подложка (41 КБ) приезжают следом: ни марки, ни легенду они
+    // не меняют, а держали карту на надписи «загружаем» вместе с данными.
+    const [meta, loaded, loadedStats, loadedDynamics] = await Promise.all([
       fetch(asset("map-meta.json")).then((r) => r.json()),
       fetch(asset("vacancies.json")).then((r) => r.json()),
       fetch(asset("stats.json")).then((r) => r.json()),
       fetch(asset("dynamics.json")).then((r) => r.json()),
-      // Необязательный файл: без навыков карта ищет по заголовку, компании,
-      // городу и подписям — как раньше. Ключи — id вакансий, поэтому старый
-      // файл рядом с новым снимком безопасен: лишние id просто не совпадут.
-      fetch(asset("skills.json"))
-        .then((r) => (r.ok ? r.json() : { terms: {} }))
-        .catch(() => ({ terms: {} })),
-      // Необязательный файл: карта без контактов остаётся картой.
-      fetch(asset("contacts.json"))
-        .then((r) => (r.ok ? r.json() : { companies: {} }))
-        .catch(() => ({ companies: {} })),
     ]);
     let data = loaded;
     let stats = loadedStats;
@@ -413,7 +406,6 @@ async function boot() {
     if (problems.length) {
       throw new Error(`сверка чисел: ${problems.slice(0, 3).join("; ")}`);
     }
-    contactCompanies = companiesWithContacts(contacts);
     state.meta = meta;
     state.stats = stats;
     state.dynamics = dynamics;
@@ -423,12 +415,11 @@ async function boot() {
     // `scripts/build_basemap.py`). Это единственное место, где проекция
     // считается один раз на точку, — дальше только умножение на зум.
     const world = projectFrame(meta, { w: 1, h: 1 }).world;
-    // Навыки из карточки — слова, а не подпись строки: в списке и на карточке
-    // их не видно, но поиск по ним идёт («airflow», «dbt», «jira»).
-    const skillTerms = loadedSkills?.terms ?? {};
     // `prepared` — поисковый индекс вакансии, собранный один раз: скоринг идёт
     // на каждый keystroke и не должен стеммить поля заново. Собирается лениво:
     // если поднялся wasm-движок, индекс ему не нужен и загрузка не тратит 60 мс.
+    // Навыки из карточки приходят позже (`loadSkills`): их не видно ни в
+    // списке, ни на карточке, но поиск по ним идёт («airflow», «dbt», «jira»).
     state.points = data.vacancies.map((row) => {
       const [worldX, worldY] = world(row[4], row[3]);
       const point = {
@@ -448,7 +439,7 @@ async function boot() {
         workplace: row[10],
         url: row[11],
         published: row[12],
-        skills: skillTerms[String(row[0])] ?? [],
+        skills: [],
         world: { x: worldX, y: worldY },
       };
       return point;
@@ -462,7 +453,6 @@ async function boot() {
     bindLayers();
     fillStats();
     renderSlices();
-    await loadBasemap();
     ensureScene();
     resize();
     ensureZoom();
@@ -472,15 +462,19 @@ async function boot() {
     applyFilters();
     fitMap(false);
     $("status").hidden = true;
+    // Готовность объявляет `draw()` атрибутом `data-rendered` на <html> — это
+    // тот же контракт, что читает внешний гейт рендера. Ниже — всё, без чего
+    // первый кадр возможен, поэтому всё это идёт после него.
     restoreFromUrl();
     openFromHash();
-    // Движок поднимается после первого кадра: пока его нет, поиск считает `rank`,
-    // а когда он готов — тот же запрос пересчитывается уже в wasm.
-    loadSearchEngine(engineRows()).then((engine) => {
-      if (!engine) return;
-      state.engine = engine;
-      applyFilters();
+    // Подложка — первая в очереди после кадра: пока она не встала, карта
+    // показывает точки без контура страны, и на медленной сети этот разрыв
+    // был бы виден секундами. Навыки и движок поиска ждут её: поиск до них
+    // считает `rank`, а география ждать не умеет.
+    paintBasemap().then(() => {
+      loadSkills().then(loadEngine);
     });
+    loadContacts();
   } catch (error) {
     console.error(error);
     document.documentElement.dataset.error = error?.message ?? String(error);
@@ -495,15 +489,69 @@ async function boot() {
   }
 }
 
-async function loadBasemap() {
-  const markup = await fetch(asset("basemap.svg")).then((response) => response.text());
-  const layer = $("basemap");
-  layer.innerHTML = markup;
-  const svg = layer.querySelector("svg");
-  if (svg) {
-    svg.setAttribute("width", String(state.meta.width));
-    svg.setAttribute("height", String(state.meta.height));
+/** Необязательный файл: его отсутствие — не отказ карты. */
+function optionalJson(name, fallback) {
+  return fetch(asset(name))
+    .then((response) => (response.ok ? response.json() : fallback))
+    .catch(() => fallback);
+}
+
+/** Навыки из карточки: видны только поиску, поэтому и приезжают после кадра. */
+async function loadSkills() {
+  const payload = await optionalJson("skills.json", { terms: {} });
+  const terms = payload?.terms ?? {};
+  let gained = false;
+  for (const point of state.points) {
+    const list = terms[String(point.id)];
+    if (!Array.isArray(list) || !list.length) continue;
+    point.skills = list;
+    // Кэш индекса строки собран без навыков — его надо пересобрать.
+    point.prepared = null;
+    gained = true;
   }
+  // Без запроса вид списка не меняется; с запросом навыки могут добавить совпадения.
+  if (gained && state.query.trim()) applyFilters();
+}
+
+/** HR-контакты компаний: бейдж в карточке списка, и только он. */
+async function loadContacts() {
+  const payload = await optionalJson("contacts.json", { companies: {} });
+  contactCompanies = companiesWithContacts(payload);
+  // Список уже нарисован без бейджей — перерисовываем, пока в нём нет фокуса:
+  // молча выдернуть карточку из-под клавиатуры хуже, чем показать бейдж позже.
+  if (!$("list").contains(document.activeElement)) renderList();
+}
+
+/** Движок поиска поднимается последним: до него `rank` считает сам. */
+function loadEngine() {
+  import("../lib/search-engine")
+    .then(({ loadSearchEngine }) => loadSearchEngine(engineRows()))
+    .then((engine) => {
+      if (!engine) return;
+      state.engine = engine;
+      applyFilters();
+    })
+    .catch((error) => console.warn("движок поиска не поднялся:", error));
+}
+
+/** Подложка — не на критическом пути: марки городов рисуются и без берега. */
+function paintBasemap() {
+  return fetch(asset("basemap.svg"))
+    .then((response) => (response.ok ? response.text() : Promise.reject(new Error("basemap"))))
+    .then((markup) => {
+      const layer = $("basemap");
+      layer.innerHTML = markup;
+      const svg = layer.querySelector("svg");
+      if (svg) {
+        svg.setAttribute("width", String(state.meta.width));
+        svg.setAttribute("height", String(state.meta.height));
+      }
+      // Камера уже стоит там, куда её поставил первый кадр: подложка обязана
+      // встать под те же марки, а не под начало координат.
+      if (view) positionBasemap(view);
+      layer.dataset.painted = "1";
+    })
+    .catch((error) => console.warn("подложка не приехала:", error));
 }
 
 /* Подложка остаётся вектором: браузер растеризует её под текущий зум,

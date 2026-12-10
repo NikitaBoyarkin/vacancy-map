@@ -814,14 +814,30 @@ mark {
   overflow: hidden;
 }
 
-/* The land is a pre-rendered SVG moved by a CSS transform, so the browser
-   rasterises the vector at the current zoom: no blur at any magnification, and
-   cheaper than repainting geometry in canvas. */
+/* Подложка приезжает после первого кадра (см. `paintBasemap` в `map.ts`):
+   марки городов уже нарисованы, контур страны догоняет и проявляется, а не
+   появляется рывком. Пока SVG нет — `.basemap` пуст, и виден цвет моря.
+
+   Сама подложка — предрендеренный SVG, который двигается CSS-трансформом:
+   браузер растеризует вектор под текущий зум, поэтому на любом приближении
+   нет мыла, и это дешевле, чем перерисовывать геометрию в canvas. */
 .basemap svg {
   position: absolute;
   top: 0;
   left: 0;
   transform-origin: 0 0;
+  opacity: 0;
+  transition: opacity 260ms ease-out;
+}
+
+.basemap[data-painted] svg {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .basemap svg {
+    transition: none;
+  }
 }
 
 /* `will-change` живет только пока подложку реально тащат (палец на карте или

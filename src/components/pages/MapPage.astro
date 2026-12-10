@@ -63,6 +63,10 @@ const description = t("map.description", {
 const sortRows = sorts(lang);
 const groupRows = groups(lang);
 
+// Те же пути, что собирает `asset()` в `map.ts`: каталог данных не хешируется,
+// поэтому preload в `<head>` и `fetch()` в скрипте указывают на один файл.
+const dataUrl = (name: string) => `${import.meta.env.BASE_URL.replace(/\/?$/, "/")}assets/${name}`;
+
 const chips = {
   exp: ["без опыта", "1–3 года", "3–6 лет", "6+ лет"],
   role: [...ROLES],
@@ -73,6 +77,44 @@ const chips = {
 ---
 
 <Base title={title} description={description} path={lang === "en" ? "/en/" : "/"} {lang} app>
+  {/*
+    Данные снимка — на критическом пути: без них карта остаётся пустым
+    холстом с надписью «загружаем». Браузер узнаёт про них только когда
+    дойдёт до скрипта карты, то есть после разбора всего документа, — поэтому
+    здесь они объявлены заранее и качаются параллельно разбору HTML.
+
+    Чего здесь нет и почему: `skills.json` (поиск по навыкам) и
+    `contacts.json` (бейдж HR в списке) приезжают после первого кадра — 25 КБ
+    gz, которые не меняют ни одной марки; `basemap.svg` (41 КБ) — тоже после
+    кадра, марки городов стоят и без контура страны. Preload каждого из них
+    отнимал полосу у того, что действительно держит кадр.
+
+    `crossorigin` обязателен: `fetch()` в скрипте идёт в CORS-режиме, и без
+    этого атрибута preload не совпадает с настоящим запросом — файл был бы
+    скачан дважды. `as="fetch"` — именно `fetch()`, а не картинка: SVG забирает
+    `paintBasemap()` как текст, а не как изображение.
+  */}
+  <Fragment slot="head">
+    <link rel="preload" as="fetch" href={dataUrl("map-meta.json")} crossorigin />
+    <link rel="preload" as="fetch" href={dataUrl("vacancies.json")} crossorigin />
+    <link rel="preload" as="fetch" href={dataUrl("stats.json")} crossorigin />
+    <link rel="preload" as="fetch" href={dataUrl("dynamics.json")} crossorigin />
+    {/* Подложка объявлена заранее, но с низким приоритетом: браузер качает её
+        параллельно, уступая полосу данным и скрипту, и к первому кадру она
+        уже в пути. Без этой строки на Fast 3G проходило 1,8 с, когда карта
+        стоит точками без контура страны: марки готовы, а берег ещё не начали
+        качать. */}
+    <link rel="preload" as="fetch" href={dataUrl("basemap.svg")} crossorigin fetchpriority="low" />
+
+    {/* Сам скрипт карты — здесь же, а не в конце `<body>`: `type="module"`
+        исполняется после разбора документа, а обнаружен он теперь в первых
+        килобайтах HTML, и чанк карты (39 КБ gzip) качается параллельно с
+        остальным документом, а не после его последнего байта. */}
+    <script>
+      import "../../scripts/map.ts";
+    </script>
+  </Fragment>
+
   <main id="main" class="app" data-snapshot-label={snapshotLabel}>
     <h1 class="visually-hidden">{t("map.heading")}</h1>
 
@@ -540,10 +582,6 @@ const chips = {
     </div>
   </dialog>
   </main>
-
-  <script>
-    import "../../scripts/map.ts";
-  </script>
 
   <style is:global>
   .nojs-index {

@@ -207,6 +207,54 @@ function bindOutbound(): void {
 /* ---------- вход ---------- */
 
 /**
+ * Момент, когда SDK можно грузить, не отнимая канал у страницы.
+ *
+ * `posthog-js` весит ~130 КБ gzip — больше четверти первого экрана. Пока он
+ * качается, карта ждёт те же данные по тому же каналу, и на 3G это стоит
+ * больше секунды до первого кадра (замер: 8,2 с против 6,8 с).
+ *
+ * Карта объявляет себя через `data-rendered` (первый `draw()` в
+ * `src/scripts/map.ts`) или `data-error` (загрузка не удалась); остальные
+ * страницы ждут `load` — там конкурировать не за что, но и влезать в вёрстку
+ * незачем. Обе ветки ограничены сверху: потерять pageview хуже, чем отправить
+ * его на секунду позже. События, случившиеся до старта, не теряются — `capture`
+ * кладёт их в `pending` и досылает после инициализации.
+ */
+function whenPageSettled(): Promise<void> {
+  return new Promise((resolve) => {
+    const root = document.documentElement;
+    const isMap = Boolean(document.getElementById("map"));
+    let observer: MutationObserver | undefined;
+    let done = false;
+    const settle = () => {
+      if (done) return;
+      done = true;
+      observer?.disconnect();
+      resolve();
+    };
+
+    if (!isMap) {
+      if (document.readyState === "complete") setTimeout(settle, 300);
+      else {
+        window.addEventListener("load", () => setTimeout(settle, 300), { once: true });
+        setTimeout(settle, 2500);
+      }
+      return;
+    }
+
+    if (root.dataset.rendered || root.dataset.error) {
+      setTimeout(settle, 0);
+      return;
+    }
+    observer = new MutationObserver(() => {
+      if (root.dataset.rendered || root.dataset.error) settle();
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-rendered", "data-error"] });
+    setTimeout(settle, 8000);
+  });
+}
+
+/**
  * Поднимает PostHog. Без `PUBLIC_POSTHOG_*` в окружении молча выключается:
  * сайт обязан собираться и работать у того, кто клонировал репозиторий без
  * `.env`. Падение SDK (блокировщик, офлайн) тоже не должно ломать страницу.
@@ -214,11 +262,15 @@ function bindOutbound(): void {
 export async function initAnalytics(): Promise<void> {
   if (typeof window === "undefined") return;
 
+  // Клик «Открыть на hh» вешается сразу: делегированный слушатель ничего не
+  // весит, а ждать SDK ради него значило бы терять клики первых секунд.
   bindOutbound();
 
   const key = import.meta.env.PUBLIC_POSTHOG_KEY;
   const host = import.meta.env.PUBLIC_POSTHOG_HOST;
   if (!key || !host) return;
+
+  await whenPageSettled();
 
   try {
     const { default: posthog } = await import("posthog-js");
