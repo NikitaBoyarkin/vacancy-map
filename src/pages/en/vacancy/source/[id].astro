@@ -1,0 +1,16 @@
+---
+/**
+ * `/en/vacancy/source/<id>/` — английская страница вакансии второго источника
+ * (career.avito.com). Русская — `src/pages/vacancy/source/[id].astro`.
+ *
+ * Тело — `src/components/pages/SourceVacancyPage.astro`. Текст объявления
+ * работодателя остаётся русским дословно и на английской странице: это текст
+ * источника, а не наш (`AGENTS.md`, «Описания вакансий»).
+ */
+import SourceVacancyPage from "../../../../components/pages/SourceVacancyPage.astro";
+import { sourceStaticPaths as getStaticPaths } from "../../../../lib/routes";
+
+export { getStaticPaths };
+---
+
+<SourceVacancyPage lang="en" {...Astro.props} />

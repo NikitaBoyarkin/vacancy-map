@@ -36,6 +36,18 @@ describe("pageTypeFromPath", () => {
     expect(pageTypeFromPath("/vacancy-map/404.html", BASE)).toBe("other");
     expect(pageTypeFromPath("/vacancy-map/whatever/deep/", BASE)).toBe("other");
   });
+
+  test("английский префикс не делает раздел «прочим»", () => {
+    // Без срезания `/en/` каждая английская страница уходила бы в `other`,
+    // и сравнить два языка в отчёте было бы нельзя.
+    expect(pageTypeFromPath("/vacancy-map/en/", BASE)).toBe("map");
+    expect(pageTypeFromPath("/vacancy-map/en/eda/", BASE)).toBe("eda");
+    expect(pageTypeFromPath("/vacancy-map/en/city/moskva/", BASE)).toBe("city");
+    expect(pageTypeFromPath("/vacancy-map/en/vacancy/139494876/", BASE)).toBe("vacancy");
+    // Раздел, который начинается с тех же букв, не съедается: `/en…` — это язык,
+    // а `/env…` — обычный путь.
+    expect(pageTypeFromPath("/vacancy-map/environment/", BASE)).toBe("other");
+  });
 });
 
 describe("vacancyIdFromPath", () => {

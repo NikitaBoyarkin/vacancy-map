@@ -1,0 +1,505 @@
+---
+/**
+ * Тело страницы работодателя `/company/<slug>/` на обоих языках.
+ *
+ * Слаг приходит только из `companyIndex` — `company` в данных свободная строка
+ * (310 написаний), и собирать слаг руками нельзя: коллизии разводит `uniqueSlugs`.
+ * Индекс отбрасывает работодателей с `n < 3`, иначе из 310 имён получилось бы
+ * ~250 почти пустых страниц. `getStaticPaths` живёт в `src/lib/routes.ts`
+ * (`companyStaticPaths`) и общий для обоих маршрутов.
+ *
+ * Название работодателя не переводится: это данные объявления. Исключение —
+ * заглушка «Без компании» из `companyIndex()`: пустое поле подписывается нашим
+ * текстом, поэтому у неё есть пара в словаре.
+ */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import {
+  companyIndex,
+  groupBy,
+  rubMids,
+  salaryStats,
+  uniqueSlugs,
+  type Row,
+  ROLES,
+} from "../../lib/aggregates";
+import { money, snapshotDate, stats } from "../../lib/site";
+import { breadcrumbList, organization } from "../../lib/schema";
+import { companyCrumbs } from "../../lib/crumbs";
+import benchmarksFile from "../../data/levels-fyi.json";
+import {
+  benchmarkFor,
+  benchmarkRows,
+  formatComp,
+  levelsLine,
+  locationLabel,
+  type BenchmarksFile,
+  type FamilyKey,
+} from "../../lib/benchmark";
+import { canonicalUrl, href, type Lang } from "../../i18n/lang";
+import { fmtNumber } from "../../i18n/format";
+import { binder } from "../../i18n/t";
+import { company as companyDict } from "../../i18n/dict/company";
+import { cityLabel, experienceLabel, roleLabel } from "../../i18n/vocabulary";
+
+interface Props {
+  company: string;
+  slug: string;
+  lang: Lang;
+}
+
+const { company, slug, lang } = Astro.props;
+const t = binder(lang, companyDict);
+
+const path = lang === "en" ? `/en/company/${slug}/` : `/company/${slug}/`;
+
+const entries = await getCollection("vacancies");
+const all: Row[] = entries.map((entry) => entry.data);
+
+/** То же правило группировки, что в `companyIndex`: пустое имя — «Без компании». */
+const nameOf = (raw: string) => raw.trim() || "Без компании";
+
+/** Подпись работодателя: данные как есть, заглушка пустого поля — из словаря. */
+const companyName = company === "Без компании" ? t("label.noCompany") : company;
+
+const companyRows = all.filter((row) => nameOf(row.company) === company);
+const companyEntries = entries
+  .filter((entry) => nameOf(entry.data.company) === company)
+  .sort((a, b) => b.data.published.localeCompare(a.data.published) || b.data.id - a.data.id);
+
+const n = companyRows.length;
+const mids = rubMids(companyRows);
+const salary = salaryStats(mids);
+const withSalary = mids.length;
+const median = salary?.median ?? null;
+const sharePct = all.length > 0 ? Math.round((n / all.length) * 100) : 0;
+
+const snapshot = stats().generated;
+const snapshotLabel = snapshotDate(lang, snapshot);
+
+// «Свежее 7 дней» — окно из семи календарных дней, включая день снимка:
+// published >= snapshot - 6 дней. Даты в ISO, поэтому сравнение строковое.
+const cutoffDate = new Date(`${snapshot}T00:00:00Z`);
+cutoffDate.setUTCDate(cutoffDate.getUTCDate() - 6);
+const cutoff = cutoffDate.toISOString().slice(0, 10);
+const freshCount = companyRows.filter((row) => row.published >= cutoff).length;
+
+// Внешний ориентир: Levels.fyi привязан к компании по точному алиасу, а не по
+// подстроке — «Газпром нефть» и «Газпром» разные юрлица, и чужая медиана на
+// странице читалась бы как факт об этой компании.
+const benchmarks = benchmarksFile as unknown as BenchmarksFile;
+const bench = benchmarkFor(benchmarks, company);
+const benchRows = bench ? benchmarkRows(benchmarks, bench) : [];
+
+/** Подписи семейств Levels.fyi: ключ словаря на каждое семейство источника. */
+const FAMILY_KEYS: Record<FamilyKey, "bench.family.da" | "bench.family.ds" | "bench.family.pm" | "bench.family.ba"> = {
+  da: "bench.family.da",
+  ds: "bench.family.ds",
+  pm: "bench.family.pm",
+  ba: "bench.family.ba",
+};
+
+/** Ключ словаря раздела: опечатка в имени строки падает `astro check`. */
+type CompanyKey = keyof (typeof companyDict)["ru"];
+
+const mixes: {
+  key: "role" | "experience" | "city";
+  title: CompanyKey;
+  head: CompanyKey;
+  groups: { key: string; n: number; withSalary: number; median: number | null }[];
+}[] = [
+  {
+    key: "role",
+    title: "page.mix.role",
+    head: "page.mix.head.role",
+    groups: groupBy(companyRows, (row) => row.role),
+  },
+  {
+    key: "experience",
+    title: "page.mix.experience",
+    head: "page.mix.head.experience",
+    groups: groupBy(companyRows, (row) => row.experience),
+  },
+  {
+    key: "city",
+    title: "page.mix.city",
+    head: "page.mix.head.city",
+    groups: groupBy(companyRows, (row) => row.city),
+  },
+];
+
+// Похожие работодатели: из того же индекса, что дал страницы, — ссылка обязана
+// вести на существующий адрес. Работодатель попадает в топ, если у него есть
+// хотя бы три вакансии в одной из ролей или одном из городов текущего; сортировка —
+// по числу вакансий, попавших в пересечение.
+const index = companyIndex(all, 60);
+const roleSet = new Set(companyRows.map((row) => row.role));
+const citySet = new Set(companyRows.map((row) => row.city));
+
+const buckets = new Map<string, Row[]>();
+for (const row of all) {
+  const key = nameOf(row.company);
+  const bucket = buckets.get(key);
+  if (bucket) bucket.push(row);
+  else buckets.set(key, [row]);
+}
+
+const peers = index
+  .filter((entry) => entry.slug !== slug)
+  .map((entry) => {
+    const rows = buckets.get(entry.company) ?? [];
+    const byRole = new Map<string, number>();
+    const byCity = new Map<string, number>();
+    let shared = 0;
+    for (const row of rows) {
+      let hit = false;
+      if (roleSet.has(row.role)) {
+        byRole.set(row.role, (byRole.get(row.role) ?? 0) + 1);
+        hit = true;
+      }
+      if (citySet.has(row.city)) {
+        byCity.set(row.city, (byCity.get(row.city) ?? 0) + 1);
+        hit = true;
+      }
+      if (hit) shared += 1;
+    }
+    const maxRole = byRole.size ? Math.max(...byRole.values()) : 0;
+    const maxCity = byCity.size ? Math.max(...byCity.values()) : 0;
+    return { ...entry, shared, maxShared: Math.max(maxRole, maxCity) };
+  })
+  .filter((peer) => peer.maxShared >= 3)
+  .sort((a, b) => b.shared - a.shared || b.n - a.n || a.company.localeCompare(b.company, "ru"))
+  .slice(0, 5);
+
+const moneyLabel = (value: number | null) =>
+  value == null ? t("page.money.few") : money(lang, value);
+
+/** Вилка из frontmatter: валюту не смешиваем, «на руки» помечаем. */
+function forkLabel(row: Row): string {
+  if (row.salaryFrom == null && row.salaryTo == null) return t("fork.none");
+  const currency = row.currency === "RUR" || row.currency == null ? "₽" : row.currency;
+  const parts: string[] = [];
+  if (row.salaryFrom != null) parts.push(t("fork.from", { value: fmtNumber(lang, row.salaryFrom) }));
+  if (row.salaryTo != null) parts.push(t("fork.to", { value: fmtNumber(lang, row.salaryTo) }));
+  const net = row.gross === false ? ` ${t("fork.net")}` : "";
+  return `${parts.join(" ")} ${currency}${net}`;
+}
+
+// ISO-дата в title читалась как служебная строка; в прозе — только человеческая.
+const title = t("page.title", { company: companyName, date: snapshotLabel });
+const description =
+  median == null
+    ? t("page.description.noMedian", {
+        company: companyName,
+        count: n,
+        date: snapshotLabel,
+        withSalary,
+      })
+    : t("page.description", {
+        company: companyName,
+        count: n,
+        date: snapshotLabel,
+        median: money(lang, median),
+        withSalary,
+      });
+
+const roleSlugs = uniqueSlugs([...ROLES]);
+const roleHref = (role: string) => {
+  const roleSlug = roleSlugs.get(role);
+  return roleSlug ? href(lang, `role/${roleSlug}/`) : null;
+};
+
+const crumbs = companyCrumbs(lang, companyName);
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+/** Абсолютный адрес: путь без `base`, но с префиксом языка. */
+const absolute = (target: string) => canonicalUrl(site, `${lang === "en" ? "/en" : ""}${target}`);
+
+const jsonLd = [
+  organization(companyName, canonicalUrl(site, path)),
+  breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
+];
+---
+
+<Base title={title} description={description} path={path} ogType="article" {lang} {jsonLd}>
+  <main id="main" class="page company">
+    <Breadcrumbs items={crumbs} {lang} />
+    <a class="page-back" href={href(lang, "")}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      {t("page.back")}
+    </a>
+
+    <h1>{companyName}</h1>
+    <p class="page-lead">
+      {t("page.lead", { count: n, date: snapshotLabel, share: sharePct })}
+      {
+        median == null
+          ? t("page.lead.noMedian", { withSalary, count: n })
+          : t("page.lead.median", { withSalary, count: n, median: money(lang, median) })
+      }
+    </p>
+
+    <p>
+      <a class="button" href={href(lang, `?q=${encodeURIComponent(company)}`)}>
+        {t("page.button")} <span aria-hidden="true">→</span>
+      </a>
+    </p>
+
+    <div class="card-grid">
+      <div class="card-cell"><b>{n}</b><span>{t("page.card.jobs")}</span></div>
+      <div class="card-cell">
+        <b>{moneyLabel(median)}</b>
+        <span>{t("page.card.median", { withSalary })}</span>
+      </div>
+      <div class="card-cell">
+        <b>{t("page.card.of", { a: withSalary, b: n })}</b>
+        <span>{t("page.card.withSalary")}</span>
+      </div>
+      <div class="card-cell">
+        <b>{t("page.card.of", { a: freshCount, b: n })}</b>
+        <span>{t("page.card.fresh", { date: snapshotDate(lang, cutoff) })}</span>
+      </div>
+    </div>
+
+    {company === "Без компании" && <p class="company-note">{t("page.note.noCompany")}</p>}
+
+    {
+      bench && benchRows.length > 0 && (
+        <section>
+          <h2>{t("bench.title")}</h2>
+          <p class="company-note">{t("bench.note")}</p>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{t("bench.head.role")}</th>
+                <th scope="col">{t("bench.head.comp")}</th>
+                <th scope="col">{t("bench.head.levels")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {benchRows.map((row) => (
+                <tr>
+                  <td>
+                    {t(FAMILY_KEYS[row.key])}
+                    {row.family.location
+                      ? t("bench.location", {
+                          location:
+                            lang === "ru"
+                              ? locationLabel(row.family.location)
+                              : row.family.location,
+                        })
+                      : ''}
+                  </td>
+                  <td>{formatComp(row.family.median, row.family.currency)}</td>
+                  <td>
+                    {row.family.levels.length > 0
+                      ? levelsLine(row.family)
+                      : t("bench.noLevels")}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p class="company-note">
+            {t("bench.source.before")}
+            <a href={bench.url}>{benchmarks.source}</a>{t("bench.source.after", {
+              date: snapshotDate(lang, benchmarks.collected),
+            })}
+          </p>
+        </section>
+      )
+    }
+
+    <section>
+      <h2>{t("page.jobs.title")}</h2>
+      <p class="company-note">{t("page.jobs.note", { count: n })}</p>
+      <ol class="company-vac">
+        {
+          companyEntries.map((entry) => (
+            <li>
+              <a href={href(lang, `vacancy/${entry.data.id}/`)}>{entry.data.title}</a>
+              <span class="company-vac-meta">
+                <time datetime={entry.data.published}>{snapshotDate(lang, entry.data.published)}</time>
+                {' · '}
+                {cityLabel(lang, entry.data.city)}
+                {' · '}
+                {roleHref(entry.data.role) ? (
+                  <a href={roleHref(entry.data.role) as string}>{roleLabel(lang, entry.data.role)}</a>
+                ) : (
+                  roleLabel(lang, entry.data.role)
+                )}
+                {' · '}
+                {forkLabel(entry.data)}
+              </span>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    {
+      mixes.map((mix) => (
+        <section>
+          <h2>{t(mix.title)}</h2>
+          {mix.groups.length ? (
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t(mix.head)}</th>
+                  <th scope="col">{t("table.vacancies")}</th>
+                  <th scope="col">{t("table.withSalary")}</th>
+                  <th scope="col">{t("table.median")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mix.groups.map((group) => (
+                  <tr>
+                    <td>
+                      {mix.key === "role" && roleHref(group.key) ? (
+                        <a href={roleHref(group.key) as string}>{roleLabel(lang, group.key)}</a>
+                      ) : mix.key === "role" ? (
+                        roleLabel(lang, group.key)
+                      ) : mix.key === "experience" ? (
+                        experienceLabel(lang, group.key)
+                      ) : (
+                        cityLabel(lang, group.key)
+                      )}
+                    </td>
+                    <td>{group.n}</td>
+                    <td>{group.withSalary}</td>
+                    <td>{moneyLabel(group.median)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p class="company-note">{t("page.mix.empty")}</p>
+          )}
+        </section>
+      ))
+    }
+
+    <section>
+      <h2>{t("page.peers.title")}</h2>
+      <p class="company-note">{t("page.peers.note")}</p>
+      {
+        peers.length ? (
+          <ul class="company-peers">
+            {peers.map((peer) => (
+              <li>
+                <a href={href(lang, `company/${peer.slug}/`)}>{peer.company}</a>
+                <span>
+                  {t("page.peers.meta", {
+                    n: peer.n,
+                    shared: peer.shared,
+                    median: moneyLabel(peer.median),
+                    withSalary: peer.withSalary,
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="company-note">{t("page.peers.empty")}</p>
+        )
+      }
+    </section>
+
+    <p>
+      <a href={href(lang, "eda/")}>{t("page.footer.eda")}</a> ·{' '}
+      <a href={href(lang, "about/")}>{t("page.footer.about")}</a>
+    </p>
+  </main>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+
+  <style>
+    .company-vac {
+      list-style: none;
+      margin: 0 0 var(--space-6);
+      padding: 0;
+      display: grid;
+      gap: var(--space-3);
+    }
+
+    .company-vac li {
+      display: grid;
+      gap: var(--space-1);
+      padding-bottom: var(--space-3);
+      border-bottom: 1px solid color-mix(in srgb, var(--border-color) 40%, transparent);
+    }
+
+    .company-vac a {
+      color: var(--text-normal);
+      font-weight: 500;
+      text-decoration: none;
+      line-height: 1.3;
+    }
+
+    .company-vac a:hover {
+      color: var(--text-accent);
+      text-decoration: underline;
+    }
+
+    .company-vac-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .company-note {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .company-peers {
+      list-style: none;
+      margin: 0 0 var(--space-6);
+      padding: 0;
+      display: grid;
+      gap: var(--space-2);
+    }
+
+    .company-peers li {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding-bottom: var(--space-2);
+      border-bottom: 1px solid color-mix(in srgb, var(--border-color) 40%, transparent);
+    }
+
+    .company-peers a {
+      color: var(--text-normal);
+      font-weight: 500;
+      text-decoration: none;
+    }
+
+    .company-peers a:hover {
+      color: var(--text-accent);
+      text-decoration: underline;
+    }
+
+    .company-peers span {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 640px) {
+      .company-peers li {
+        flex-direction: column;
+        gap: var(--space-1);
+      }
+
+      .company-peers span {
+        text-align: left;
+      }
+    }
+  </style>
+</Base>

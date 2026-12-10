@@ -1,0 +1,158 @@
+---
+/**
+ * Тело страницы вакансии снимка — `/vacancy/<id>/` и `/en/vacancy/<id>/`.
+ *
+ * Страница живёт двумя файлами-маршрутами, а текст и разметка — здесь, одним
+ * компонентом с `lang`: две копии разошлись бы на первой правке факта.
+ *
+ * Что переводится, а что нет (`AGENTS.md`, «Описания вакансий»):
+ * — заголовок вакансии и название компании остаются как написал работодатель;
+ * — текст объявления (`<slot />`, тело заметки) — дословно по-русски, поэтому
+ *   английская панель описания получает заголовок «Job description (original,
+ *   Russian)» и строку о том, почему он не переведён;
+ * — значения полей (роль, опыт, формат, грейд, город) — подписи данных, они
+ *   переводятся через `src/i18n/vocabulary.ts`.
+ *
+ * Факты — из `.md` коллекции `vacancies`; «похожие» и медиана ступени считает
+ * `src/lib/vacancy-paths.ts` один раз на весь билд, потому что `getCollection`
+ * внутри компонента читал бы коллекцию на каждую вакансию.
+ */
+import { render, type CollectionEntry } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import VacancyNote from "../../components/VacancyNote.astro";
+import type { Cell } from "../../lib/aggregates";
+import type { RelatedItem } from "../../lib/related";
+import { markdownToText, type VacancyDescription } from "../../lib/description";
+import { snapshotDate } from "../../lib/site";
+import { breadcrumbList, jobPosting } from "../../lib/schema";
+import { vacancyCrumbs } from "../../lib/crumbs";
+import { canonicalUrl, href, langPrefix, type Lang } from "../../i18n/lang";
+import { binder } from "../../i18n/t";
+import { fmtCurrency } from "../../i18n/format";
+import { detail } from "../../i18n/dict/detail";
+import { cityLabel, experienceLabel } from "../../i18n/vocabulary";
+
+interface Props {
+  lang: Lang;
+  entry: CollectionEntry<"vacancies">;
+  related: RelatedItem[];
+  /** Ячейка роль×опыт (или ступень fallback), посчитанная в `getStaticPaths`. */
+  cell: Cell | null;
+  /** Ссылки без `base` и без языка: `/company/sber/`. */
+  companyHref: string | null;
+  roleHref: string | null;
+  cityHref: string | null;
+  vacancyDescription: VacancyDescription | null;
+}
+
+const { lang, entry, related, cell, companyHref, roleHref, cityHref, vacancyDescription } = Astro.props;
+const t = binder(lang, detail);
+const data = entry.data;
+const { Content } = await render(entry);
+
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+
+/**
+ * Путь страницы с языком, но без `base`: `<Base>` и `canonicalUrl()` сами
+ * добавляют `/vacancy-map/`, и второй префикс дал бы `/vacancy-map/vacancy-map/`.
+ */
+const pagePath = (rest = "") => `/${langPrefix(lang)}${rest.replace(/^\/+/, "")}`;
+const absolute = (rest: string) => canonicalUrl(site, pagePath(rest));
+
+/** Вилка для `<meta>`: валюта объявления, а не рубль по умолчанию. */
+const amount = (value: number) => fmtCurrency(lang, value, data.currency);
+const salaryRange =
+  data.salaryFrom || data.salaryTo
+    ? [
+        data.salaryFrom ? t("salary.from", { value: amount(data.salaryFrom) }) : "",
+        data.salaryTo ? t("salary.to", { value: amount(data.salaryTo) }) : "",
+      ]
+        .filter(Boolean)
+        .join(" ") +
+      (data.gross === false ? t("salary.tax.net") : data.gross === true ? t("salary.tax.gross") : "")
+    : t("salary.none");
+
+/** `<title>` длиннее ~60 символов поиск обрезает сам, посреди слова. */
+const clamp = (text: string, max: number) =>
+  text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
+
+/** Заголовок вакансии — текст работодателя, он не переводится; город — экзоним. */
+const title = clamp(`${data.title} — ${cityLabel(lang, data.city)}`, 60);
+const description = clamp(
+  t("meta.description", {
+    title: data.title,
+    company: data.company || t("meta.company.none"),
+    city: cityLabel(lang, data.city),
+    salary: salaryRange,
+    experience: experienceLabel(lang, data.experience),
+    date: snapshotDate(lang, data.snapshot),
+  }),
+  155,
+);
+
+// Крошка компании берётся из той же записи, что рендерит страницу, и только
+// если страница компании существует. Без неё крошка остаётся текстом.
+// У вакансии без компании подпись пустая — страница у неё всё равно есть
+// (`bez-kompanii`), и пустая крошка рисовала бы лишний слэш.
+const companyName = data.company.trim() || t("value.company.none");
+const crumbs = vacancyCrumbs(
+  lang,
+  data.title,
+  companyHref ? { name: companyName, href: companyHref } : null,
+);
+
+/** `jobPosting.description` — текст объявления, а не наша служебная строка:
+ *  этого поля ждёт разметка вакансии. Служебная строка остаётся в `<meta>`. */
+const descriptionText = vacancyDescription?.markdown ? markdownToText(vacancyDescription.markdown) : "";
+
+const jobLd = jobPosting(data, absolute(`vacancy/${data.id}/`), descriptionText || description);
+// Английская страница объявляет два языка: оболочка английская, а текст
+// объявления под ней — русский оригинал, и скрывать это в разметке нельзя.
+if (lang === "en") jobLd.inLanguage = ["en", "ru-RU"];
+
+const jsonLd = [
+  jobLd,
+  breadcrumbList(
+    crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) })),
+  ),
+];
+---
+
+<Base
+  {title}
+  {description}
+  path={pagePath(`vacancy/${data.id}/`)}
+  ogImage={`/og/vacancy/${data.id}.png`}
+  ogImageAlt={title}
+  ogType="article"
+  {jsonLd}
+  {lang}
+  analytics={{
+    pageType: "vacancy",
+    vacancyTitle: data.title,
+    vacancyRole: data.role,
+    vacancyCity: data.city,
+    vacancyCompany: data.company,
+  }}
+>
+  <VacancyNote
+    {lang}
+    {data}
+    {related}
+    {cell}
+    {companyHref}
+    {roleHref}
+    {cityHref}
+    {crumbs}
+    {vacancyDescription}
+    backHref={href(lang, `#v=${data.id}`)}
+  >
+    <Content />
+  </VacancyNote>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+</Base>

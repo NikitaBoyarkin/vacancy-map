@@ -1,0 +1,378 @@
+---
+/**
+ * Тело страницы `/company/` на обоих языках: хаб работодателей и доска.
+ *
+ * Хаб, а не список ради списка: без него `/company/<slug>/` недостижим из
+ * навигации. Попадают только работодатели с тремя и более вакансиями — ровно
+ * те, для которых сборка делает страницу.
+ *
+ * Доска: колонки — группы компаний, карточки — сами работодатели. Сервер
+ * отдаёт доску, сгруппированную по числу вакансий, и полный набор карточек;
+ * клиентский скрипт переставляет их между колонками при смене группировки или
+ * сортировки. Число карточек от этого не меняется, ссылки не пересобираются.
+ *
+ * Подписи групп, сортировок и полос приходят из `dict/company.ts` и зависят от
+ * языка: их считают `companyGroups()`, `companySorts()` и `companyBoard()` из
+ * `src/lib/company-board.ts`. Название работодателя — данные и не переводится;
+ * заглушка «Без компании» — наша подпись, поэтому переводится.
+ */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import { companyIndex } from "../../lib/aggregates";
+import {
+  boardCountLabel,
+  companyBoard,
+  companyGroups,
+  companySorts,
+} from "../../lib/company-board";
+import { breadcrumbList, collectionPage } from "../../lib/schema";
+import { sectionCrumbs } from "../../lib/crumbs";
+import { hasSnapshotPair, money, snapshotDate } from "../../lib/site";
+import { canonicalUrl, href, type Lang } from "../../i18n/lang";
+import { binder, plural } from "../../i18n/t";
+import { chrome } from "../../i18n/dict/chrome";
+import { company as companyDict } from "../../i18n/dict/company";
+import { units } from "../../i18n/dict/units";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = binder(lang, companyDict);
+
+const entries = await getCollection("vacancies");
+const rows = entries.map((entry) => entry.data);
+
+const list = companyIndex(rows, 60);
+const snapshotLabel = snapshotDate(lang);
+const hasPair = hasSnapshotPair();
+
+// Дефолт доски: по числу вакансий, внутри полосы — от большего к меньшему.
+const DEFAULT_GROUP = "size";
+const DEFAULT_SORT = "vacancies-desc";
+const groups = companyBoard(list, DEFAULT_GROUP, DEFAULT_SORT, lang);
+
+const title = t("index.title");
+const description = t("index.description");
+
+const total = rows.length;
+const path = lang === "en" ? "/en/company/" : "/company/";
+
+const crumbs = sectionCrumbs(lang, binder(lang, chrome)("nav.company"));
+
+// Индекс — CollectionPage, а не дефолтный `Dataset` из `Base`: `Dataset` честен
+// для карты и `/eda/`, здесь же список работодателей с адресами страниц.
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+/** Абсолютный адрес: путь без `base`, но с префиксом языка. */
+const absolute = (target: string) => canonicalUrl(site, `${lang === "en" ? "/en" : ""}${target}`);
+
+const jsonLd = [
+  collectionPage({
+    name: title,
+    description,
+    url: canonicalUrl(site, path),
+    items: list.map((item) => ({ name: item.company, url: absolute(`/company/${item.slug}/`) })),
+  }),
+  breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
+];
+---
+
+<Base title={title} description={description} path={path} {lang} {jsonLd}>
+  <main id="main" class="page page--wide">
+    <Breadcrumbs items={crumbs} {lang} />
+    <a class="page-back" href={href(lang, "")}>{t("index.back")}</a>
+    <h1>{t("index.h1")}</h1>
+    <p class="page-lead">
+      {
+        t("index.lead", {
+          count: list.length,
+          companies: plural(lang, list.length, units, "unit.employers"),
+          total,
+          date: snapshotLabel,
+        })
+      }<b>n</b>{t("index.lead.after")}
+    </p>
+
+    <p class="company-links">
+      <a href={href(lang, "role/")}>{t("index.links.roles")}</a>
+      {hasPair && <a href={href(lang, "changes/")}>{t("index.links.changes")}</a>}
+    </p>
+
+    <div class="index-tools board-tools">
+      <label class="board-field">
+        <span>{t("index.tools.group")}</span>
+        <select id="company-group">
+          {
+            companyGroups(lang).map((option) => (
+              <option value={option.value} selected={option.value === DEFAULT_GROUP}>
+                {option.label}
+              </option>
+            ))
+          }
+        </select>
+      </label>
+      <label class="board-field">
+        <span>{t("index.tools.sort")}</span>
+        <select id="company-sort">
+          {
+            companySorts(lang).map((option) => (
+              <option value={option.value} selected={option.value === DEFAULT_SORT}>
+                {option.label}
+              </option>
+            ))
+          }
+        </select>
+      </label>
+      <label class="board-field board-field--grow">
+        <span>{t("index.tools.search")}</span>
+        <input
+          id="company-filter"
+          type="search"
+          placeholder={t("index.tools.searchPlaceholder")}
+          aria-label={t("index.tools.searchLabel")}
+          autocomplete="off"
+        />
+      </label>
+      <span class="index-count" id="company-count" aria-live="polite">
+        {t("index.count", { shown: list.length, total: list.length })}
+      </span>
+    </div>
+
+    <div class="board-cols" id="company-board">
+      {
+        groups.map((group) => (
+          <section class="board-col" data-key={group.key}>
+            {group.label && (
+              <header class="board-col-head">
+                <h2>{group.label}</h2>
+                <span class="board-col-count">
+                  {boardCountLabel(lang, group.companies, group.vacancies)}
+                </span>
+              </header>
+            )}
+            <div class="board-col-body">
+              {group.items.map((item) => {
+                const coverage = Math.round((item.withSalary / item.n) * 100);
+                return (
+                  <a
+                    class="company-card"
+                    href={href(lang, `company/${item.slug}/`)}
+                    data-company={item.company}
+                    data-slug={item.slug}
+                    data-n={item.n}
+                    data-salary={item.withSalary}
+                    data-median={item.median ?? ""}
+                  >
+                    <span class="company-card-top">
+                      <span class="company-name">{item.company}</span>
+                      <span
+                        class="company-n"
+                        aria-label={t("index.card.jobs", {
+                          n: item.n,
+                          vacancies: plural(lang, item.n, units, "unit.vacancies"),
+                        })}
+                      >
+                        {item.n}
+                      </span>
+                    </span>
+                    <span class="company-median">
+                      {item.median != null ? money(lang, item.median) : t("index.card.noMedian")}
+                      {item.withSalary > 0 && <span class="company-median-n">n = {item.withSalary}</span>}
+                    </span>
+                    <span
+                      class="company-cover"
+                      role="img"
+                      aria-label={t("index.card.coverage", { coverage })}
+                    >
+                      <span class="company-cover-fill" style={`width:${coverage}%`} />
+                    </span>
+                    <span class="company-cover-label">
+                      {t("index.card.label", { withSalary: item.withSalary, n: item.n })}
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        ))
+      }
+    </div>
+
+    <p class="index-empty" id="company-empty" hidden>{t("index.empty")}</p>
+  </main>
+</Base>
+
+<script>
+  import {
+    boardCountLabel,
+    companyBoard,
+    companySearchIndex,
+    isCompanyGroup,
+    isCompanySort,
+    type CompanyEntry,
+    type CompanyGroupKey,
+    type CompanySortKey,
+  } from "../../lib/company-board";
+  import { rank } from "../../lib/search";
+  import { isLang } from "../../i18n/lang";
+  import { binder } from "../../i18n/t";
+  import { company as companyDict } from "../../i18n/dict/company";
+
+  // Язык страницы знает только документ: у клиентского скрипта нет frontmatter,
+  // а `<html lang>` уже стоит из `Base`. Незнакомое значение — русский, как и в
+  // `langFromPath()`.
+  const lang = isLang(document.documentElement.lang) ? document.documentElement.lang : "ru";
+  const t = binder(lang, companyDict);
+
+  const board = document.querySelector<HTMLElement>("#company-board");
+  const groupSelect = document.querySelector<HTMLSelectElement>("#company-group");
+  const sortSelect = document.querySelector<HTMLSelectElement>("#company-sort");
+  const input = document.querySelector<HTMLInputElement>("#company-filter");
+  const count = document.querySelector<HTMLElement>("#company-count");
+  const empty = document.querySelector<HTMLElement>("#company-empty");
+
+  if (board && groupSelect && sortSelect && input && count && empty) {
+    const cards = [...board.querySelectorAll<HTMLElement>(".company-card")];
+    const total = cards.length;
+
+    // Карточка — единственный источник данных: скрипт не пересобирает разметку,
+    // а переставляет уже отрендеренные узлы, поэтому ссылки и подписи целы.
+    const byEntry = new Map<CompanyEntry, HTMLElement>();
+    const entries = cards.map((card) => {
+      const entry: CompanyEntry = {
+        slug: card.dataset.slug ?? "",
+        company: card.dataset.company ?? "",
+        n: Number(card.dataset.n ?? 0),
+        median: card.dataset.median ? Number(card.dataset.median) : null,
+        withSalary: Number(card.dataset.salary ?? 0),
+        share: 0,
+      };
+      byEntry.set(entry, card);
+      return entry;
+    });
+
+    // Индекс собирается один раз: `prepare` свёртывает регистр и «ё» и стеммит
+    // название работодателя — на каждый keystroke это ни к чему.
+    const index = companySearchIndex(entries);
+    const entryOfCard = new Map(cards.map((card, i) => [card, entries[i]]));
+
+    const applyFilter = () => {
+      // Ранкер карты, а не подстрока: «тинькофф» находит «Т-Банк», «альфабанк»
+      // — «Альфа-Банк», а опечатка не обнуляет доску.
+      const matched = new Set<CompanyEntry>(rank(index, input.value).items);
+      const visible = new Set<HTMLElement>();
+      for (const card of cards) {
+        const entry = entryOfCard.get(card);
+        const show = entry !== undefined && matched.has(entry);
+        card.hidden = !show;
+        if (show) visible.add(card);
+      }
+
+      for (const column of board.querySelectorAll<HTMLElement>(".board-col")) {
+        const shown = [...column.querySelectorAll<HTMLElement>(".company-card")].filter(
+          (card) => !card.hidden,
+        );
+        column.hidden = shown.length === 0;
+        const label = column.querySelector<HTMLElement>(".board-col-count");
+        if (label) {
+          const vacancies = shown.reduce((sum, card) => sum + Number(card.dataset.n ?? 0), 0);
+          label.textContent = boardCountLabel(lang, shown.length, vacancies);
+        }
+      }
+
+      count.textContent = t("index.count", { shown: visible.size, total });
+      empty.hidden = visible.size !== 0;
+    };
+
+    const render = () => {
+      const group = groupSelect.value as CompanyGroupKey;
+      const sort = sortSelect.value as CompanySortKey;
+      const fragment = document.createDocumentFragment();
+
+      for (const bucket of companyBoard(entries, group, sort, lang)) {
+        const column = document.createElement("section");
+        column.className = "board-col";
+        column.dataset.key = bucket.key;
+
+        if (bucket.label) {
+          const head = document.createElement("header");
+          head.className = "board-col-head";
+          const heading = document.createElement("h2");
+          heading.textContent = bucket.label;
+          const label = document.createElement("span");
+          label.className = "board-col-count";
+          label.textContent = boardCountLabel(lang, bucket.companies, bucket.vacancies);
+          head.append(heading, label);
+          column.append(head);
+        }
+
+        const body = document.createElement("div");
+        body.className = "board-col-body";
+        for (const entry of bucket.items) {
+          const card = byEntry.get(entry);
+          if (card) body.append(card);
+        }
+        column.append(body);
+        fragment.append(column);
+      }
+
+      board.replaceChildren(fragment);
+      applyFilter();
+    };
+
+    // Разрез живёт в адресе: ссылкой передаётся и вид доски. Дефолт в URL не
+    // пишется, иначе каждая ссылка на `/company/` обрастает `?g=size&s=…`.
+    const syncUrl = () => {
+      const url = new URL(location.href);
+      const group = groupSelect.value;
+      const sort = sortSelect.value;
+      if (group === "size") url.searchParams.delete("g");
+      else url.searchParams.set("g", group);
+      if (sort === "vacancies-desc") url.searchParams.delete("s");
+      else url.searchParams.set("s", sort);
+      // Текстовый фильтр тоже состояние доски: без него отфильтрованную
+      // страницу нельзя было ни переслать, ни перезагрузить.
+      const filter = input.value.trim();
+      if (!filter) url.searchParams.delete("f");
+      else url.searchParams.set("f", filter);
+      history.replaceState(null, "", url);
+    };
+
+    const fromUrl = (name: string) => new URLSearchParams(location.search).get(name) ?? "";
+    const groupParam = fromUrl("g");
+    const sortParam = fromUrl("s");
+    const filterParam = fromUrl("f");
+    if (isCompanyGroup(groupParam)) groupSelect.value = groupParam;
+    if (isCompanySort(sortParam)) sortSelect.value = sortParam;
+
+    // Первый render приводит серверную разметку к состоянию из адреса: без
+    // параметров он переставляет те же узлы в тот же порядок.
+    render();
+    if (filterParam) {
+      input.value = filterParam;
+      applyFilter();
+    }
+    if (groupParam || sortParam || filterParam) syncUrl();
+
+    groupSelect.addEventListener("change", () => {
+      render();
+      syncUrl();
+    });
+    sortSelect.addEventListener("change", () => {
+      render();
+      syncUrl();
+    });
+
+    input.addEventListener("input", () => {
+      applyFilter();
+      syncUrl();
+    });
+    // Safari очищает `type="search"` крестиком событием `search`, не `input`.
+    input.addEventListener("search", () => {
+      applyFilter();
+      syncUrl();
+    });
+  }
+</script>

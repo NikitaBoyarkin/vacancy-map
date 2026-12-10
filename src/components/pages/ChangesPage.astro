@@ -1,0 +1,620 @@
+---
+/**
+ * `/changes/` — diff двух снимков: dynamics.json history → snapshots/<дата>/raw.
+ *
+ * Тело страницы на двух языках: русский маршрут `src/pages/changes/[...slug].astro`
+ * и английский `src/pages/en/changes/[...slug].astro` — обёртки, `getStaticPaths`
+ * у обоих один (`changesStaticPaths` из `src/lib/routes.ts`). Проза — в
+ * `src/i18n/dict/changes.ts`, числа — из снимка.
+ *
+ * Регистрация маршрута держится на `hasSnapshotPair()`: nav, sitemap и эта
+ * страница спрашивают одну функцию, поэтому «Изменения» в меню не ведут на 404
+ * в день, когда истории остался один снимок.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import SectionTabs from "../../components/SectionTabs.astro";
+import { money, snapshotDate } from "../../lib/site";
+import { companyIndex, ROLES, salaryStats, type Row } from "../../lib/aggregates";
+import { breadcrumbList, itemList, webPage } from "../../lib/schema";
+import { sectionCrumbs } from "../../lib/crumbs";
+import { canonicalUrl, href, type Lang } from "../../i18n/lang";
+import { fmtNumber } from "../../i18n/format";
+import { cityLabel, roleLabel } from "../../i18n/vocabulary";
+import { binder } from "../../i18n/t";
+import { chrome } from "../../i18n/dict/chrome";
+import { changes } from "../../i18n/dict/changes";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = binder(lang, changes);
+const tc = binder(lang, chrome);
+
+const ROOT = process.cwd();
+const SNAP_DIR = path.join(ROOT, "data", "snapshots");
+
+const dynamics = JSON.parse(
+  fs.readFileSync(path.join(ROOT, "public/assets/dynamics.json"), "utf-8"),
+) as { history: [string, number][] };
+
+const history = Array.isArray(dynamics.history) ? dynamics.history : [];
+const pair = history.slice(-2);
+const hasPair = pair.length >= 2;
+const prevIso = hasPair ? pair[0][0] : "";
+const currIso = hasPair ? pair[1][0] : "";
+const prevHh = hasPair ? pair[0][1] : null;
+const currHh = hasPair ? pair[1][1] : null;
+
+type Role = (typeof ROLES)[number];
+
+type SnapRow = {
+  id: number;
+  name: string;
+  company: string;
+  city: string;
+  role: Role;
+  mid: number | null;
+  currency: string | null;
+};
+
+const cleanCity = (value: unknown): string =>
+  typeof value === "string" && value ? value.split("  (")[0].trim() : "";
+
+/**
+ * Что считается вакансией рынка по названию — те же шаблоны, что
+ * `analyst_title` в data/build_web.py. Разъедутся — и страница сравнения
+ * посчитает другой снимок, чем сайт.
+ */
+const ANALYST_TITLE = ["аналит", "analyst", "анализ"];
+const ADJACENT_TITLE = [
+  "bi-разработ",
+  "bi разработ",
+  "bi developer",
+  "bi-developer",
+  "product analytics",
+  "analytics manager",
+  "analytics lead",
+];
+
+function analystTitle(name: string): boolean {
+  const low = name.toLowerCase();
+  return [...ANALYST_TITLE, ...ADJACENT_TITLE].some((term) => low.includes(term));
+}
+
+/** Тот же разбор названия, что `role_of` в data/build_web.py. */
+function roleOf(name: string): Role {
+  const low = name.toLowerCase();
+  if (low.includes("продукт") || low.includes("product")) return "продуктовый";
+  if (
+    low.includes(" bi") ||
+    low.includes("bi-") ||
+    low.startsWith("bi") ||
+    low.includes("веб") ||
+    low.includes("web") ||
+    low.includes("маркетинг")
+  ) {
+    return "BI и веб";
+  }
+  if (low.includes("систем") || low.includes("бизнес")) return "системный";
+  if (low.includes("данн") || low.includes("data")) return "данные";
+  return "другое";
+}
+
+/** Середина вилки, «на руки» → «до НДФЛ». Тот же gross_mid, что build_web.py. */
+function salaryOf(item: Record<string, unknown>): { mid: number | null; currency: string | null } {
+  const from = typeof item.salary_from === "number" ? item.salary_from : null;
+  const to = typeof item.salary_to === "number" ? item.salary_to : null;
+  let mid = from !== null && to !== null ? (from + to) / 2 : from ?? to;
+  if (mid === null) return { mid: null, currency: null };
+  if (item.gross === false) mid = Math.round(mid * 1.13);
+  return { mid, currency: typeof item.currency === "string" ? item.currency : null };
+}
+
+/** Уникальные вакансии снимка: фильтр по имени, дедуп по id, как build_web.py. */
+function loadSnapshot(iso: string): SnapRow[] {
+  if (!iso) return [];
+  const dir = path.join(SNAP_DIR, iso, "raw");
+  if (!fs.existsSync(dir)) return [];
+
+  const seen = new Map<number, SnapRow>();
+  for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".json")).sort()) {
+    const parsed = JSON.parse(fs.readFileSync(path.join(dir, file), "utf-8"));
+    if (!Array.isArray(parsed)) continue;
+    for (const item of parsed) {
+      const id = typeof item.id === "number" ? item.id : null;
+      if (id === null || seen.has(id)) continue;
+      const name = typeof item.name === "string" ? item.name : "";
+      if (!analystTitle(name)) continue;
+      const { mid, currency } = salaryOf(item);
+      seen.set(id, {
+        id,
+        name,
+        company: typeof item.company === "string" ? item.company.trim() : "",
+        city: cleanCity(item.area_name) || cleanCity(item.city) || "Не указан",
+        role: roleOf(name),
+        mid,
+        currency,
+      });
+    }
+  }
+  return [...seen.values()];
+}
+
+const rowsA = loadSnapshot(prevIso);
+const rowsB = loadSnapshot(currIso);
+
+// Ссылка ведёт только туда, где страница правда есть: заметка — для id из
+// коллекции, страница работодателя — для slug из `companyIndex` (n >= 3 и
+// лимит 60). Наборы считаются один раз на билд из коллекции, не из `fs`.
+const entries = await getCollection("vacancies");
+const vacancyIds = new Set(entries.map((entry) => entry.data.id));
+const noteRows: Row[] = entries.map((entry) => entry.data);
+const companySlugByName = new Map(
+  companyIndex(noteRows, 60).map((item) => [item.company, item.slug]),
+);
+
+/** `null` — страницы нет; тогда имя остаётся текстом, а не ссылкой на 404. */
+function companyHref(name: string): string | null {
+  const slug = companySlugByName.get(name);
+  return slug ? href(lang, `company/${slug}/`) : null;
+}
+
+/** Рублёвые вилки — единственная зарплатная ось, как в aggregates.ts. */
+function salaryCell(rows: SnapRow[]): { n: number; median: number | null } {
+  const mids: number[] = [];
+  for (const row of rows) {
+    if (row.currency === "RUR" && row.mid !== null) mids.push(row.mid);
+  }
+  return { n: mids.length, median: salaryStats(mids)?.median ?? null };
+}
+
+const signedNum = (value: number): string =>
+  `${value > 0 ? "+" : value < 0 ? "−" : ""}${fmtNumber(lang, Math.abs(value))}`;
+const signedMoney = (value: number): string =>
+  `${value > 0 ? "+" : value < 0 ? "−" : ""}${money(lang, Math.abs(value))}`;
+const deltaClass = (value: number | null): string =>
+  value === null ? "" : value > 0 ? "is-up" : value < 0 ? "is-down" : "";
+const byName = (a: SnapRow, b: SnapRow) => a.name.localeCompare(b.name, "ru");
+
+/**
+ * Подпись города: экзоним для английской страницы, но не для служебного
+ * «Не указан» — это наш собственный заполнитель, а не название города, и
+ * транслитерация («Ne ukazan») читалась бы как город.
+ */
+const cityText = (city: string): string =>
+  city === "Не указан" ? t("row.cityMissing") : cityLabel(lang, city);
+
+const idsA = new Set(rowsA.map((row) => row.id));
+const idsB = new Set(rowsB.map((row) => row.id));
+const newRows = rowsB.filter((row) => !idsA.has(row.id)).sort(byName);
+const goneRows = rowsA.filter((row) => !idsB.has(row.id)).sort(byName);
+
+const totalA = salaryCell(rowsA);
+const totalB = salaryCell(rowsB);
+const medianDelta =
+  totalA.median !== null && totalB.median !== null ? totalB.median - totalA.median : null;
+
+type Drift = {
+  label: string;
+  nA: number;
+  nB: number;
+  sA: number;
+  sB: number;
+  medA: number | null;
+  medB: number | null;
+  delta: number | null;
+};
+
+function driftOf(a: SnapRow[], b: SnapRow[], label: string): Drift {
+  const sa = salaryCell(a);
+  const sb = salaryCell(b);
+  return {
+    label,
+    nA: a.length,
+    nB: b.length,
+    sA: sa.n,
+    sB: sb.n,
+    medA: sa.median,
+    medB: sb.median,
+    delta: sa.median !== null && sb.median !== null ? sb.median - sa.median : null,
+  };
+}
+
+const roleRows: Drift[] = ROLES.map((role) =>
+  driftOf(
+    rowsA.filter((row) => row.role === role),
+    rowsB.filter((row) => row.role === role),
+    role,
+  ),
+).filter((row) => row.nA > 0 || row.nB > 0);
+
+const cityNames = [...new Set([...rowsA, ...rowsB].map((row) => row.city))];
+const cityRows: Drift[] = cityNames
+  .map((city) =>
+    driftOf(
+      rowsA.filter((row) => row.city === city),
+      rowsB.filter((row) => row.city === city),
+      city,
+    ),
+  )
+  // Срез меньше пяти вакансий не показываем — правило groupBy в aggregates.ts.
+  .filter((row) => Math.max(row.nA, row.nB) >= 5)
+  .sort((a, b) => b.nA + b.nB - (a.nA + a.nB))
+  .slice(0, 8);
+
+type CompanyCount = { name: string; n: number };
+
+function countCompanies(rows: SnapRow[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (row.company) counts.set(row.company, (counts.get(row.company) ?? 0) + 1);
+  }
+  return counts;
+}
+
+const companiesA = countCompanies(rowsA);
+const companiesB = countCompanies(rowsB);
+
+/** Компании, которые есть только в `source`, с числом вакансий. */
+function onlyIn(source: Map<string, number>, other: Map<string, number>): CompanyCount[] {
+  return [...source.keys()]
+    .filter((name) => !other.has(name))
+    .sort((a, b) => (source.get(b) ?? 0) - (source.get(a) ?? 0) || a.localeCompare(b, "ru"))
+    .map((name) => ({ name, n: source.get(name) ?? 0 }));
+}
+
+const entered = onlyIn(companiesB, companiesA);
+const left = onlyIn(companiesA, companiesB);
+
+const prevDate = hasPair ? snapshotDate(lang, prevIso) : "";
+const currDate = hasPair ? snapshotDate(lang, currIso) : "";
+const title = hasPair
+  ? t("meta.title", { prev: prevDate, curr: currDate })
+  : t("meta.titleFallback");
+const description = hasPair
+  ? t("meta.description", { prev: prevDate, curr: currDate })
+  : t("meta.descriptionFallback");
+
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const pagePath = lang === "en" ? "/en/changes/" : "/changes/";
+/** Абсолютный адрес от корня сайта: `absolute("vacancy/12/")` знает про язык. */
+const absolute = (target: string) => canonicalUrl(site, `${lang === "en" ? "/en" : ""}/${target}`);
+
+// `webPage`, а не `Dataset`: страница публикует diff, а не сам набор данных.
+// Второй блок — самодостаточный `ItemList` (свой `@context`): `Base` печатает
+// каждый блок отдельным `<script>`, вложенная форма без контекста не читается.
+const listItems = newRows
+  .filter((row) => vacancyIds.has(row.id))
+  .map((row) => ({ name: row.name, url: absolute(`vacancy/${row.id}/`) }));
+
+const crumbs = sectionCrumbs(lang, tc("nav.changes"));
+const jsonLd = [
+  webPage({ name: title, description, url: canonicalUrl(site, pagePath), lang }),
+  breadcrumbList(
+    crumbs.map((crumb) => ({
+      name: crumb.name,
+      url: crumb.href ? canonicalUrl(site, `${lang === "en" ? "/en" : ""}${crumb.href}`) : undefined,
+    })),
+  ),
+  itemList(listItems),
+];
+
+const vacancyLists = [
+  { title: t("list.new"), rows: newRows },
+  { title: t("list.gone"), rows: goneRows },
+];
+
+const driftTables = [
+  {
+    id: "roles",
+    title: t("roles.title"),
+    keyLabel: t("col.role"),
+    lead: t("roles.lead"),
+    rows: roleRows,
+    // Роль — значение поля hh, город — экзоним: обе подписи идут через
+    // словарь данных, а не через словарь раздела.
+    labelOf: (label: string) => roleLabel(lang, label),
+    source: t("source.roles", { prev: prevIso, curr: currIso }),
+  },
+  {
+    id: "cities",
+    title: t("cities.title"),
+    keyLabel: t("col.city"),
+    lead: t("cities.lead"),
+    rows: cityRows,
+    labelOf: cityText,
+    source: t("source.cities", { prev: prevIso, curr: currIso }),
+  },
+];
+
+/** Вкладки разделов: `id` совпадает с id панели, порядок — порядок чтения. */
+const TABS = [
+  { id: "vacancies", label: t("tab.vacancies") },
+  { id: "roles", label: t("tab.roles") },
+  { id: "cities", label: t("tab.cities") },
+  { id: "employers", label: t("tab.employers") },
+  { id: "source", label: t("tab.source") },
+];
+
+const employerLists = [
+  { title: t("employers.in"), rows: entered },
+  { title: t("employers.out"), rows: left },
+];
+
+const sourceRows: [string, string, string][] = [
+  [t("src.dates"), `${prevIso} → ${currIso}`, t("src.datesOrigin")],
+  [
+    t("src.sample"),
+    `${fmtNumber(lang, rowsA.length)} → ${fmtNumber(lang, rowsB.length)}`,
+    t("src.sampleOrigin"),
+  ],
+  [
+    t("src.hhTotal"),
+    `${fmtNumber(lang, prevHh ?? 0)} → ${fmtNumber(lang, currHh ?? 0)}`,
+    t("src.hhTotalOrigin"),
+  ],
+  [
+    t("src.moved"),
+    `${fmtNumber(lang, newRows.length)} / ${fmtNumber(lang, goneRows.length)}`,
+    t("src.movedOrigin"),
+  ],
+  [t("src.medians"), t("src.mediansValue"), t("src.mediansOrigin")],
+  [
+    t("src.employers"),
+    t("src.employersValue", { in: entered.length, out: left.length }),
+    t("src.employersOrigin"),
+  ],
+];
+---
+
+<Base
+  title={title}
+  description={description}
+  path={pagePath}
+  ogType="article"
+  {lang}
+  {jsonLd}
+>
+  <main id="main" class="page changes">
+    <Breadcrumbs items={crumbs} {lang} />
+    <a class="page-back" href={href(lang, "")}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      {t("page.back")}
+    </a>
+
+    {
+      hasPair ? (
+        <>
+          <h1>{t("page.h1", { prev: prevDate, curr: currDate })}</h1>
+          <p class="page-lead">{t("page.lead")}</p>
+          <p class="changes-note">
+            {t("page.note", {
+              a: fmtNumber(lang, rowsA.length),
+              b: fmtNumber(lang, rowsB.length),
+              hhA: fmtNumber(lang, prevHh ?? 0),
+              hhB: fmtNumber(lang, currHh ?? 0),
+            })}
+          </p>
+
+          <div class="card-grid">
+            <div class="card-cell">
+              <b>{fmtNumber(lang, rowsA.length)} → {fmtNumber(lang, rowsB.length)}</b>
+              <span>{t("card.sample")}</span>
+            </div>
+            <div class="card-cell">
+              <b class="is-up">{signedNum(newRows.length)}</b>
+              <span>{t("card.new")}</span>
+            </div>
+            <div class="card-cell">
+              <b class="is-down">{signedNum(-goneRows.length)}</b>
+              <span>{t("card.gone")}</span>
+            </div>
+            <div class="card-cell">
+              <b class={deltaClass(medianDelta)}>
+                {medianDelta !== null ? signedMoney(medianDelta) : "—"}
+              </b>
+              <span>
+                {t("card.median", {
+                  a: money(lang, totalA.median),
+                  b: money(lang, totalB.median),
+                  nA: totalA.n,
+                  nB: totalB.n,
+                })}
+              </span>
+            </div>
+          </div>
+
+          <SectionTabs label={t("tabs.label")} items={TABS}>
+            <div class="section-panel" id="vacancies" data-tab-panel="vacancies">
+              <section>
+                <h2>{t("vacancies.title")}</h2>
+                <p>{t("vacancies.lead")}</p>
+                {vacancyLists.map((list) => (
+                  <details class="changes-list">
+                    <summary>{list.title} — {list.rows.length}</summary>
+                    <div class="table-scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col">{t("col.vacancy")}</th>
+                            <th scope="col">{t("col.employer")}</th>
+                            <th scope="col">{t("col.city")}</th>
+                            <th scope="col">{t("col.role")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {list.rows.map((row) => (
+                            <tr>
+                              <td class="changes-name">
+                                {vacancyIds.has(row.id) ? (
+                                  <a href={href(lang, `vacancy/${row.id}/`)}>{row.name}</a>
+                                ) : (
+                                  row.name
+                                )}
+                              </td>
+                              <td class="changes-name">
+                                {row.company ? (
+                                  companyHref(row.company) ? (
+                                    <a href={companyHref(row.company) as string}>{row.company}</a>
+                                  ) : (
+                                    row.company
+                                  )
+                                ) : (
+                                  "—"
+                                )}
+                              </td>
+                              <td>{cityText(row.city)}</td>
+                              <td>{roleLabel(lang, row.role)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </details>
+                ))}
+              </section>
+            </div>
+
+            {driftTables.map((table) => (
+              <div class="section-panel" id={table.id} data-tab-panel={table.id}>
+                <section>
+                  <h2>{table.title}</h2>
+                  <p>{table.lead}</p>
+                  <div class="table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">{table.keyLabel}</th>
+                          <th scope="col">{t("col.vacancies")}</th>
+                          <th scope="col">{t("col.ranges")}</th>
+                          <th scope="col">{t("col.median")}</th>
+                          <th scope="col">{t("col.delta")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {table.rows.map((row) => (
+                          <tr>
+                            <td>{table.labelOf(row.label)}</td>
+                            <td>{row.nA} → {row.nB}</td>
+                            <td>{row.sA} → {row.sB}</td>
+                            <td>
+                              {row.medA !== null ? money(lang, row.medA) : t("cell.lowData")} →{" "}
+                              {row.medB !== null ? money(lang, row.medB) : t("cell.lowData")}
+                            </td>
+                            <td class={deltaClass(row.delta)}>
+                              {row.delta !== null ? signedMoney(row.delta) : "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p class="changes-note">{t("source.note", { source: table.source })}</p>
+                </section>
+              </div>
+            ))}
+
+            <div class="section-panel" id="employers" data-tab-panel="employers">
+              <section>
+                <h2>{t("employers.title")}</h2>
+                <p>{t("employers.lead", { in: entered.length, out: left.length })}</p>
+                <div class="changes-cols">
+                  {employerLists.map((list) => (
+                    <div>
+                      <h3 class="changes-h3">{list.title} — {list.rows.length}</h3>
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col">{t("col.employer")}</th>
+                            <th scope="col">{t("col.vacancies")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {list.rows.map((row) => (
+                            <tr>
+                              <td class="changes-name">
+                                {companyHref(row.name) ? (
+                                  <a href={companyHref(row.name) as string}>{row.name}</a>
+                                ) : (
+                                  row.name
+                                )}
+                              </td>
+                              <td>{row.n}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+
+            <div class="section-panel" id="source" data-tab-panel="source">
+              <section>
+                <h2>{t("source.title")}</h2>
+                <div class="table-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("col.metric")}</th>
+                        <th scope="col">{t("col.compare")}</th>
+                        <th scope="col">{t("col.origin")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sourceRows.map(([metric, value, source]) => (
+                        <tr>
+                          <td>{metric}</td>
+                          <td>{value}</td>
+                          <td>{source}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p>
+                  <a href={href(lang, "eda/")}>{t("link.market")}</a> ·{" "}
+                  <a href={href(lang, "about/")}>{t("link.method")}</a>
+                </p>
+              </section>
+            </div>
+          </SectionTabs>
+        </>
+      ) : (
+        <p class="page-lead">{t("page.tooFew")}</p>
+      )
+    }
+  </main>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+
+  <style>
+    /* `.page` в колоночном body схлопывается к min-content без `width`: на
+       узком экране полоса вкладок выпихнула бы страницу за экран. Раскладка
+       вкладок — в `SectionTabs.astro`, ширина нужна именно здесь. */
+    .page.changes{width:100%;max-width:1040px}
+    .changes-note{font-size:.8rem;color:var(--text-muted)}
+    .card-cell b.is-up,td.is-up{color:var(--state-good)}
+    .card-cell b.is-down,td.is-down{color:var(--state-bad)}
+    .changes-name{overflow-wrap:anywhere}
+    .changes-list{margin-bottom:var(--space-4);border-bottom:1px solid var(--border-color)}
+    .changes-list summary{cursor:pointer;padding:var(--space-3) 0;font-weight:600;color:var(--text-normal)}
+    .changes-list summary:hover{color:var(--text-accent)}
+    .changes-list[open] summary{margin-bottom:var(--space-2)}
+    .changes-h3{font-family:var(--font-display);font-size:1.15rem;font-weight:600;margin:var(--space-5) 0 var(--space-3)}
+    .changes-cols{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-5);align-items:start}
+    .changes-cols table{margin-bottom:var(--space-3)}
+    @media(max-width:860px){.changes-cols{grid-template-columns:1fr}}
+  </style>
+</Base>

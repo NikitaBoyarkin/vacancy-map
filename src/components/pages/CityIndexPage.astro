@@ -1,0 +1,135 @@
+---
+/**
+ * Тело страницы `/city/` на обоих языках.
+ *
+ * Маршруты — обёртки (`src/pages/city/index.astro` и
+ * `src/pages/en/city/index.astro`), текст и разметка — здесь, одним компонентом
+ * с `lang`. Причина не в экономии строк: страница держит числа снимка, и две
+ * копии разошлись бы на первом же обновлении — одна получила бы новое число
+ * городов, другая осталась бы с прошлым.
+ *
+ * Названия городов приходят из данных, поэтому подпись считается `cityLabel()`,
+ * а не лежит в тексте: «Москва» на английской странице — Moscow. Единственное
+ * исключение — заглушка «Без города»: её ставит `cityIndex()`, когда поле
+ * пустое, и она переводится как наша подпись.
+ */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import { cityIndex, type Row } from "../../lib/aggregates";
+import { collectionPage, breadcrumbList } from "../../lib/schema";
+import { sectionCrumbs } from "../../lib/crumbs";
+import { money, percent, snapshotDate, stats } from "../../lib/site";
+import { canonicalUrl, href, type Lang } from "../../i18n/lang";
+import { binder, plural } from "../../i18n/t";
+import { chrome } from "../../i18n/dict/chrome";
+import { city as cityDict } from "../../i18n/dict/city";
+import { units } from "../../i18n/dict/units";
+import { cityLabel } from "../../i18n/vocabulary";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = binder(lang, cityDict);
+
+const entries = await getCollection("vacancies");
+const rows: Row[] = entries.map((entry) => entry.data);
+const list = cityIndex(rows);
+
+const snapshot = stats();
+const snapshotLabel = snapshotDate(lang, snapshot.generated);
+
+const title = t("index.title");
+const description = t("index.description");
+
+const crumbs = sectionCrumbs(lang, binder(lang, chrome)("nav.city"));
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const path = lang === "en" ? "/en/city/" : "/city/";
+
+/** Абсолютный адрес страницы языка: путь без `base`, но с префиксом языка. */
+const absolute = (target: string) => canonicalUrl(site, `${lang === "en" ? "/en" : ""}${target}`);
+
+/** Подпись города: экзоним или транслитерация; заглушка пустого поля — из словаря. */
+const cityName = (value: string) =>
+  value === "Без города" ? t("label.noCity") : cityLabel(lang, value);
+
+const jsonLd = [
+  collectionPage({
+    name: title,
+    description,
+    url: canonicalUrl(site, path),
+    items: list.map((city) => ({ name: cityName(city.city), url: absolute(`/city/${city.slug}/`) })),
+  }),
+  breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
+];
+---
+
+<Base title={title} description={description} path={path} {lang} {jsonLd}>
+  <main id="main" class="page">
+    <Breadcrumbs items={crumbs} {lang} />
+    <a class="page-back" href={href(lang, "")}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      {t("index.back")}
+    </a>
+
+    <h1>{t("index.h1")}</h1>
+    <p class="page-lead">
+      {
+        t("index.lead", {
+          count: list.length,
+          cities: plural(lang, list.length, units, "unit.cities"),
+          date: snapshotLabel,
+        })
+      }
+    </p>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{t("index.table.city")}</th>
+            <th scope="col">{t("index.table.vacancies")}</th>
+            <th scope="col">{t("index.table.withSalary")}</th>
+            <th scope="col">{t("index.table.coverage")}</th>
+            <th scope="col">{t("index.table.median")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            list.map((city) => (
+              <tr>
+                <td>
+                  <a href={href(lang, `city/${city.slug}/`)}>{cityName(city.city)}</a>
+                </td>
+                <td>{city.n}</td>
+                <td>{city.withSalary}</td>
+                <td>{percent(city.withSalary, city.n)}%</td>
+                <td>{money(lang, city.median)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <p class="page-note">
+      {t("index.note.before")}
+      <a href={href(lang, "")}>{t("index.note.link")}</a>{t("index.note.after")}
+    </p>
+  </main>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+</Base>
+
+<style>
+  .page-note {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+</style>

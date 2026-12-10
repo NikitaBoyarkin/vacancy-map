@@ -29,10 +29,13 @@ const entries = await getCollection("vacancies");
 
 const pages = Object.fromEntries(
   entries.map(({ data }) => {
+    // Карточка одна на оба языка: заголовок вакансии и название компании —
+    // текст работодателя, он не переводится, значит и подпись вилки остаётся
+    // русской. Английская страница делит ту же картинку.
     const salary =
       data.salaryFrom || data.salaryTo
-        ? `${data.salaryFrom ? `от ${money(data.salaryFrom)}` : ""} ${
-            data.salaryTo ? `до ${money(data.salaryTo)}` : ""
+        ? `${data.salaryFrom ? `от ${money("ru", data.salaryFrom)}` : ""} ${
+            data.salaryTo ? `до ${money("ru", data.salaryTo)}` : ""
           }`.trim()
         : "вилка не указана";
     return [

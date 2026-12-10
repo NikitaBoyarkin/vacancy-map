@@ -1,0 +1,603 @@
+---
+/**
+ * `/vacancy/` — доска вакансий снимка: карточки в колонках-группах.
+ *
+ * До этого адреса не было: из навигации и со страниц сайта попасть в вакансию
+ * можно было только через карту, граф или список «свежих» на странице роли.
+ * Страница отвечает на вопрос «что вообще есть на рынке» без карты и без
+ * фильтров: все объявления снимка, разложенные по группам.
+ *
+ * Одна реализация на два языка: русский маршрут — `src/pages/vacancy/index.astro`,
+ * английский — `src/pages/en/vacancy/index.astro`. Текст — в словаре
+ * `src/i18n/dict/board.ts`, потому что строки доски нужны и клиентскому
+ * скрипту: он пересобирает колонки и подпись счётчика уже в браузере.
+ *
+ * Разделы — те же вкладки, что на `/eda/`, `/graph/` и `/changes/`
+ * (`SectionTabs`): в HTML лежат все панели и якорные ссылки, JS прячет
+ * неактивные, `#fresh` и `#no-salary` открывают нужную. Без JS страница
+ * читается сверху вниз, печать отдаёт все панели.
+ *
+ * Группировки, сортировки и отбор живут в `src/lib/vacancy-board.ts` — чистые
+ * функции, поэтому порядок колонок проверяется bun-тестом, а не глазами.
+ *
+ * Данные объявления остаются как есть на обоих языках: заголовок и название
+ * компании — текст работодателя, город — экзоним из `vocabulary.ts`.
+ */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import SectionTabs from "../../components/SectionTabs.astro";
+import VacancyCard from "../../components/VacancyCard.astro";
+import { collectionPage } from "../../lib/schema";
+import {
+  closedVacancies,
+  externalVacancies,
+  hasSnapshotPair,
+  money,
+  snapshotDate,
+  stats,
+} from "../../lib/site";
+import {
+  FRESH_DAYS,
+  boardCountLabel,
+  compareVacancies,
+  hasSalary,
+  isFresh,
+  vacancyBoard,
+  vacancyGroups,
+  vacancySorts,
+  type VacancyGroupKey,
+  type VacancyItem,
+  type VacancySortKey,
+} from "../../lib/vacancy-board";
+import { canonicalUrl, href, type Lang } from "../../i18n/lang";
+import { binder, plural } from "../../i18n/t";
+import { board } from "../../i18n/dict/board";
+import { units } from "../../i18n/dict/units";
+import { cityLabel, experienceLabel, roleLabel, workplaceLabel } from "../../i18n/vocabulary";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = binder(lang, board);
+
+const snapshot = stats().generated;
+const snapshotLabel = snapshotDate(lang, snapshot);
+
+const entries = await getCollection("vacancies");
+const items: VacancyItem[] = entries.map(({ data }) => ({
+  id: data.id,
+  title: data.title,
+  company: data.company,
+  city: data.city,
+  role: data.role,
+  experience: data.experience,
+  workplace: data.workplace,
+  // Грейд не показан в карточке, но ищется как подпись: на карте он в том же
+  // наборе полей, и «senior» на доске обязан означать то же, что на карте.
+  grade: data.grade,
+  published: data.published,
+  salaryFrom: data.salaryFrom,
+  salaryTo: data.salaryTo,
+  mid: data.mid,
+  currency: data.currency,
+}));
+
+/** Дефолт доски: группа, которая отвечает на вопрос «кто это», и новые первыми. */
+const DEFAULT_GROUP: VacancyGroupKey = "role";
+const DEFAULT_SORT: VacancySortKey = "published-desc";
+const groups = vacancyBoard(items, DEFAULT_GROUP, DEFAULT_SORT, snapshot, lang);
+
+/** «Свежие» и «Без вилки» — срезы того же списка, а не второй источник чисел. */
+const fresh = [...items]
+  .filter((item) => isFresh(item, snapshot))
+  .sort(compareVacancies("published-desc"));
+const noSalary = [...items]
+  .filter((item) => !hasSalary(item))
+  .sort(compareVacancies("published-desc"));
+/** Вилка названа, но не в рублях: в медианы не входит, из панели «без вилки» — тоже. */
+const nonRub = items.filter((item) => item.currency && item.currency !== "RUR").length;
+
+const total = items.length;
+const hasPair = hasSnapshotPair();
+const archive = closedVacancies();
+const external = externalVacancies();
+
+/** «Закрытые»: те же данные снимков, но не текущий рынок — с датами съёмки. */
+const closed = (archive?.items ?? []).map((item) => ({
+  ...item,
+  city: cityLabel(lang, item.city),
+  role: roleLabel(lang, item.role),
+  experience: experienceLabel(lang, item.experience),
+  salary: (() => {
+    if (item.salary_from !== null && item.salary_to !== null) {
+      return `${money(lang, item.salary_from)} – ${money(lang, item.salary_to)}`;
+    }
+    if (item.salary_from !== null) return t("card.from", { money: money(lang, item.salary_from) });
+    if (item.salary_to !== null) return t("card.to", { money: money(lang, item.salary_to) });
+    return t("card.missingSalary");
+  })(),
+  /** «Вилку не назвали» — состояние, а не текст: с ним связан класс карточки. */
+  missing: item.salary_from === null && item.salary_to === null,
+  lastSeen: snapshotDate(lang, item.last_seen),
+  firstSeen: snapshotDate(lang, item.first_seen),
+}));
+
+/** Вкладки: `id` совпадает с id панели, порядок — порядок чтения. */
+const TABS = [
+  { id: "board", label: t("tab.board") },
+  { id: "fresh", label: t("tab.fresh") },
+  { id: "no-salary", label: t("tab.noSalary") },
+  ...(external ? [{ id: "external", label: t("tab.external") }] : []),
+  ...(closed.length > 0 ? [{ id: "closed", label: t("tab.closed") }] : []),
+];
+
+const title = t("meta.title");
+
+const lead = t("page.lead", {
+  count: total,
+  unit: plural(lang, total, units, "unit.vacancies"),
+  date: snapshotLabel,
+});
+
+const description =
+  t("meta.description", {
+    count: total,
+    unit: plural(lang, total, units, "unit.vacancies"),
+    date: snapshotLabel,
+  }) +
+  (closed.length > 0
+    ? t("meta.archive", {
+        count: closed.length,
+        unit: plural(lang, closed.length, units, "unit.closedVacancies"),
+      })
+    : "");
+
+/** Хвосты вводного абзаца: архив и второй источник — по наличию данных. */
+const leadTail = [
+  closed.length > 0
+    ? t("page.leadClosed", {
+        count: closed.length,
+        unit: plural(lang, closed.length, units, "unit.closedVacancies"),
+      })
+    : "",
+  external
+    ? t("page.leadExternal", {
+        count: external.items.length,
+        unit: plural(lang, external.items.length, units, "unit.vacancies"),
+        source: external.source,
+      })
+    : "",
+]
+  .filter(Boolean)
+  .join(" ");
+
+/** «Без вилки»: вторая половина абзаца — про валютные вилки, если они есть. */
+const noSalaryText =
+  t("noSalary.lead", { count: noSalary.length, total }) +
+  (nonRub > 0
+    ? ` ${t("noSalary.otherCurrency", {
+        count: nonRub,
+        unit: plural(lang, nonRub, units, "unit.vacancies"),
+      })}`
+    : "");
+
+// Индекс — CollectionPage, а не дефолтный `Dataset` из `Base`: страница
+// публикует список объявлений, каждое со своим адресом.
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const langPath = lang === "en" ? "/en" : "";
+const absolute = (path: string) => canonicalUrl(site, `${langPath}${path}`);
+
+const jsonLd = collectionPage({
+  name: title,
+  description,
+  url: absolute("/vacancy/"),
+  items: items.map((item) => ({
+    name: `${item.title} — ${item.company || t("card.noCompany")}`,
+    url: absolute(`/vacancy/${item.id}/`),
+  })),
+});
+---
+
+<Base
+  {title}
+  {description}
+  path={lang === "en" ? "/en/vacancy/" : "/vacancy/"}
+  {lang}
+  {jsonLd}
+>
+  <main id="main" class="page page--wide vacancy-index">
+    <a class="page-back" href={href(lang, "")}>{t("link.toMap")}</a>
+    <h1>{t("page.heading")}</h1>
+    <p class="page-lead">{leadTail ? `${lead} ${leadTail}` : lead}</p>
+
+    <p class="company-links">
+      <a href={href(lang, "eda/")}>{t("link.marketAnalysis")}</a>
+      <a href={href(lang, "company/")}>{t("link.companies")}</a>
+      {hasPair && <a href={href(lang, "changes/")}>{t("link.changes")}</a>}
+    </p>
+
+    <SectionTabs label={t("tabs.label")} items={TABS} sticky={false}>
+      {/* Инструменты доски — рядом с вкладками, как фильтры графа: их видит
+          только раздел «Доска», остальные панели — готовые срезы. */}
+      <Fragment slot="side">
+        <div class="vacancy-tools" data-tab-extra="board">
+          <label class="board-field">
+            <span>{t("tools.group")}</span>
+            <select id="vacancy-group">
+              {
+                vacancyGroups(lang).map((option) => (
+                  <option value={option.value} selected={option.value === DEFAULT_GROUP}>
+                    {option.label}
+                  </option>
+                ))
+              }
+            </select>
+          </label>
+          <label class="board-field">
+            <span>{t("tools.sort")}</span>
+            <select id="vacancy-sort">
+              {
+                vacancySorts(lang).map((option) => (
+                  <option value={option.value} selected={option.value === DEFAULT_SORT}>
+                    {option.label}
+                  </option>
+                ))
+              }
+            </select>
+          </label>
+          <label class="board-field">
+            <span>{t("tools.search")}</span>
+            <input
+              id="vacancy-filter"
+              type="search"
+              placeholder={t("tools.searchPlaceholder")}
+              aria-label={t("tools.searchLabel")}
+              autocomplete="off"
+            />
+          </label>
+          <span class="index-count" id="vacancy-count" aria-live="polite">
+            {t("tools.count", { shown: total, total })}
+          </span>
+        </div>
+      </Fragment>
+
+      <div class="section-panel" id="board" data-tab-panel="board">
+        <section>
+          <h2>{t("board.heading")}</h2>
+          <p>{t("board.lead")}</p>
+          <div
+            class="board-cols vacancy-board"
+            id="vacancy-board"
+            data-snapshot={snapshot}
+            data-lang={lang}
+          >
+            {
+              groups.map((group) => (
+                <section class="board-col" data-key={group.key}>
+                  <header class="board-col-head">
+                    <h3>{group.label}</h3>
+                    <span class="board-col-count">{boardCountLabel(lang, group.vacancies)}</span>
+                  </header>
+                  <div class="board-col-body">
+                    {group.items.map((item) => (
+                      <VacancyCard item={item} {lang} />
+                    ))}
+                  </div>
+                </section>
+              ))
+            }
+          </div>
+          <p class="index-empty" id="vacancy-empty" hidden>{t("board.empty")}</p>
+        </section>
+      </div>
+
+      <div class="section-panel" id="fresh" data-tab-panel="fresh">
+        <section>
+          <h2>{t("fresh.heading")}</h2>
+          <p>
+            {
+              t("fresh.lead", {
+                days: FRESH_DAYS,
+                count: fresh.length,
+                unit: plural(lang, fresh.length, units, "unit.vacancies"),
+              })
+            }{" "}{t("fresh.rest")}{" "}<a href={href(lang, "eda/")}>{t("fresh.link")}</a>.
+          </p>
+          {
+            fresh.length > 0 ? (
+              <ul class="vacancy-list">
+                {fresh.map((item) => (
+                  <li>
+                    <VacancyCard item={item} {lang} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="index-empty">{t("fresh.empty")}</p>
+            )
+          }
+        </section>
+      </div>
+
+      <div class="section-panel" id="no-salary" data-tab-panel="no-salary">
+        <section>
+          <h2>{t("noSalary.heading")}</h2>
+          <p>{noSalaryText}</p>
+          {
+            noSalary.length > 0 ? (
+              <ul class="vacancy-list">
+                {noSalary.map((item) => (
+                  <li>
+                    <VacancyCard item={item} {lang} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="index-empty">{t("noSalary.empty")}</p>
+            )
+          }
+        </section>
+      </div>
+      {
+        external && external.items.length > 0 && (
+          <div class="section-panel" id="external" data-tab-panel="external">
+            <section>
+              <h2>{t("external.heading", { source: external.source })}</h2>
+              <p>
+                {t("external.lead", {
+                  count: external.items.length,
+                  unit: plural(lang, external.items.length, units, "unit.vacancies"),
+                  date: snapshotDate(lang, external.generated),
+                })}
+              </p>
+              <ul class="vacancy-list">
+                {external.items.map((item) => (
+                  <li>
+                    <a class="vacancy-card" href={href(lang, `vacancy/source/${item.id}/`)}>
+                      <span class="vacancy-card-top">
+                        <span class="vacancy-title">{item.title}</span>
+                        <span class="vacancy-salary is-missing">{t("external.noSalary")}</span>
+                      </span>
+                      <span class="vacancy-meta">
+                        {[
+                          item.company,
+                          cityLabel(lang, item.city),
+                          workplaceLabel(lang, item.workplace),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                      <span class="vacancy-source">{item.source}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )
+      }
+
+      {
+        closed.length > 0 && (
+          <div class="section-panel" id="closed" data-tab-panel="closed">
+            <section>
+              <h2>{t("closed.heading")}</h2>
+              <p>
+                {t("closed.lead", {
+                  count: closed.length,
+                  unit: plural(lang, closed.length, units, "unit.vacancies"),
+                  first: archive?.first_snapshot ? snapshotDate(lang, archive.first_snapshot) : "",
+                  last: snapshotLabel,
+                })}
+              </p>
+              <ul class="vacancy-list">
+                {closed.map((item) => (
+                  <li>
+                    <a
+                      class="vacancy-card"
+                      href={item.url}
+                      rel="nofollow noopener"
+                      target="_blank"
+                    >
+                      <span class="vacancy-card-top">
+                        <span class="vacancy-title">{item.title}</span>
+                        <span class:list={["vacancy-salary", { "is-missing": item.missing }]}>
+                          {item.salary}
+                        </span>
+                      </span>
+                      <span class="vacancy-meta">
+                        {[item.company || t("card.noCompany"), item.city, item.role, item.experience]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                      <span class="vacancy-source">
+                        {t("closed.seen", { last: item.lastSeen, first: item.firstSeen })}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )
+      }
+    </SectionTabs>
+  </main>
+</Base>
+
+<script>
+  import {
+    boardCountLabel,
+    isVacancyGroup,
+    isVacancySort,
+    vacancyBoard,
+    vacancySearchIndex,
+    type VacancyGroupKey,
+    type VacancyItem,
+    type VacancySortKey,
+  } from "../../lib/vacancy-board";
+  import { rank } from "../../lib/search";
+  import { isLang, type Lang } from "../../i18n/lang";
+  import { binder } from "../../i18n/t";
+  import { board as boardDict } from "../../i18n/dict/board";
+
+  const board = document.querySelector<HTMLElement>("#vacancy-board");
+  const groupSelect = document.querySelector<HTMLSelectElement>("#vacancy-group");
+  const sortSelect = document.querySelector<HTMLSelectElement>("#vacancy-sort");
+  const input = document.querySelector<HTMLInputElement>("#vacancy-filter");
+  const count = document.querySelector<HTMLElement>("#vacancy-count");
+  const empty = document.querySelector<HTMLElement>("#vacancy-empty");
+
+  if (board && groupSelect && sortSelect && input && count && empty) {
+    // Язык приходит из разметки, а не угадывается по адресу: подписи колонок и
+    // счётчика пересобираются здесь, и «12 of 729» не должен стать «12 из 729».
+    const lang: Lang = isLang(board.dataset.lang) ? board.dataset.lang : "ru";
+    const t = binder(lang, boardDict);
+
+    const cards = [...board.querySelectorAll<HTMLElement>(".vacancy-card")];
+    const total = cards.length;
+    const snapshot = board.dataset.snapshot ?? "";
+
+    // Карточка — источник данных: скрипт переставляет уже отрендеренные узлы,
+    // поэтому ссылки, подписи и числа в них не пересобираются.
+    const byEntry = new Map<VacancyItem, HTMLElement>();
+    const num = (value: string | undefined) => (value ? Number(value) : null);
+    const entries = cards.map((card) => {
+      const entry: VacancyItem = {
+        id: Number(card.dataset.id ?? 0),
+        title: card.dataset.title ?? "",
+        company: card.dataset.company ?? "",
+        city: card.dataset.city ?? "",
+        role: (card.dataset.role ?? "другое") as VacancyItem["role"],
+        experience: (card.dataset.experience ?? "без опыта") as VacancyItem["experience"],
+        workplace: card.dataset.workplace ?? "",
+        grade: card.dataset.grade ?? "",
+        published: card.dataset.published ?? "",
+        salaryFrom: num(card.dataset.from),
+        salaryTo: num(card.dataset.to),
+        mid: num(card.dataset.mid),
+        currency: card.dataset.currency || null,
+      };
+      byEntry.set(entry, card);
+      return entry;
+    });
+    // Обратная связка: отбор возвращает элементы, а прятать надо карточки.
+    const entryOfCard = new Map(cards.map((card, i) => [card, entries[i]]));
+
+    // Индекс собирается один раз: `prepare` стеммит поля заголовка, компании и
+    // города, и делать это на каждый keystroke незачем.
+    const index = vacancySearchIndex(entries);
+
+    const applyFilter = () => {
+      // Тем же ранкером, что и на карте: несколько слов, синонимы городов,
+      // транслит, опечатка. Подстрока по склеенной строке давала ноль на
+      // «аналитик москва» и одну запись на «спб».
+      const matched = new Set<VacancyItem>(rank(index, input.value).items);
+      let visible = 0;
+      for (const card of cards) {
+        const entry = entryOfCard.get(card);
+        const show = entry !== undefined && matched.has(entry);
+        card.hidden = !show;
+        if (show) visible += 1;
+      }
+
+      for (const column of board.querySelectorAll<HTMLElement>(".board-col")) {
+        const shown = [...column.querySelectorAll<HTMLElement>(".vacancy-card")].filter(
+          (card) => !card.hidden,
+        );
+        column.hidden = shown.length === 0;
+        const label = column.querySelector<HTMLElement>(".board-col-count");
+        if (label) label.textContent = boardCountLabel(lang, shown.length);
+      }
+
+      count.textContent = t("tools.count", { shown: visible, total });
+      empty.hidden = visible !== 0;
+    };
+
+    const render = () => {
+      const group = groupSelect.value as VacancyGroupKey;
+      const sort = sortSelect.value as VacancySortKey;
+      const fragment = document.createDocumentFragment();
+
+      for (const bucket of vacancyBoard(entries, group, sort, snapshot, lang)) {
+        const column = document.createElement("section");
+        column.className = "board-col";
+        column.dataset.key = bucket.key;
+
+        const head = document.createElement("header");
+        head.className = "board-col-head";
+        const heading = document.createElement("h3");
+        heading.textContent = bucket.label;
+        const label = document.createElement("span");
+        label.className = "board-col-count";
+        label.textContent = boardCountLabel(lang, bucket.vacancies);
+        head.append(heading, label);
+
+        const body = document.createElement("div");
+        body.className = "board-col-body";
+        for (const entry of bucket.items) {
+          const card = byEntry.get(entry);
+          if (card) body.append(card);
+        }
+
+        column.append(head, body);
+        fragment.append(column);
+      }
+
+      board.replaceChildren(fragment);
+      applyFilter();
+    };
+
+    // Разрез живёт в адресе: ссылкой передаётся и вид доски. Дефолт в URL не
+    // пишется, иначе каждая ссылка на `/vacancy/` обрастает `?g=role&s=…`.
+    const syncUrl = () => {
+      const url = new URL(location.href);
+      const group = groupSelect.value;
+      const sort = sortSelect.value;
+      if (group === "role") url.searchParams.delete("g");
+      else url.searchParams.set("g", group);
+      if (sort === "published-desc") url.searchParams.delete("s");
+      else url.searchParams.set("s", sort);
+      const filter = input.value.trim();
+      if (!filter) url.searchParams.delete("f");
+      else url.searchParams.set("f", filter);
+      history.replaceState(null, "", url);
+    };
+
+    const fromUrl = (name: string) => new URLSearchParams(location.search).get(name) ?? "";
+    const groupParam = fromUrl("g");
+    const sortParam = fromUrl("s");
+    const filterParam = fromUrl("f");
+    if (isVacancyGroup(groupParam)) groupSelect.value = groupParam;
+    if (isVacancySort(sortParam)) sortSelect.value = sortParam;
+
+    // Первый render приводит серверную разметку к состоянию из адреса: без
+    // параметров он переставляет те же узлы в тот же порядок.
+    render();
+    if (filterParam) {
+      input.value = filterParam;
+      applyFilter();
+    }
+    if (groupParam || sortParam || filterParam) syncUrl();
+
+    groupSelect.addEventListener("change", () => {
+      render();
+      syncUrl();
+    });
+    sortSelect.addEventListener("change", () => {
+      render();
+      syncUrl();
+    });
+    input.addEventListener("input", () => {
+      applyFilter();
+      syncUrl();
+    });
+    // Safari очищает `type="search"` крестиком событием `search`, не `input`.
+    input.addEventListener("search", () => {
+      applyFilter();
+      syncUrl();
+    });
+  }
+</script>

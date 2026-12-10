@@ -3,58 +3,96 @@
  * 404 — не тупик: поиск уводит на карту с `?q=`, ниже — четыре раздела.
  * Раньше страница была одной кнопкой «Открыть карту» и печатала дефолтную
  * разметку набора данных из `Base.astro`, то есть врала: набора данных здесь нет.
+ *
+ * Страница одна на оба языка: адрес потерянной страницы не говорит, на каком
+ * языке её искали (`/en/vacancy/404/` и `/vacancy/404/` отдают один и тот же
+ * файл), а GitHub Pages не умеет выбирать 404 по префиксу. Поэтому русский
+ * блок идёт первым, английский — сразу под ним, со своим `lang="en"`: так
+ * скринридер читает его английским голосом, а не русским.
+ *
+ * `alternateLinks={false}` — пары «та же страница на другом языке» у ошибки
+ * нет: ссылка вела бы на несуществующий `/en/404`.
  */
 import Base from "../layouts/Base.astro";
 import { webPage } from "../lib/schema";
 import { navItems } from "../lib/site";
+import { href } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { chrome } from "../i18n/dict/chrome";
+import { errorPage } from "../i18n/dict/error";
 
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
-const title = "Страница не найдена — карта вакансий аналитиков";
-const description = "Такой страницы нет. Найдите роль, компанию или вакансию через карту рынка аналитики.";
+const t = binder("ru", chrome);
+const e = binder("ru", errorPage);
+const en = binder("en", errorPage);
+
+const title = e("title");
+const description = e("description");
 
 const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
-const canonical = new URL(`${base}404.html`, site).href;
+const canonical = `${String(site).replace(/\/+$/, "")}${import.meta.env.BASE_URL.replace(/\/$/, "")}/404.html`;
 const jsonLd = webPage({ name: title, description, url: canonical });
-const NAV = navItems();
+const NAV = navItems("ru");
+const NAV_EN = navItems("en");
 ---
 
-<Base {title} {description} path="/404.html" noindex {jsonLd}>
+<Base {title} {description} path="/404.html" noindex alternateLinks={false} {jsonLd}>
   <main id="main" class="page">
-    <h1>Страница не найдена</h1>
-    <p class="page-lead">Такой страницы нет. Карта на месте.</p>
+    <h1>{e("heading")}</h1>
+    <p class="page-lead">{e("lead")}</p>
 
-    <form class="index-tools not-found-search" method="get" action={base} role="search">
-      <label class="visually-hidden" for="not-found-q">Поиск по карте</label>
+    <form class="index-tools not-found-search" method="get" action={href("ru", "")} role="search">
+      <label class="visually-hidden" for="not-found-q">{e("search.label")}</label>
       <input
         id="not-found-q"
         type="search"
         name="q"
-        placeholder="Роль, компания или вакансия"
+        placeholder={e("search.placeholder")}
         autocomplete="off"
       />
-      <button class="button button-accent" type="submit">Найти на карте</button>
+      <button class="button button-accent" type="submit">{e("search.submit")}</button>
     </form>
 
     {/* Список берётся из навигации, а не переписывается руками: раньше здесь
         было 4 раздела из 8, и «Города»/«Граф» на странице ошибки отсутствовали. */}
-    <nav class="not-found-links" aria-label="Разделы сайта">
-      {NAV.map((item) => <a class="button" href={`${base}${item.href}`}>{item.label}</a>)}
+    <nav class="not-found-links" aria-label={t("nav.sections")}>
+      {NAV.map((item) => <a class="button" href={href("ru", item.href)}>{item.label}</a>)}
     </nav>
+
+    {/* Английская половина. `lang="en"` — не украшение: без него скринридер
+        читает английский текст русскими правилами. */}
+    <section class="not-found-lang" lang="en">
+      <h2>{en("heading")}</h2>
+      <p>{en("lead")}</p>
+      <form class="index-tools not-found-search" method="get" action={href("en", "")} role="search">
+        <label class="visually-hidden" for="not-found-q-en">{en("search.label")}</label>
+        <input
+          id="not-found-q-en"
+          type="search"
+          name="q"
+          placeholder={en("search.placeholder")}
+          autocomplete="off"
+        />
+        <button class="button button-accent" type="submit">{en("search.submit")}</button>
+      </form>
+      <nav class="not-found-links" aria-label={t("nav.sections")}>
+        {NAV_EN.map((item) => <a class="button" href={href("en", item.href)}>{item.label}</a>)}
+      </nav>
+    </section>
   </main>
 
   {/* Нативная GET-форма сама кодирует `q`; скрипт нужен, чтобы пустой ввод вёл
       на карту без болтающегося `?q=`, а непустой — с `encodeURIComponent`. */}
   <script is:inline>
     (() => {
-      const form = document.querySelector(".not-found-search");
-      if (!form) return;
-      form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const input = form.querySelector('input[name="q"]');
-        const value = (input?.value ?? "").trim();
-        const action = form.getAttribute("action") || "/";
-        window.location.assign(value ? `${action}?q=${encodeURIComponent(value)}` : action);
-      });
+      for (const form of document.querySelectorAll(".not-found-search")) {
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const input = form.querySelector('input[name="q"]');
+          const value = (input?.value ?? "").trim();
+          const action = form.getAttribute("action") || "/";
+          window.location.assign(value ? `${action}?q=${encodeURIComponent(value)}` : action);
+        });
+      }
     })();
   </script>
 
@@ -72,6 +110,24 @@ const NAV = navItems();
       display: flex;
       flex-wrap: wrap;
       gap: var(--space-2) var(--space-3);
+    }
+
+    /* Английский блок — не «ещё одна страница», а ответ тому, кто пришёл с
+       английского адреса: отделён линией, чтобы не читался как продолжение. */
+    .not-found-lang {
+      margin-top: var(--space-8);
+      padding-top: var(--space-6);
+      border-top: 1px solid var(--border-color);
+    }
+
+    .not-found-lang h2 {
+      font-size: 1.35rem;
+      margin-bottom: var(--space-3);
+    }
+
+    .not-found-lang p {
+      margin-bottom: var(--space-4);
+      color: var(--text-muted);
     }
   </style>
 </Base>

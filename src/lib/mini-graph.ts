@@ -18,6 +18,11 @@
  *     поэтому в раскладке и в подписи это отдельное состояние.
  */
 
+import { mapClient } from "../i18n/dict/mapClient";
+import { units } from "../i18n/dict/units";
+import type { Lang } from "../i18n/lang";
+import { binder, plural } from "../i18n/t";
+
 export type MiniKind = "vacancy" | "role" | "city" | "company";
 
 /** Минимум полей точки, который нужен раскладке. */
@@ -130,16 +135,20 @@ export interface BuildMiniGraphInput {
   readonly roleName: string;
   readonly cityName: string;
   readonly limit?: number;
+  /** Язык подписи хаба и текста для скринридера. По умолчанию русский. */
+  readonly lang?: Lang;
 }
 
 export function buildMiniGraph(input: BuildMiniGraphInput): MiniGraph {
   const { seed, pool, roleName, cityName } = input;
   const limit = input.limit ?? MINI_NEIGHBOURS;
+  const lang: Lang = input.lang ?? "ru";
+  const t = binder(lang, mapClient);
 
   const hubs: { kind: "role" | "city" | "company"; label: string }[] = [
-    { kind: "role", label: shortLabel(roleName || "роль не указана") },
-    { kind: "city", label: shortLabel(cityName || "город не указан") },
-    { kind: "company", label: shortLabel(seed.company.trim() || "без компании") },
+    { kind: "role", label: shortLabel(roleName || t("mini.role.missing")) },
+    { kind: "city", label: shortLabel(cityName || t("mini.city.missing")) },
+    { kind: "company", label: shortLabel(seed.company.trim() || t("mini.company.missing")) },
   ];
 
   const nodes: MiniNode[] = [
@@ -194,14 +203,26 @@ export function buildMiniGraph(input: BuildMiniGraphInput): MiniGraph {
     links.push({ from: entry.reason, to: key, kind: entry.reason });
   });
 
-  const reasonWord = { city: "тот же город и роль", role: "та же роль", company: "та же компания" };
+  const reasonWord = {
+    city: t("mini.reason.city"),
+    role: t("mini.reason.role"),
+    company: t("mini.reason.company"),
+  };
   const reasons = [...new Set(neighbours.map((entry) => reasonWord[entry.reason]))];
   const summary =
-    `Связи вакансии: роль «${roleName || "не указана"}», город ${cityName || "не указан"}, ` +
-    `компания ${seed.company.trim() || "не указана"}. ` +
+    t("mini.summary", {
+      role: roleName || t("mini.absent.role"),
+      city: cityName || t("mini.absent.city"),
+      company: seed.company.trim() || t("mini.absent.company"),
+    }) +
+    " " +
     (neighbours.length
-      ? `Рядом ${neighbours.length} ${plural(neighbours.length, "вакансия", "вакансии", "вакансий")} по связям: ${reasons.join(", ")}.`
-      : "Соседей по этим связям в снимке нет.");
+      ? t("mini.summary.nearby", {
+          count: neighbours.length,
+          unit: plural(lang, neighbours.length, units, "unit.vacancies"),
+          reasons: reasons.join(", "),
+        })
+      : t("mini.summary.alone"));
 
   return {
     width: MINI_WIDTH,
@@ -215,10 +236,4 @@ export function buildMiniGraph(input: BuildMiniGraphInput): MiniGraph {
 
 function round(value: number): number {
   return Math.round(value * 10) / 10;
-}
-
-function plural(n: number, one: string, few: string, many: string): string {
-  if (n % 10 === 1 && n % 100 !== 11) return one;
-  if (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) return few;
-  return many;
 }

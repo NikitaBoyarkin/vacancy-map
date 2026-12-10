@@ -42,6 +42,12 @@ import {
 import { companiesWithContacts } from "../lib/contacts";
 import { buildMiniGraph } from "../lib/mini-graph";
 import { salaryStats } from "../lib/aggregates";
+import { mapClient } from "../i18n/dict/mapClient";
+import { units } from "../i18n/dict/units";
+import { fmtCurrency, fmtMoney, fmtNumber } from "../i18n/format";
+import { langFromPath } from "../i18n/lang";
+import { binder, plural } from "../i18n/t";
+import { cityLabel, experienceLabel, roleLabel, workplaceLabel } from "../i18n/vocabulary";
 import {
   captureFiltersApplied,
   captureVacancyCardOpened,
@@ -78,13 +84,25 @@ addEventListener("unhandledrejection", (event) => {
   const reason = event.reason;
   document.documentElement.dataset.error = String(reason?.message ?? reason);
 });
-const fmt = new Intl.NumberFormat("ru-RU");
+/* Язык страницы берётся из адреса один раз на входе: карта — клиентский
+ * скрипт, у неё нет `lang` из `<Base>`, как у компонента. Дальше только `t`.
+ * В бандл тянется один словарь раздела (`mapClient`) и формы числа (`units`),
+ * а не все строки сайта. */
+const LANG = langFromPath(window.location.pathname);
+const t = binder(LANG, mapClient);
+const num = (value) => fmtNumber(LANG, value);
 // Подпись даты рендерит сервер (`snapshotDate`); клиент её только читает.
 const snapshotLabel = document.querySelector("[data-snapshot-label]")?.getAttribute("data-snapshot-label") ?? "";
-const money = (value) => (value ? fmt.format(Math.round(value)) + "\u00a0₽" : "вилка не указана");
+const money = (value) => (value ? fmtMoney(LANG, value) : t("money.missing"));
 // Валюта приходит в кортеже индексом 15: 1695 EUR не должно печататься как ₽.
-const moneyIn = (value, cur) =>
-  value ? `${fmt.format(Math.round(value))}\u00a0${cur && cur !== "RUR" ? cur : "₽"}` : "вилка не указана";
+const moneyIn = (value, cur) => (value ? fmtCurrency(LANG, value, cur) : t("money.missing"));
+/** Число с существительным: «12 вакансий» / «12 jobs». */
+const vacancies = (count) => `${num(count)} ${plural(LANG, count, units, "unit.vacancies")}`;
+/** Подпись города: значение снимка в языке страницы. Ключ фильтра остаётся русским. */
+const placeName = (name) => cityLabel(LANG, name);
+/** Медиана города словами: «медиана X» или честное «вилку назвали меньше трёх раз». */
+const medianNote = (median) =>
+  median == null ? t("median.noneWhy") : t("median.value", { value: fmtMoney(LANG, median) });
 const mobile = matchMedia("(max-width: 860px)");
 // BASE_URL has no trailing slash on a project page ("/vacancy-map").
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
@@ -170,16 +188,6 @@ function screenOf(lon, lat) {
 function localPoint(event) {
   const rect = mapEl.getBoundingClientRect();
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-}
-
-/** Русская форма числа: «1 вакансия», «2 вакансии», «5 вакансий». */
-function plural(count, one, few, many) {
-  const mod100 = count % 100;
-  const mod10 = count % 10;
-  if (mod100 >= 11 && mod100 <= 14) return many;
-  if (mod10 === 1) return one;
-  if (mod10 >= 2 && mod10 <= 4) return few;
-  return many;
 }
 
 /* ---------- камера: d3.zoom ---------- */
@@ -467,11 +475,11 @@ async function boot() {
     console.error(error);
     document.documentElement.dataset.error = error?.message ?? String(error);
     const status = $("status");
-    status.textContent = "Не удалось загрузить данные карты";
+    status.textContent = t("status.loadFailed");
     const retry = document.createElement("button");
     retry.type = "button";
     retry.className = "text-button";
-    retry.textContent = "Обновить";
+    retry.textContent = t("status.retry");
     retry.addEventListener("click", () => location.reload());
     status.append(retry);
   }
@@ -523,22 +531,27 @@ function buildCitySelect() {
   const select = $("city");
   state.cities
     .slice()
-    .sort((a, b) => a[0].localeCompare(b[0], "ru"))
+    .sort((a, b) => placeName(a[0]).localeCompare(placeName(b[0]), LANG))
     .forEach((city) => {
       const option = document.createElement("option");
       option.value = city[0];
-      option.textContent = `${city[0]} · ${city[3]}`;
+      option.textContent = t("label.count", { name: placeName(city[0]), count: num(city[3]) });
       select.append(option);
     });
 }
 
 function fillStats() {
   const s = state.stats;
-  $("s-total").textContent = fmt.format(s.total);
+  $("s-total").textContent = num(s.total);
   $("s-median").textContent = money(s.median_salary);
   $("s-remote").textContent = s.remote_share + "%";
   $("s-moscow").textContent = s.moscow_share + "%";
-  $("s-note").textContent = `Данные за ${snapshotLabel || s.generated}. Вилку указывают ${s.with_salary} из ${s.total} вакансий — медиана считается только по ним.`;
+  $("s-note").textContent = t("kpi.note", {
+    date: snapshotLabel || s.generated,
+    filled: num(s.with_salary),
+    total: num(s.total),
+    unit: plural(LANG, s.total, units, "unit.vacancies"),
+  });
   // Легенда стоит на домене цветовой шкалы (80к–320к), а не на максимуме
   // видимых городов: иначе подпись обещает диапазон, которого нет.
   persist();
@@ -571,9 +584,10 @@ function renderSlices() {
   const dynamics = state.dynamics;
   if (!dynamics) return;
 
-  $("slices-sub").textContent =
-    `Снимок ${snapshotLabel || dynamics.generated}. Возраст считается по всем открытым вакансиям hh по тем же запросам, ` +
-    `что и карта; медианы — по ${state.stats.with_salary} вакансиям, где указана вилка.`;
+  $("slices-sub").textContent = t("slices.sub", {
+    date: snapshotLabel || dynamics.generated,
+    total: num(state.stats.with_salary),
+  });
 
   const flow = dynamics.flow || [];
   const flowChart = $("flow-chart");
@@ -581,14 +595,16 @@ function renderSlices() {
   const maxShare = Math.max(...flow.map((row) => row.share), 1);
   for (const row of flow) {
     flowChart.append(
-      barRow(row.label, `${fmt.format(row.count)} <small>· ${row.share}%</small>`, row.share / maxShare)
+      barRow(row.label, `${num(row.count)} <small>· ${row.share}%</small>`, row.share / maxShare)
     );
   }
   if (flow.length) {
     const week = flow.slice(0, 3).reduce((sum, row) => sum + row.share, 0);
-    $("flow-note").textContent =
-      `Всего открыто ${fmt.format(dynamics.flowBase)} вакансий. За последнюю неделю опубликовано ${week}%, ` +
-      `остальные висят дольше — рынок обновляется медленно.`;
+    $("flow-note").textContent = t("slices.flow", {
+      total: num(dynamics.flowBase),
+      unit: plural(LANG, dynamics.flowBase, units, "unit.vacancies"),
+      week,
+    });
   }
 
   const maxSalary = Math.max(...(dynamics.roleMedians || []).map((row) => row[2] || 0), 1);
@@ -597,7 +613,7 @@ function renderSlices() {
   for (const [label, count, median] of dynamics.roleMedians || []) {
     if (count < 10) continue;
     roleChart.append(
-      barRow(label, median ? money(median) : "нет вилок", median ? median / maxSalary : 0, "amber")
+      barRow(label, median ? money(median) : t("chart.noSalaries"), median ? median / maxSalary : 0, "amber")
     );
   }
 
@@ -606,7 +622,7 @@ function renderSlices() {
   for (const [label, count, median] of dynamics.expMedians || []) {
     if (!count) continue;
     expChart.append(
-      barRow(label, median ? money(median) : "нет вилок", median ? median / maxSalary : 0, "blue")
+      barRow(label, median ? money(median) : t("chart.noSalaries"), median ? median / maxSalary : 0, "blue")
     );
   }
 
@@ -617,7 +633,7 @@ function renderSlices() {
     chart.textContent = "";
     const max = Math.max(...history.map((row) => row[1] || 0), 1);
     for (const [day, count] of history) {
-      chart.append(barRow(day, fmt.format(count || 0), (count || 0) / max));
+      chart.append(barRow(day, num(count || 0), (count || 0) / max));
     }
   }
 }
@@ -739,7 +755,11 @@ function applyFilters() {
   // Выход из города виден там, где город выбран: иначе на телефоне панель
   // фильтров закрыта и снять `?city=` нечем.
   $("map-exit").hidden = !state.city;
-  $("counter").textContent = `${fmt.format(state.filtered.length)} из ${fmt.format(state.points.length)} вакансий`;
+  $("counter").textContent = t("counter", {
+    shown: num(state.filtered.length),
+    total: num(state.points.length),
+    unit: plural(LANG, state.points.length, units, "unit.vacancies"),
+  });
   state.listLimit = 20;
   renderList();
   refreshSuggestions();
@@ -795,7 +815,7 @@ function suggestRow(point, index) {
   sub.className = "suggest-sub";
   appendMarked(sub, point.company || "—", state.tokens);
   sub.append(" · ");
-  appendMarked(sub, state.cities[point.city][0], state.tokens);
+  appendMarked(sub, placeName(state.cities[point.city][0]), state.tokens);
 
   const pay = document.createElement("span");
   pay.className = "suggest-pay" + (point.mid ? "" : " muted");
@@ -855,8 +875,8 @@ function refreshSuggestions() {
     const empty = document.createElement("p");
     empty.className = "suggest-empty";
     empty.textContent = state.corrected
-      ? `По запросу «${state.corrected}» ничего не нашлось.`
-      : "Ничего не нашлось. Попробуйте другое слово, город или роль.";
+      ? t("search.emptyCorrected", { query: state.corrected })
+      : t("search.empty");
     box.append(empty);
   } else {
     shown.forEach((point, index) => list.append(suggestRow(point, index)));
@@ -866,9 +886,9 @@ function refreshSuggestions() {
     // Подсказка о запросе и остаток живут в одной строке: «правили запрос» и
     // «сколько ещё» — разные ответы на разные вопросы, и оба нужны сразу.
     const parts = [];
-    if (state.corrected) parts.push(`Показали по запросу «${state.corrected}»`);
-    else parts.push(`Найдено ${fmt.format(state.filtered.length)}`);
-    if (more > 0) parts.push(`ещё ${fmt.format(more)}`);
+    if (state.corrected) parts.push(t("search.corrected", { query: state.corrected }));
+    else parts.push(t("search.found", { count: num(state.filtered.length) }));
+    if (more > 0) parts.push(t("search.more", { count: num(more) }));
     left.textContent = parts.join(" · ");
     const right = document.createElement("span");
     right.className = "suggest-keys";
@@ -878,7 +898,7 @@ function refreshSuggestions() {
     down.textContent = "↓";
     const enter = document.createElement("kbd");
     enter.textContent = "↵";
-    right.append(up, down, " выбрать · ", enter, " открыть");
+    right.append(up, down, t("search.keyChoose"), enter, t("search.keyOpen"));
     foot.append(left, right);
     box.append(foot);
   }
@@ -951,13 +971,13 @@ function vacancyCard(point) {
   sub.className = "card-sub";
   appendMarked(sub, point.company || "—", state.tokens);
   sub.append(" · ");
-  appendMarked(sub, state.cities[point.city][0], state.tokens);
-  if (state.saved.has(point.id)) sub.append(" · отложено");
+  appendMarked(sub, placeName(state.cities[point.city][0]), state.tokens);
+  if (state.saved.has(point.id)) sub.append(t("card.saved"));
   if (contactCompanies.has(point.company)) {
     const hr = document.createElement("span");
     hr.className = "card-hr";
     hr.textContent = "HR";
-    hr.title = "У компании есть публичный HR-контакт";
+    hr.title = t("card.hrTitle");
     sub.append(" ", hr);
   }
 
@@ -977,8 +997,8 @@ function groupHeader(group) {
   const meta = document.createElement("span");
   meta.className = "count";
   meta.textContent = group.median
-    ? `${fmt.format(group.items.length)} · ${money(group.median)}`
-    : fmt.format(group.items.length);
+    ? `${num(group.items.length)} · ${money(group.median)}`
+    : num(group.items.length);
   head.append(name, meta);
   return head;
 }
@@ -993,7 +1013,7 @@ function renderList() {
   if (state.corrected) {
     const note = document.createElement("p");
     note.className = "empty";
-    note.textContent = `Показали по запросу «${state.corrected}».`;
+    note.textContent = t("list.corrected", { query: state.corrected });
     list.append(note);
   }
   const groups = groupPoints(state.filtered, state.group, sortContext());
@@ -1014,16 +1034,14 @@ function renderList() {
   if (!state.filtered.length) {
     const empty = document.createElement("p");
     empty.className = "empty";
-    empty.textContent = state.query.trim()
-      ? "Ничего не нашлось. Ищем по названию, компании, городу, роли, опыту и формату — попробуйте короче."
-      : "Под эти фильтры не подошла ни одна вакансия.";
+    empty.textContent = state.query.trim() ? t("list.emptySearch") : t("list.emptyFiltered");
     // У пустого состояния должен быть шаг дальше; на мобиле панель с
     // собственным «Сбросить» закрыта, поэтому кнопка нужна здесь.
     if (hasActiveFilters(state, state.query.trim())) {
       const clear = document.createElement("button");
       clear.type = "button";
       clear.className = "text-button";
-      clear.textContent = "Сбросить фильтры";
+      clear.textContent = t("list.reset");
       clear.addEventListener("click", resetFilters);
       empty.append(" ", clear);
     }
@@ -1031,7 +1049,7 @@ function renderList() {
   }
 
   if (keep) list.querySelector(`[data-id="${keep}"]`)?.focus();
-  $("result-count").textContent = fmt.format(state.filtered.length);
+  $("result-count").textContent = num(state.filtered.length);
   if (!state.filtered.length) $("result-count").textContent = "0";
   $("more").hidden = !truncated;
 }
@@ -1071,7 +1089,7 @@ function markCard(id) {
 }
 
 function tipPay(point) {
-  return point.from || point.to || point.mid ? salarySpan(point) : "вилка не указана";
+  return point.from || point.to || point.mid ? salarySpan(point, LANG) : t("money.missing");
 }
 
 function fillTip(title, meta, pay) {
@@ -1099,14 +1117,16 @@ function placeTip(px, py) {
 function showTip(marker, px, py) {
   if (marker.type === "point") {
     const point = marker.point;
-    fillTip(point.name, `${point.company || "—"} · ${state.cities[point.city][0]}`, tipPay(point));
+    fillTip(
+      point.name,
+      `${point.company || "—"} · ${placeName(state.cities[point.city][0])}`,
+      tipPay(point),
+    );
   } else if (marker.type === "city") {
     fillTip(
-      marker.city.name,
-      `${fmt.format(marker.city.count)} ${plural(marker.city.count, "вакансия", "вакансии", "вакансий")}`,
-      marker.city.median == null
-        ? "медианы нет: вилку назвали меньше трёх раз"
-        : `медиана ${money(marker.city.median)}`
+      placeName(marker.city.name),
+      vacancies(marker.city.count),
+      medianNote(marker.city.median),
     );
   } else {
     const points = marker.points || [];
@@ -1115,11 +1135,11 @@ function showTip(marker, px, py) {
       .filter(Boolean)
       .sort((a, b) => a - b);
     const median = mids.length ? mids[Math.floor(mids.length / 2)] : null;
-    const cityName = points.length ? state.cities[points[0].city][0] : "";
+    const city = points.length ? placeName(state.cities[points[0].city][0]) : "";
     fillTip(
-      `${fmt.format(points.length)} вакансий`,
-      `${cityName} · клик приблизит`,
-      median ? `медиана ${money(median)}` : ""
+      vacancies(points.length),
+      t("tip.clickToZoom", { place: city }),
+      median == null ? "" : medianNote(median),
     );
   }
   placeTip(px, py);
@@ -1128,8 +1148,8 @@ function showTip(marker, px, py) {
 function showPointTip(point) {
   fillTip(
     point.name,
-    `${point.company || "—"} · ${state.cities[point.city][0]}`,
-    tipPay(point)
+    `${point.company || "—"} · ${placeName(state.cities[point.city][0])}`,
+    tipPay(point),
   );
   const [x, y] = screenOf(point.lng, point.lat);
   placeTip(x, y);
@@ -1290,7 +1310,7 @@ function aggregateCities() {
 function cityOrder(cities = aggregateCities()) {
   return cities
     .slice()
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ru"));
+    .sort((a, b) => b.count - a.count || placeName(a.name).localeCompare(placeName(b.name), LANG));
 }
 
 /** Названные города: у них кольцо, подпись и запись в легенде. */
@@ -1353,10 +1373,11 @@ function drawHex(bins) {
 /* ---------- марки: города ---------- */
 
 function cityTitle(city) {
-  const count = `${fmt.format(city.count)} ${plural(city.count, "вакансия", "вакансии", "вакансий")}`;
-  return city.median == null
-    ? `${city.name} · ${count} · медианы нет: вилку назвали меньше трёх раз`
-    : `${city.name} · ${count} · медиана ${money(city.median)}`;
+  return t("city.title", {
+    place: placeName(city.name),
+    count: vacancies(city.count),
+    note: medianNote(city.median),
+  });
 }
 
 /* Плотность: кольцо и подпись — только у названных городов, тихая точка — у
@@ -1500,9 +1521,7 @@ function drawCitySalary(cities) {
         .attr("stroke-width", hot ? 2.5 : null);
       node.select("circle.city-target").attr("r", SALARY_DOT_RADIUS + 4);
       node.select("title").text(
-        city.median == null
-          ? `${city.name} · медианы нет: вилку назвали меньше трёх раз`
-          : `${city.name} · медиана ${money(city.median)}`
+        t("city.salaryTitle", { place: placeName(city.name), note: medianNote(city.median) }),
       );
     });
 }
@@ -1626,11 +1645,11 @@ function drawVacancies(showCities) {
         .attr("font-size", 11)
         .attr("font-weight", 600)
         .attr("fill", "var(--map-label)")
-        .text(marker.cluster ? fmt.format(marker.points.length) : "");
+        .text(marker.cluster ? num(marker.points.length) : "");
       node.select("title").text(
         marker.cluster
-          ? `${fmt.format(marker.points.length)} ${plural(marker.points.length, "вакансия", "вакансии", "вакансий")} · клик приблизит`
-          : `${marker.point.name} · ${marker.point.company || "—"}`
+          ? t("tip.clickToZoom", { place: vacancies(marker.points.length) })
+          : `${marker.point.name} · ${marker.point.company || "—"}`,
       );
     });
 }
@@ -1728,7 +1747,7 @@ function drawDistanceRings(showCities) {
         .attr("y", cy - ring.r - 3)
         .attr("font-size", 10)
         .attr("font-weight", 500)
-        .text(`${ring.km} км`);
+        .text(t("ring.km", { km: ring.km }));
     });
 }
 
@@ -1748,7 +1767,7 @@ function drawLabels(cities, showCities) {
       count: city.count,
       median: city.median,
     })),
-    { width, height, mode: layer, limit: labelLimit(width) }
+    { width, height, mode: layer, limit: labelLimit(width), lang: LANG }
   );
 
   scene.labels
@@ -1790,23 +1809,17 @@ function focusCity(index) {
   if (!order.length) return;
   focusIndex = ((index % order.length) + order.length) % order.length;
   const city = order[focusIndex];
-  const count = `${fmt.format(city.count)} ${plural(city.count, "вакансия", "вакансии", "вакансий")}`;
+  const count = vacancies(city.count);
+  const note = medianNote(city.median);
   const line = $("focus-line");
   if (line) {
     line.textContent = "";
     const name = document.createElement("b");
-    name.textContent = city.name;
-    line.append(
-      name,
-      document.createTextNode(
-        city.median == null
-          ? ` · ${count} · медианы нет: вилку назвали меньше трёх раз`
-          : ` · ${count} · медиана ${money(city.median)}`
-      )
-    );
+    name.textContent = placeName(city.name);
+    line.append(name, document.createTextNode(t("focus.note", { count, note })));
     line.hidden = false;
   }
-  $("live").textContent = `${city.name}: ${count}`;
+  $("live").textContent = t("live.city", { place: placeName(city.name), count });
   requestDraw();
 }
 
@@ -1962,13 +1975,13 @@ function drawInset(cities) {
     .attr("class", "inset-title")
     .attr("x", box.x + 10)
     .attr("y", box.y + 20)
-    .text(`${target.name} · ${fmt.format(target.count)}`);
+    .text(t("label.count", { name: placeName(target.name), count: num(target.count) }));
   group
     .append("text")
     .attr("class", "inset-sub")
     .attr("x", box.x + 10)
     .attr("y", box.y + 33)
-    .text("точки — вакансии hh, не офисы");
+    .text(t("inset.note"));
   group
     .append("rect")
     .attr("class", "inset-outline")
@@ -2052,7 +2065,7 @@ function fillLegend(cities, peak) {
   }
 
   const max = $("legend-max");
-  if (max) max.textContent = fmt.format(peak);
+  if (max) max.textContent = num(peak);
 
   const alpha = $("legend-alpha");
   if (alpha) {
@@ -2103,15 +2116,13 @@ function draw() {
 /* ---------- слои ---------- */
 
 const LAYER_NOTE = {
-  density:
-    "Слой «плотность»: сетка считает, сколько вакансий попало в ячейку, кольца — города, радиус — число вакансий; у Москвы он упирается в предел и помечен пунктиром.",
-  salary:
-    "Слой «вилка»: цвет — медианная вилка города, полый кружок — вилку назвали меньше трёх раз, медианы нет.",
+  density: "layer.density.note",
+  salary: "layer.salary.note",
 };
 
 const LAYER_LIVE = {
-  density: "Слой «плотность»: города, кольца и сетка вакансий",
-  salary: "Слой «вилка»: цвет кружка — медианная вилка города, полый — медианы нет",
+  density: "layer.density.live",
+  salary: "layer.salary.live",
 };
 
 function setLayer(layer, announce = true) {
@@ -2121,17 +2132,12 @@ function setLayer(layer, announce = true) {
   for (const button of document.querySelectorAll(".layers button")) {
     button.setAttribute("aria-pressed", String(button.dataset.layer === next));
   }
-  mapEl.setAttribute(
-    "aria-label",
-    next === "salary"
-      ? "Карта вакансий в слое вилки: цвет — медианная вилка города, полый кружок — медианы нет"
-      : "Карта вакансий в слое плотности: сетка вакансий, кольца городов, размер — число вакансий"
-  );
+  mapEl.setAttribute("aria-label", t(next === "salary" ? "aria.salary" : "aria.density"));
   const note = $("layer-note");
-  if (note) note.textContent = LAYER_NOTE[next];
+  if (note) note.textContent = t(LAYER_NOTE[next]);
   clearFocus();
   requestDraw();
-  if (announce) $("live").textContent = LAYER_LIVE[next];
+  if (announce) $("live").textContent = t(LAYER_LIVE[next]);
 }
 
 function bindLayers() {
@@ -2259,8 +2265,9 @@ function renderMiniGraph(point) {
       mid: point.mid,
     },
     pool: state.points,
-    roleName: state.roleNames[point.role] ?? "",
-    cityName: state.cities[point.city]?.[0] ?? "",
+    roleName: roleLabel(LANG, state.roleNames[point.role] ?? ""),
+    cityName: state.cities[point.city]?.[0] ? placeName(state.cities[point.city][0]) : "",
+    lang: LANG,
   });
 
   svg.setAttribute("viewBox", `0 0 ${graph.width} ${graph.height}`);
@@ -2301,7 +2308,11 @@ function renderMiniGraph(point) {
       group.setAttribute("role", "button");
       group.setAttribute(
         "aria-label",
-        `${neighbour.name}. ${neighbour.company || "компания не указана"}. ${money(neighbour.mid)}`,
+        t("aria.neighbour", {
+          name: neighbour.name,
+          company: neighbour.company || t("company.missingShort"),
+          pay: money(neighbour.mid),
+        }),
       );
       const title = document.createElementNS(SVG_NS, "title");
       title.textContent = neighbour.name;
@@ -2351,18 +2362,22 @@ function select(point, recenter) {
   // она просто закрывала её; у bento-сетки между плитками есть зазоры, и
   // легенда начала просвечивать. Пока выбор открыт — легенда уходит.
   $("map-area").classList.add("has-panel");
-  $("d-company").textContent = point.company || "Компания не указана";
+  $("d-company").textContent = point.company || t("company.missing");
   $("d-name").textContent = point.name;
-  $("d-grade").textContent = state.experienceMeta[point.exp] || "";
-  $("d-city").textContent = state.cities[point.city][0];
-  $("d-workplace").textContent = point.workplace;
+  $("d-grade").textContent = experienceLabel(LANG, state.experienceMeta[point.exp] || "");
+  $("d-city").textContent = placeName(state.cities[point.city][0]);
+  $("d-workplace").textContent = workplaceLabel(LANG, point.workplace);
   $("d-date").textContent = point.published || "";
   // Плитка без числа читается как незагруженная. «Не названа» — состояние,
   // и оно называется словами, как «нет медианы» на карте.
   const hasSalary = Boolean(point.from || point.to);
   $("d-salary").textContent = hasSalary
-    ? `${point.from ? "от " + fmt.format(point.from) : ""}${point.from && point.to ? " " : ""}${point.to ? "до " + fmt.format(point.to) : ""}\u00a0₽`
-    : "не названа";
+    ? point.from && point.to
+      ? t("detail.salaryRange", { from: num(point.from), to: num(point.to) })
+      : point.from
+        ? t("detail.salaryFrom", { value: num(point.from) })
+        : t("detail.salaryTo", { value: num(point.to) })
+    : t("money.unnamed");
   $("d-salary").classList.toggle("is-muted", !hasSalary);
   const outbound = $("d-link");
   outbound.href = point.url || "#";
@@ -2377,14 +2392,16 @@ function select(point, recenter) {
   // трёх раз». Подпись говорит состоянием, число — числом.
   const cityRow = state.cities[point.city];
   const cityMedian = $("d-city-median");
-  cityMedian.textContent = cityRow?.[4] ? money(cityRow[4]) : "нет медианы";
+  cityMedian.textContent = cityRow?.[4] ? money(cityRow[4]) : t("median.none");
   cityMedian.title = cityRow?.[4]
-    ? `Медиана по ${fmt.format(cityRow[5])} вакансиям города с вилкой`
-    : "Вилку назвали меньше трёх вакансий города — медианы нет";
+    ? t("median.cityTitle", { count: num(cityRow[5]) })
+    : t("median.cityHint");
 
   const saveButton = $("d-save");
   saveButton.setAttribute("aria-pressed", String(state.saved.has(point.id)));
-  saveButton.querySelector("span").textContent = state.saved.has(point.id) ? "Отложено" : "Отложить";
+  saveButton.querySelector("span").textContent = state.saved.has(point.id)
+    ? t("detail.saved")
+    : t("detail.save");
   renderMiniGraph(point);
 
   if (recenter) {
@@ -2458,8 +2475,11 @@ function updateSalaryLabel() {
   const top = state.salaryMax >= SALARY_TOP;
   label.textContent =
     !state.salaryMin && top
-      ? "любая"
-      : `${fmt.format(state.salaryMin)} — ${top ? "500 000+" : fmt.format(state.salaryMax)}`;
+      ? t("salary.any")
+      : t("salary.range", {
+          min: num(state.salaryMin),
+          max: top ? t("salary.top") : num(state.salaryMax),
+        });
 }
 
 function clearQuery() {
@@ -2526,7 +2546,7 @@ function toCompareRow(point) {
     name: point.name,
     company: point.company || "",
     city: state.cities[point.city][0],
-    role: state.roleNames[point.role] ?? "другое",
+    role: state.roleNames[point.role] ?? t("role.fallback"),
     experience: state.experienceMeta[point.exp] ?? "",
     workplace: point.workplace,
     from: point.from || null,
@@ -2542,7 +2562,7 @@ function updateCompareButton() {
   if (!button) return;
   $("compare-count").textContent = String(state.saved.size);
   button.disabled = state.saved.size < MIN_COMPARE;
-  button.title = button.disabled ? "Отложите минимум две вакансии" : "Сравнить отложенные";
+  button.title = button.disabled ? t("compare.disabled") : t("compare.ready");
   if ($("compare").open) renderCompare();
 }
 
@@ -2571,8 +2591,7 @@ function renderCompare() {
   if (!rows.length) {
     const empty = document.createElement("p");
     empty.className = "compare-empty";
-    empty.textContent =
-      "Отложенных вакансий нет. Откройте вакансию на карте и нажмите «Отложить» — сравнение собирается из отложенных.";
+    empty.textContent = t("compare.empty");
     wrap.append(empty);
     return;
   }
@@ -2604,14 +2623,14 @@ function renderCompare() {
   if (chosen.length < MIN_COMPARE) {
     const hint = document.createElement("p");
     hint.className = "compare-empty";
-    hint.textContent = `Отметьте минимум ${MIN_COMPARE} вакансии — до ${MAX_COMPARE} в одной таблице.`;
+    hint.textContent = t("compare.pick", { min: MIN_COMPARE, max: MAX_COMPARE });
     wrap.append(hint);
     return;
   }
 
   // Когорта считается по всему снимку, а не по фильтрам карты: перцентиль
   // должен отвечать «относительно рынка», а не «относительно текущей выборки».
-  const lines = compareTable(chosen, buildCohorts(state.points.map(toCompareRow)));
+  const lines = compareTable(chosen, buildCohorts(state.points.map(toCompareRow)), LANG);
   compare.rows = chosen;
   compare.lines = lines;
   wrap.append(buildCompareTable(chosen, lines));
@@ -2625,7 +2644,7 @@ function buildCompareTable(rows, lines) {
   const headRow = document.createElement("tr");
   const corner = document.createElement("th");
   corner.scope = "col";
-  corner.textContent = "Метрика";
+  corner.textContent = t("compare.metric");
   headRow.append(corner);
   for (const row of rows) {
     const th = document.createElement("th");
@@ -2668,7 +2687,7 @@ function buildCompareTable(rows, lines) {
 function exportCompareCsv() {
   if (!compare.rows.length) return;
   // BOM нужен Excel на Windows: без него кириллица открывается кракозябрами.
-  const blob = new Blob([`﻿${toCsv(compare.rows, compare.lines)}`], {
+  const blob = new Blob([`﻿${toCsv(compare.rows, compare.lines, LANG)}`], {
     type: "text/csv;charset=utf-8",
   });
   const url = URL.createObjectURL(blob);
@@ -2888,9 +2907,9 @@ function bindUi() {
   $("d-share").addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(location.href);
-      $("d-share").title = "Ссылка скопирована";
+      $("d-share").title = t("share.copied");
     } catch {
-      $("d-share").title = "Не удалось скопировать";
+      $("d-share").title = t("share.failed");
     }
   });
 

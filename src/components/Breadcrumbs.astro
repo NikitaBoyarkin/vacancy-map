@@ -2,21 +2,27 @@
 /**
  * Визуальные крошки. Один элемент не рисуется: «Карта» на каждой странице —
  * шум, а не навигация. Последний элемент — `<span aria-current="page">`.
- * `href` в данных без `base`, префикс ставится здесь.
+ * `href` в данных без `base` и без языка: префикс ставится здесь, из `href()`.
  */
 import type { Crumb } from "../lib/crumbs";
+import type { Lang } from "../i18n/lang";
+import { href } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { chrome } from "../i18n/dict/chrome";
 
 interface Props {
   items: Crumb[];
+  /** Язык страницы: от него зависит и адрес, и подпись навигации. */
+  lang: Lang;
 }
 
-const { items } = Astro.props;
-const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const { items, lang } = Astro.props;
+const t = binder(lang, chrome);
 ---
 
 {
   items.length > 1 && (
-    <nav class="breadcrumbs" aria-label="Хлебные крошки">
+    <nav class="breadcrumbs" aria-label={t("crumbs.label")}>
       <ol>
         {items.map((item, index) => {
           const last = index === items.length - 1;
@@ -25,7 +31,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               {last || !item.href ? (
                 <span aria-current={last ? "page" : undefined}>{item.name}</span>
               ) : (
-                <a href={`${base}${item.href}`}>{item.name}</a>
+                <a href={href(lang, item.href)}>{item.name}</a>
               )}
             </li>
           );

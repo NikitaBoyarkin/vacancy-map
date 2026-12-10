@@ -19,7 +19,7 @@ const isCurrent = (crumb: { name: string; href?: string }) => crumb.href === und
 
 describe("roleCrumbs — /role/<role>/", () => {
   test("три уровня: карта → роли → роль", () => {
-    expect(roleCrumbs("продуктовый")).toEqual([
+    expect(roleCrumbs("ru", "продуктовый")).toEqual([
       MAP,
       { name: "Роли", href: "/role/" },
       { name: "продуктовый" },
@@ -27,14 +27,14 @@ describe("roleCrumbs — /role/<role>/", () => {
   });
 
   test("последняя крошка не ссылается на себя", () => {
-    const crumbs = roleCrumbs("данные");
+    const crumbs = roleCrumbs("ru", "данные");
     expect(isCurrent(crumbs[crumbs.length - 1])).toBe(true);
   });
 });
 
 describe("companyCrumbs — /company/<slug>/", () => {
   test("три уровня: карта → компании → работодатель", () => {
-    expect(companyCrumbs("X5 Tech")).toEqual([
+    expect(companyCrumbs("ru", "X5 Tech")).toEqual([
       MAP,
       { name: "Компании", href: "/company/" },
       { name: "X5 Tech" },
@@ -44,7 +44,7 @@ describe("companyCrumbs — /company/<slug>/", () => {
 
 describe("cityCrumbs — /city/<slug>/", () => {
   test("три уровня: карта → города → город", () => {
-    expect(cityCrumbs("Казань")).toEqual([
+    expect(cityCrumbs("ru", "Казань")).toEqual([
       MAP,
       { name: "Города", href: "/city/" },
       { name: "Казань" },
@@ -52,7 +52,7 @@ describe("cityCrumbs — /city/<slug>/", () => {
   });
 
   test("текущий город не ссылается на себя", () => {
-    const crumbs = cityCrumbs("Москва");
+    const crumbs = cityCrumbs("ru", "Москва");
     expect(isCurrent(crumbs[crumbs.length - 1])).toBe(true);
   });
 });
@@ -60,7 +60,7 @@ describe("cityCrumbs — /city/<slug>/", () => {
 describe("vacancyCrumbs — /vacancy/<id>/", () => {
   test("с компанией: карта → компании → работодатель → вакансия", () => {
     const parent = { name: "Сбер", href: "/company/sber/" };
-    expect(vacancyCrumbs("Ведущий аналитик", parent)).toEqual([
+    expect(vacancyCrumbs("ru", "Ведущий аналитик", parent)).toEqual([
       MAP,
       { name: "Компании", href: "/company/" },
       parent,
@@ -69,7 +69,7 @@ describe("vacancyCrumbs — /vacancy/<id>/", () => {
   });
 
   test("без страницы работодателя компания становится текстом, а не ссылкой", () => {
-    expect(vacancyCrumbs("Ведущий аналитик", null)).toEqual([
+    expect(vacancyCrumbs("ru", "Ведущий аналитик", null)).toEqual([
       MAP,
       { name: "Компании", href: "/company/" },
       { name: "Ведущий аналитик" },
@@ -77,8 +77,8 @@ describe("vacancyCrumbs — /vacancy/<id>/", () => {
   });
 
   test("текущая вакансия — без href в обоих случаях", () => {
-    const withParent = vacancyCrumbs("Аналитик", { name: "Сбер", href: "/company/sber/" });
-    const without = vacancyCrumbs("Аналитик", null);
+    const withParent = vacancyCrumbs("ru", "Аналитик", { name: "Сбер", href: "/company/sber/" });
+    const without = vacancyCrumbs("ru", "Аналитик", null);
     expect(isCurrent(withParent[withParent.length - 1])).toBe(true);
     expect(isCurrent(without[without.length - 1])).toBe(true);
   });
@@ -86,6 +86,6 @@ describe("vacancyCrumbs — /vacancy/<id>/", () => {
 
 describe("sectionCrumbs — раздел верхнего уровня", () => {
   test("два уровня: карта → раздел, раздел без ссылки на себя", () => {
-    expect(sectionCrumbs("Метод")).toEqual([MAP, { name: "Метод" }]);
+    expect(sectionCrumbs("ru", "Метод")).toEqual([MAP, { name: "Метод" }]);
   });
 });

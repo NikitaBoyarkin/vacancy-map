@@ -12,14 +12,24 @@
  * The brand is a `<span>`, not an `<h1>`: the page's own heading is the only
  * h1, and on the map it is visually hidden (the map is the page).
  *
- * Every href goes through `BASE_URL` — the site is served from
- * `/vacancy-map/`, so a hand-written leading slash 404s in production.
+ * Every href goes through `href()` из `src/i18n/lang.ts` — сайт живёт в
+ * `/vacancy-map/`, а английский ещё и под `/en/`; написанный руками ведущий
+ * слэш даёт 404 в продакшене.
  */
 import { isNavActive, navItems } from "../lib/site";
+import { href, type Lang } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { chrome } from "../i18n/dict/chrome";
 
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = binder(lang, chrome);
 const here = Astro.url.pathname;
-const NAV = navItems();
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const NAV = navItems(lang);
 ---
 
 <header class="site-nav">
@@ -33,30 +43,30 @@ const NAV = navItems();
     type="button"
     aria-expanded="false"
     aria-controls="site-sidebar"
-    aria-label="Меню разделов"
-    title="Меню разделов"
+    aria-label={t("nav.menu")}
+    title={t("nav.menu")}
   >
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M4 7h16M4 12h16M4 17h16"></path>
     </svg>
   </button>
 
-  <a class="site-brand" href={base}>
+  <a class="site-brand" href={href(lang, "")}>
     <span class="brand-dot" aria-hidden="true"></span>
-    <span class="site-brand-name">Аналитики</span>
-    <span class="site-brand-sub">карта рынка</span>
+    <span class="site-brand-name">{t("brand.name")}</span>
+    <span class="site-brand-sub">{t("brand.sub")}</span>
   </a>
 
   {/* Без JS меню не открыть, поэтому разделы дублируются полосой. В браузере с
       JS это содержимое вообще не парсится как разметка — ссылок в DOM нет, и
       дубля для скриптов и краулеров тоже нет. */}
   <noscript>
-    <nav class="site-noscript" aria-label="Разделы сайта">
+    <nav class="site-noscript" aria-label={t("nav.sections")}>
       {
         NAV.map((item) => (
           <a
-            href={`${base}${item.href}`}
-            aria-current={isNavActive(item.href, here, base) ? "page" : undefined}
+            href={href(lang, item.href)}
+            aria-current={isNavActive(item.href, here, base, lang) ? "page" : undefined}
           >
             {item.label}
           </a>
@@ -66,22 +76,23 @@ const NAV = navItems();
   </noscript>
 
   {/* Поиск был только на карте: с городской страницы или из вакансии найти
-      что-либо было нельзя. Форма обычная GET — работает без JS. */}
-  <form class="site-search" method="get" action={base} role="search">
+      что-либо было нельзя. Форма обычная GET — работает без JS. Ведёт на карту
+      того же языка: русский запрос на английской карте не нашёл бы ничего. */}
+  <form class="site-search" method="get" action={href(lang, "")} role="search">
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="11" cy="11" r="6.5"></circle>
       <path d="m16 16 4 4"></path>
     </svg>
-    <label class="visually-hidden" for="site-q">Поиск по вакансиям</label>
-    <input id="site-q" type="search" name="q" placeholder="Найти" autocomplete="off" />
+    <label class="visually-hidden" for="site-q">{t("search.label")}</label>
+    <input id="site-q" type="search" name="q" placeholder={t("search.placeholder")} autocomplete="off" />
   </form>
 
   <button
     class="theme-toggle"
     id="theme-toggle"
     type="button"
-    title="Сменить тему"
-    aria-label="Сменить тему"
+    title={t("theme.toggle")}
+    aria-label={t("theme.toggle")}
   >
     <svg class="icon glyph glyph-dark" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>

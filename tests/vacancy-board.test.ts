@@ -17,6 +17,8 @@ import {
   isVacancySort,
   rubMid,
   vacancyBoard,
+  vacancyGroups,
+  vacancySorts,
 } from "../src/lib/vacancy-board";
 
 const SNAPSHOT = "2026-12-07";
@@ -48,20 +50,25 @@ const age = (days: number) => {
 describe("полосы вилки", () => {
   test("верхняя граница полосы строгая: 150 000 ещё «100–150»", () => {
     const band = (mid: number | null, currency: string | null = "RUR") =>
-      describeVacancyGroup(item({ mid, currency }), "salary", SNAPSHOT).id;
+      describeVacancyGroup("ru", item({ mid, currency }), "salary", SNAPSHOT).id;
     expect([band(99_999), band(100_000)]).toEqual(["salary-lt100", "salary-100-150"]);
     expect([band(149_999), band(150_000)]).toEqual(["salary-100-150", "salary-150-200"]);
     expect([band(199_999), band(200_000)]).toEqual(["salary-150-200", "salary-200"]);
   });
 
   test("вилка не названа — отдельная полоса, а не «до 100 тыс.»", () => {
-    const group = describeVacancyGroup(item({ mid: null }), "salary", SNAPSHOT);
+    const group = describeVacancyGroup("ru", item({ mid: null }), "salary", SNAPSHOT);
     expect(group.id).toBe("salary-none");
     expect(group.order).toBe(99);
   });
 
   test("не-рублёвая вилка не попадает в рублёвые полосы", () => {
-    const group = describeVacancyGroup(item({ mid: 250_000, currency: "BYN" }), "salary", SNAPSHOT);
+    const group = describeVacancyGroup(
+      "ru",
+      item({ mid: 250_000, currency: "BYN" }),
+      "salary",
+      SNAPSHOT,
+    );
     expect(group.id).toBe("salary-none");
     expect(rubMid(item({ mid: 250_000, currency: "BYN" }))).toBeNull();
   });
@@ -70,7 +77,7 @@ describe("полосы вилки", () => {
 describe("полосы свежести", () => {
   test("возраст считается от снимка: день снимка, 1–3, 4–7, старше", () => {
     const band = (days: number) =>
-      describeVacancyGroup(item({ published: age(days) }), "age", SNAPSHOT).id;
+      describeVacancyGroup("ru", item({ published: age(days) }), "age", SNAPSHOT).id;
     expect([band(0), band(1), band(3)]).toEqual(["age-today", "age-1-3", "age-1-3"]);
     expect([band(4), band(7)]).toEqual(["age-4-7", "age-4-7"]);
     expect(band(8)).toBe("age-older");
@@ -95,7 +102,7 @@ describe("группы", () => {
       item({ id: 2, role: "продуктовый" }),
       item({ id: 3, role: "данные" }),
     ];
-    const board = vacancyBoard(list, "role", "title", SNAPSHOT);
+    const board = vacancyBoard(list, "role", "title", SNAPSHOT, "ru");
     expect(board.map((group) => group.label)).toEqual(["продуктовый", "данные", "системный"]);
     expect(board.map((group) => group.vacancies)).toEqual([1, 1, 1]);
   });
@@ -106,7 +113,7 @@ describe("группы", () => {
       item({ id: 2, workplace: "офис" }),
       item({ id: 3, workplace: "удалённо" }),
     ];
-    const board = vacancyBoard(list, "workplace", "title", SNAPSHOT);
+    const board = vacancyBoard(list, "workplace", "title", SNAPSHOT, "ru");
     expect(board.map((group) => [group.label, group.vacancies])).toEqual([
       ["офис", 2],
       ["удалённо", 1],
@@ -114,7 +121,7 @@ describe("группы", () => {
   });
 
   test("пустой формат не теряется: «не указан» — ответ, а не пропуск", () => {
-    const board = vacancyBoard([item({ workplace: "  " })], "workplace", "title", SNAPSHOT);
+    const board = vacancyBoard([item({ workplace: "  " })], "workplace", "title", SNAPSHOT, "ru");
     expect(board.map((group) => group.label)).toEqual(["не указан"]);
   });
 
@@ -124,7 +131,7 @@ describe("группы", () => {
       item({ id: 2, mid: 250_000 }),
       item({ id: 3, mid: 90_000 }),
     ];
-    const board = vacancyBoard(list, "salary", "title", SNAPSHOT);
+    const board = vacancyBoard(list, "salary", "title", SNAPSHOT, "ru");
     expect(board.map((group) => group.label)).toEqual([
       "до 100 тыс. ₽",
       "200 тыс. ₽ и выше",
@@ -191,11 +198,11 @@ describe("поиск и подписи", () => {
   });
 
   test("подпись колонки склоняется по числу", () => {
-    expect(boardCountLabel(1)).toBe("1 вакансия");
-    expect(boardCountLabel(2)).toBe("2 вакансии");
-    expect(boardCountLabel(5)).toBe("5 вакансий");
-    expect(boardCountLabel(11)).toBe("11 вакансий");
-    expect(boardCountLabel(21)).toBe("21 вакансия");
+    expect(boardCountLabel("ru", 1)).toBe("1 вакансия");
+    expect(boardCountLabel("ru", 2)).toBe("2 вакансии");
+    expect(boardCountLabel("ru", 5)).toBe("5 вакансий");
+    expect(boardCountLabel("ru", 11)).toBe("11 вакансий");
+    expect(boardCountLabel("ru", 21)).toBe("21 вакансия");
   });
 
   test("ключи из адреса проверяются, а не принимаются на веру", () => {
@@ -204,5 +211,74 @@ describe("поиск и подписи", () => {
     expect(isVacancyGroup("city")).toBe(false);
     expect(isVacancySort("published-desc")).toBe(true);
     expect(isVacancySort("median")).toBe(false);
+  });
+});
+
+/**
+ * Подписи доски — наш текст, а не данные объявления: на английской странице
+ * «По вилке», «100–150 тыс. ₽» и «5 вакансий» читались бы как незаконченный
+ * перевод. Ключи (`role`, `salary-lt100`, `role-данные`) при этом одни на два
+ * языка: по ним скрипт находит уже отрендеренные колонки.
+ */
+describe("подписи на двух языках", () => {
+  const label = (
+    lang: "ru" | "en",
+    over: Partial<VacancyItem>,
+    key: "role" | "experience" | "workplace" | "salary" | "age",
+  ) => describeVacancyGroup(lang, item(over), key, SNAPSHOT).label;
+
+  test("группировки и сортировки переведены, значения не изменились", () => {
+    expect(vacancyGroups("ru").map((row) => row.label)).toEqual([
+      "По роли",
+      "По опыту",
+      "По формату",
+      "По вилке",
+      "По свежести",
+    ]);
+    expect(vacancyGroups("en").map((row) => row.label)).toEqual([
+      "By role",
+      "By experience",
+      "By format",
+      "By salary",
+      "By freshness",
+    ]);
+    expect(vacancyGroups("en").map((row) => row.value)).toEqual(
+      vacancyGroups("ru").map((row) => row.value),
+    );
+    expect(vacancySorts("en")[0]).toEqual({ value: "published-desc", label: "Fresh: newest first" });
+    expect(vacancySorts("ru")[0].label).toBe("Свежие: сначала новые");
+  });
+
+  test("роль, опыт и формат — из словаря данных, а не из подписи снимка", () => {
+    expect(label("en", {}, "role")).toBe("Data");
+    expect(label("ru", {}, "role")).toBe("данные");
+    expect(label("en", {}, "experience")).toBe("1–3 years");
+    expect(label("en", {}, "workplace")).toBe("On-site");
+    expect(label("en", { workplace: "  " }, "workplace")).toBe("Not specified");
+  });
+
+  test("полосы вилки и возраста переведены целиком, а не по словам", () => {
+    expect(label("en", { mid: null }, "salary")).toBe("no ruble range");
+    expect(label("en", { mid: 125_000 }, "salary")).toBe("₽100–150k");
+    expect(label("en", { mid: 250_000 }, "salary")).toBe("₽200k and above");
+    expect(label("ru", { mid: 250_000 }, "salary")).toBe("200 тыс. ₽ и выше");
+    expect(label("en", {}, "age")).toBe("snapshot day");
+    expect(label("en", { published: age(8) }, "age")).toBe("older than a week");
+  });
+
+  test("ключ колонки один на два языка: по нему скрипт находит узлы", () => {
+    for (const key of ["role", "experience", "workplace", "salary", "age"] as const) {
+      expect(describeVacancyGroup("en", item(), key, SNAPSHOT).id).toBe(
+        describeVacancyGroup("ru", item(), key, SNAPSHOT).id,
+      );
+    }
+    expect(describeVacancyGroup("en", item(), "role", SNAPSHOT).id).toBe("role-данные");
+  });
+
+  test("подпись колонки на английском не склоняется по-русски", () => {
+    expect(boardCountLabel("en", 1)).toBe("1 job");
+    expect(boardCountLabel("en", 2)).toBe("2 jobs");
+    expect(boardCountLabel("en", 5)).toBe("5 jobs");
+    expect(boardCountLabel("en", 21)).toBe("21 jobs");
   });
 });

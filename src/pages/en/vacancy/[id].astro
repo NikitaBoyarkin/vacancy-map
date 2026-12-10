@@ -1,0 +1,16 @@
+---
+/**
+ * `/en/vacancy/<id>/` — английская страница вакансии снимка. Русская живёт в
+ * `src/pages/vacancy/[id].astro`; текст и разметка — в
+ * `src/components/pages/VacancyDetailPage.astro`, один на два языка.
+ *
+ * Текст объявления работодателя здесь остаётся русским дословно — это правило,
+ * а не недоделка (`AGENTS.md`, «Описания вакансий»); шапка страницы английская.
+ */
+import VacancyDetailPage from "../../../components/pages/VacancyDetailPage.astro";
+import { vacancyStaticPaths as getStaticPaths } from "../../../lib/vacancy-paths";
+
+export { getStaticPaths };
+---
+
+<VacancyDetailPage lang="en" {...Astro.props} />

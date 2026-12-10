@@ -7,10 +7,23 @@
  * Сама панель спрятана (`hidden`), пока скрипт не поднялся: без JS фильтр —
  * это кнопки, которые ничего не делают, и обещать их нельзя. HTML панелей при
  * этом остаётся рабочим — страница читается как отчёт.
+ *
+ * Язык приходит пропом: подпись на экране переводится (`roleLabel`,
+ * `experienceLabel`, `workplaceLabel`, `cityLabel`), а `data-eda-*` остаётся
+ * значением снимка (`data-eda-format="удалённо"`, `data-eda-role="1"`). Скрипт
+ * сравнивает состояние с данными, а не с текстом на кнопке, — иначе фильтр
+ * перестал бы работать после перевода.
  */
-import { FORMATS, GROUP_AXES, GROUP_SORTS } from "../lib/eda-model";
+import type { Lang } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { fmtNumber } from "../i18n/format";
+import { eda } from "../i18n/dict/eda";
+import { edaClient } from "../i18n/dict/edaClient";
+import { cityLabel, experienceLabel, roleLabel, workplaceLabel } from "../i18n/vocabulary";
+import { AXIS_KEYS, FORMATS, GROUP_AXES, GROUP_SORTS, SORT_KEYS } from "../lib/eda-model";
 
 interface Props {
+  lang: Lang;
   roles: readonly string[];
   experience: readonly string[];
   cities: { value: string; count: number }[];
@@ -18,61 +31,69 @@ interface Props {
   total: number;
 }
 
-const { roles, experience, cities, companies, total } = Astro.props;
-const fmt = new Intl.NumberFormat("ru-RU");
+const { lang, roles, experience, cities, companies, total } = Astro.props;
+const t = binder(lang, eda);
+// Подпись ползунка — из словаря клиентского скрипта: то же слово печатает
+// `src/scripts/eda.ts` после каждого движения, и вторая копия в серверном
+// словаре разошлась бы с ним на первой правке.
+const tc = binder(lang, edaClient);
+const countLabel = t("filters.count", {
+  n: fmtNumber(lang, total),
+  total: fmtNumber(lang, total),
+});
 ---
 
 <aside class="eda-filters" data-eda-filters hidden>
   <details open>
     <summary>
-      <span>Фильтры</span>
+      <span>{t("filters.title")}</span>
       <span class="eda-filters-count" data-eda-count aria-live="polite">
-        {fmt.format(total)} из {fmt.format(total)}
+        {countLabel}
       </span>
     </summary>
 
     <div class="eda-filters-body">
-      <p class="group-label">Роль</p>
+      <p class="group-label">{t("filters.role")}</p>
       <div class="chips">
         {
-          roles.map((label, index) => (
+          roles.map((role, index) => (
             <button class="chip" type="button" data-eda-role={index} aria-pressed="false">
-              {label}
+              {roleLabel(lang, role)}
             </button>
           ))
         }
       </div>
 
-      <p class="group-label">Опыт</p>
+      <p class="group-label">{t("filters.exp")}</p>
       <div class="chips">
         {
-          experience.map((label, index) => (
+          experience.map((value, index) => (
             <button class="chip" type="button" data-eda-exp={index} aria-pressed="false">
-              {label}
+              {experienceLabel(lang, value)}
             </button>
           ))
         }
       </div>
 
-      <p class="group-label">Формат</p>
+      <p class="group-label">{t("filters.format")}</p>
       <div class="chips">
         {
-          FORMATS.map((label) => (
-            <button class="chip" type="button" data-eda-format={label} aria-pressed="false">
-              {label}
+          FORMATS.map((format) => (
+            <button class="chip" type="button" data-eda-format={format} aria-pressed="false">
+              {workplaceLabel(lang, format)}
             </button>
           ))
         }
       </div>
 
       <label class="field">
-        <span>Город</span>
+        <span>{t("filters.city")}</span>
         <select data-eda-city>
-          <option value="">Все города</option>
+          <option value="">{t("filters.allCities")}</option>
           {
             cities.map((city) => (
               <option value={city.value}>
-                {city.value} · {city.count}
+                {cityLabel(lang, city.value)} · {city.count}
               </option>
             ))
           }
@@ -80,9 +101,9 @@ const fmt = new Intl.NumberFormat("ru-RU");
       </label>
 
       <label class="field">
-        <span>Компания</span>
+        <span>{t("filters.company")}</span>
         <select data-eda-company>
-          <option value="">Все компании</option>
+          <option value="">{t("filters.allCompanies")}</option>
           {
             companies.map((company) => (
               <option value={company.value}>
@@ -94,20 +115,28 @@ const fmt = new Intl.NumberFormat("ru-RU");
       </label>
 
       <label class="field">
-        <span>Поиск</span>
+        <span>{t("filters.search")}</span>
         <input
           data-eda-query
           type="search"
-          placeholder="Название или компания"
+          placeholder={t("filters.searchPlaceholder")}
           autocomplete="off"
           spellcheck="false"
         />
       </label>
 
       <div class="field">
-        <span>Вилка, ₽ <b data-eda-salary>любая</b></span>
+        <span>{t("filters.salary")} <b data-eda-salary>{tc("salary.any")}</b></span>
         <div class="range-pair">
-          <input data-eda-min type="range" min="0" max="500000" step="25000" value="0" aria-label="Вилка от" />
+          <input
+            data-eda-min
+            type="range"
+            min="0"
+            max="500000"
+            step="25000"
+            value="0"
+            aria-label={t("filters.salaryFrom")}
+          />
           <input
             data-eda-max
             type="range"
@@ -115,38 +144,35 @@ const fmt = new Intl.NumberFormat("ru-RU");
             max="500000"
             step="25000"
             value="500000"
-            aria-label="Вилка до"
+            aria-label={t("filters.salaryTo")}
           />
         </div>
       </div>
 
       <label class="check">
         <input data-eda-salary-only type="checkbox" />
-        Только с вилкой
+        {t("filters.salaryOnly")}
       </label>
 
       <label class="field">
-        <span>Группировка</span>
+        <span>{t("filters.group")}</span>
         <select data-eda-group>
-          {GROUP_AXES.map((axis) => <option value={axis.value}>{axis.label}</option>)}
+          {GROUP_AXES.map((axis) => <option value={axis}>{t(AXIS_KEYS[axis])}</option>)}
         </select>
       </label>
 
       <label class="field">
-        <span>Сортировка групп</span>
+        <span>{t("filters.sort")}</span>
         <select data-eda-sort>
-          {GROUP_SORTS.map((sort) => <option value={sort.value}>{sort.label}</option>)}
+          {GROUP_SORTS.map((sort) => <option value={sort}>{t(SORT_KEYS[sort])}</option>)}
         </select>
       </label>
 
       <button class="text-button eda-filters-reset" type="button" data-eda-reset hidden>
-        Сбросить фильтры
+        {t("filters.reset")}
       </button>
 
-      <p class="note">
-        Разрез живёт в адресе: ссылкой передаётся и фильтр, и группировка. Срезы
-        меньше пяти вакансий скрыты, медиана считается от трёх вилок.
-      </p>
+      <p class="note">{t("filters.note")}</p>
     </div>
   </details>
 </aside>

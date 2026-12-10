@@ -13,6 +13,9 @@
 
 import { compareBySalary } from "./filters";
 import { salaryStats } from "./aggregates";
+import type { Lang } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { map } from "../i18n/dict/map";
 
 export type SortKey =
   | "relevance"
@@ -29,32 +32,61 @@ export type SortKey =
 
 export type GroupKey = "none" | "role" | "exp" | "city" | "workplace" | "company" | "day";
 
-export const SORTS: readonly { value: SortKey; label: string }[] = [
-  { value: "relevance", label: "По совпадению" },
-  { value: "fresh", label: "Свежие" },
-  { value: "oldest", label: "Старые" },
-  { value: "salary-desc", label: "Вилка: больше" },
-  { value: "salary-asc", label: "Вилка: меньше" },
-  { value: "title", label: "Название: А→Я" },
-  { value: "company", label: "Компания: А→Я" },
-  { value: "city", label: "Город: А→Я" },
-  { value: "exp-asc", label: "Опыт: меньше" },
-  { value: "exp-desc", label: "Опыт: больше" },
-  { value: "saved-first", label: "Отложенные сверху" },
+/**
+ * Подписи списка — по языку страницы, значения — общие.
+ *
+ * `value` не переводится: это контракт URL (`?sort=fresh&g=city`) и состояния
+ * карты, и английский `?sort=best-match` сломал бы ссылку на русской версии.
+ * Переводится только то, что читает человек в `<option>`.
+ *
+ * Ключи словаря — из `src/i18n/dict/map.ts`: подписи нужны и серверной
+ * разметке карты, и этому модулю, а две копии строки разошлись бы на первой
+ * правке. Порядок здесь — порядок в списке, он же порядок `<option>`.
+ */
+const SORT_ORDER: readonly { value: SortKey; key: keyof typeof map.ru }[] = [
+  { value: "relevance", key: "sort.relevance" },
+  { value: "fresh", key: "sort.fresh" },
+  { value: "oldest", key: "sort.oldest" },
+  { value: "salary-desc", key: "sort.salaryDesc" },
+  { value: "salary-asc", key: "sort.salaryAsc" },
+  { value: "title", key: "sort.title" },
+  { value: "company", key: "sort.company" },
+  { value: "city", key: "sort.city" },
+  { value: "exp-asc", key: "sort.expAsc" },
+  { value: "exp-desc", key: "sort.expDesc" },
+  { value: "saved-first", key: "sort.savedFirst" },
 ];
 
-export const GROUPS: readonly { value: GroupKey; label: string }[] = [
-  { value: "none", label: "Без группировки" },
-  { value: "role", label: "По роли" },
-  { value: "exp", label: "По опыту" },
-  { value: "city", label: "По городу" },
-  { value: "workplace", label: "По формату" },
-  { value: "company", label: "По компании" },
-  { value: "day", label: "По дате публикации" },
+const GROUP_ORDER: readonly { value: GroupKey; key: keyof typeof map.ru }[] = [
+  { value: "none", key: "group.none" },
+  { value: "role", key: "group.role" },
+  { value: "exp", key: "group.experience" },
+  { value: "city", key: "group.city" },
+  { value: "workplace", key: "group.workplace" },
+  { value: "company", key: "group.company" },
+  { value: "day", key: "group.day" },
 ];
 
-const SORT_KEYS = SORTS.map((row) => row.value);
-const GROUP_KEYS = GROUPS.map((row) => row.value);
+export function sorts(lang: Lang): readonly { value: SortKey; label: string }[] {
+  const t = binder(lang, map);
+  return SORT_ORDER.map((row) => ({ value: row.value, label: t(row.key) }));
+}
+
+export function groups(lang: Lang): readonly { value: GroupKey; label: string }[] {
+  const t = binder(lang, map);
+  return GROUP_ORDER.map((row) => ({ value: row.value, label: t(row.key) }));
+}
+
+/**
+ * Русские подписи — для того, кто ещё не передаёт язык: клиентский `map.ts`
+ * перестраивает список сам и берёт подпись из разметки. Экспорт держит его
+ * компилируемым, пока он не научится читать язык страницы.
+ */
+export const SORTS = sorts("ru");
+export const GROUPS = groups("ru");
+
+const SORT_KEYS = SORT_ORDER.map((row) => row.value);
+const GROUP_KEYS = GROUP_ORDER.map((row) => row.value);
 
 export function isSortKey(value: string): value is SortKey {
   return (SORT_KEYS as string[]).includes(value);

@@ -8,7 +8,9 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import {
   EMPTY_FILTERS,
+  DEFAULT_STATE,
   applyFilters,
+  buildView,
   parseRows,
   type EdaRow,
   type FilterLabels,
@@ -106,5 +108,19 @@ describe("запрос /eda/ через движок", () => {
     const state = { ...EMPTY_FILTERS, roles: [1] };
     const expected = rows.filter((row) => row.role === 1).map((row) => row.id);
     expect(ids(applyFilters(rows, state, labels, wasmRanker))).toEqual(expected);
+  });
+
+  test("язык не меняет выборку и поиск", () => {
+    // Подписи срезов переводятся, а поисковый индекс строится из значений
+    // снимка: запрос «аналитик» обязан находить те же строки на /en/eda/.
+    const ru = buildView(rows, DEFAULT_STATE, { lang: "ru", ...labels, skills: null });
+    const en = buildView(rows, DEFAULT_STATE, { lang: "en", ...labels, skills: null });
+    expect(en.total).toBe(ru.total);
+    expect(en.salary).toEqual(ru.salary);
+    expect(en.byRole.map((row) => row.n)).toEqual(ru.byRole.map((row) => row.n));
+    // Названия компаний — текст работодателя, он одинаков на двух языках.
+    expect(en.companies.top.map((row) => row.name)).toEqual(
+      ru.companies.top.map((row) => row.name),
+    );
   });
 });

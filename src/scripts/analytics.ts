@@ -31,6 +31,10 @@ type Capture = (event: string, props?: Props) => void;
  * Сегмент пути → тип страницы. `base` — `import.meta.env.BASE_URL`; на GitHub
  * Pages это `/vacancy-map/`, и без срезания базы всё схлопнулось бы в `other`.
  *
+ * Префикс языка срезается вместе с базой: `/vacancy-map/en/eda/` — это та же
+ * аналитика, а не `other`. Иначе каждая английская страница попадала бы в
+ * отчёт как «прочее» и язык нельзя было бы сравнить с языком.
+ *
  * `index.html` и хвостовой слэш снимаются: `trailingSlash: "ignore"` отдаёт
  * и `/about/`, и `/about/index.html` в зависимости от того, кто пришёл.
  */
@@ -40,7 +44,12 @@ export function pageTypeFromPath(pathname: string, base = "/"): PageType {
   if (trimmedBase && (rest === trimmedBase || rest.startsWith(`${trimmedBase}/`))) {
     rest = rest.slice(trimmedBase.length);
   }
-  const clean = rest.replace(/^\/+/, "").replace(/index\.html$/, "").replace(/\/+$/, "");
+  const clean = rest
+    .replace(/^\/+/, "")
+    .replace(/^en(?=\/|$)/, "")
+    .replace(/^\/+/, "")
+    .replace(/index\.html$/, "")
+    .replace(/\/+$/, "");
   if (!clean) return "map";
   const head = clean.split("/")[0];
   switch (head) {

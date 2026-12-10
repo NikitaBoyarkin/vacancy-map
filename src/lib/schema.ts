@@ -14,6 +14,16 @@ export type JsonLd = Record<string, unknown>;
 
 const CONTEXT = "https://schema.org";
 
+/**
+ * Язык блока разметки. Сайт двуязычный, и `inLanguage: "ru-RU"` на английской
+ * странице — такая же ошибка, как `<html lang="ru">` на ней: поисковик
+ * относит страницу не к тому языку. Параметр необязательный, чтобы старые
+ * вызовы собирались, но страница с переводом обязана его передать.
+ */
+type Lang = "ru" | "en";
+
+const inLanguage = (lang: Lang = "ru") => (lang === "en" ? "en-US" : "ru-RU");
+
 export const AUTHOR = {
   "@type": "Person",
   name: "Никита Бояркин",
@@ -38,6 +48,7 @@ export function dataset(input: {
   description: string;
   url: string;
   snapshot: string;
+  lang?: Lang;
 }): JsonLd {
   return {
     "@context": CONTEXT,
@@ -49,19 +60,25 @@ export function dataset(input: {
     isBasedOn: "https://hh.ru",
     temporalCoverage: input.snapshot,
     dateModified: input.snapshot,
-    spatialCoverage: "Россия",
+    spatialCoverage: input.lang === "en" ? "Russia" : "Россия",
+    inLanguage: inLanguage(input.lang),
     license: "https://github.com/NikitaBoyarkin/vacancy-map",
   };
 }
 
-export function webPage(input: { name: string; description: string; url: string }): JsonLd {
+export function webPage(input: {
+  name: string;
+  description: string;
+  url: string;
+  lang?: Lang;
+}): JsonLd {
   return {
     "@context": CONTEXT,
     "@type": "WebPage",
     name: input.name,
     description: input.description,
     url: input.url,
-    inLanguage: "ru-RU",
+    inLanguage: inLanguage(input.lang),
   };
 }
 
@@ -106,6 +123,7 @@ export function collectionPage(input: {
   description: string;
   url: string;
   items: { name: string; url: string }[];
+  lang?: Lang;
 }): JsonLd {
   return {
     "@context": CONTEXT,
@@ -113,7 +131,7 @@ export function collectionPage(input: {
     name: input.name,
     description: input.description,
     url: input.url,
-    inLanguage: "ru-RU",
+    inLanguage: inLanguage(input.lang),
     mainEntity: itemListBody(input.items),
   };
 }
@@ -127,7 +145,12 @@ export function organization(name: string, url: string): JsonLd {
  * вакансию нельзя выдать за рублёвую, а `currency` в разметке — часть числа.
  * `datePosted` обязателен, поэтому берётся из `published` заметки.
  */
-export function jobPosting(row: JobRow, url: string, description?: string): JsonLd {
+export function jobPosting(
+  row: JobRow,
+  url: string,
+  description?: string,
+  lang: Lang = "ru",
+): JsonLd {
   const block: JsonLd = {
     "@context": CONTEXT,
     "@type": "JobPosting",
@@ -140,7 +163,7 @@ export function jobPosting(row: JobRow, url: string, description?: string): Json
       "@type": "Place",
       address: { "@type": "PostalAddress", addressLocality: row.city, addressCountry: "RU" },
     },
-    inLanguage: "ru-RU",
+    inLanguage: inLanguage(lang),
   };
   if (description) block.description = description;
   if (row.workplace && row.workplace.includes("удал")) block.jobLocationType = "TELECOMMUTE";

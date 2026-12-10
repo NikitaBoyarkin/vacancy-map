@@ -17,12 +17,27 @@
  * 3. **Иконки — литералы модуля.** `set:html` здесь безопасен, потому что
  *    строки не приходят из данных: это фиксированный список путей к
  *    иконкам, а не пользовательский ввод.
+ * 4. **Переключатель языка — ссылки, а не скрипт.** Оба адреса лежат в HTML,
+ *    `hreflang` называет язык, `aria-current` — текущий. Без JS переход
+ *    работает, а поисковик видит связь двух версий страницы. Ведёт он на ту же
+ *    страницу, а не на главную: читатель, стоящий на вакансии, после смены
+ *    языка обязан остаться на ней.
  */
-import { isNavActive, navItems, plural, snapshotDate, stats } from "../lib/site";
+import { isNavActive, navItems, snapshotDate, stats } from "../lib/site";
+import { counterpartHref, href, LANG_LABELS, LANGS, type Lang } from "../i18n/lang";
+import { binder, plural } from "../i18n/t";
+import { chrome } from "../i18n/dict/chrome";
+import { units } from "../i18n/dict/units";
 
+interface Props {
+  lang: Lang;
+}
+
+const lang = Astro.props.lang;
+const t = binder(lang, chrome);
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const here = Astro.url.pathname;
-const NAV = navItems();
+const NAV = navItems(lang);
 const snapshot = stats();
 
 /** 24×24, штриховые, в духе `.icon` из `app.css` (stroke 1.8, round caps). */
@@ -43,14 +58,14 @@ const ICONS: Record<string, string> = {
 };
 ---
 
-<aside id="site-sidebar" class="site-sidebar" aria-label="Разделы сайта" inert>
+<aside id="site-sidebar" class="site-sidebar" aria-label={t("nav.sections")} inert>
   <div class="site-sidebar-head">
-    <span class="site-sidebar-title">Разделы</span>
+    <span class="site-sidebar-title">{t("sidebar.title")}</span>
     <button
       class="site-sidebar-close"
       id="site-sidebar-close"
       type="button"
-      aria-label="Закрыть меню"
+      aria-label={t("sidebar.close")}
     >
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
         <path d="m6 6 12 12M18 6 6 18"></path>
@@ -64,8 +79,8 @@ const ICONS: Record<string, string> = {
         NAV.map((item) => (
           <li>
             <a
-              href={`${base}${item.href}`}
-              aria-current={isNavActive(item.href, here, base) ? "page" : undefined}
+              href={href(lang, item.href)}
+              aria-current={isNavActive(item.href, here, base, lang) ? "page" : undefined}
             >
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" set:html={ICONS[item.href]} />
               <span>{item.label}</span>
@@ -76,12 +91,49 @@ const ICONS: Record<string, string> = {
     </ul>
   </nav>
 
+  {/* Переключатель языка: два адреса одной и той же страницы. Активный язык —
+      не ссылка, а `<span>`: ссылка «на саму себя» — ловушка для скринридера и
+      лишний Tab. `hreflang` называет язык, `aria-current` — текущий. */}
+  <div class="lang-switch" role="group" aria-label={t("lang.switch")}>
+    {
+      LANGS.map((code) => {
+        const active = code === lang;
+        const label = LANG_LABELS[code].short;
+        const title = active
+          ? t("lang.current")
+          : code === "en"
+            ? t("lang.toEn")
+            : t("lang.toRu");
+        return active ? (
+          <span
+            class="lang-switch-link is-active"
+            aria-current="true"
+            lang={LANG_LABELS[code].htmlLang}
+            title={title}
+          >
+            {label}
+          </span>
+        ) : (
+          <a
+            href={counterpartHref(here, code)}
+            class="lang-switch-link"
+            lang={LANG_LABELS[code].htmlLang}
+            hreflang={code}
+            title={title}
+          >
+            {label}
+          </a>
+        );
+      })
+    }
+  </div>
+
   {/* Подпись называет, о каком рынке это меню: разделы одни и те же, а снимок
       меняется, и «какой это день» — честная часть оглавления. */}
   <p class="site-sidebar-foot">
-    Снимок hh.ru, {snapshotDate(snapshot.generated)}<br />
-    {snapshot.total} {plural(snapshot.total, "вакансия", "вакансии", "вакансий")} · {snapshot.cities}{" "}
-    {plural(snapshot.cities, "город", "города", "городов")}
+    {t("sidebar.snapshot", { date: snapshotDate(lang, snapshot.generated) })}<br />
+    {snapshot.total} {plural(lang, snapshot.total, units, "unit.vacancies")} · {snapshot.cities}{" "}
+    {plural(lang, snapshot.cities, units, "unit.cities")}
   </p>
 </aside>
 

@@ -1,0 +1,238 @@
+---
+/**
+ * Тело страницы `/role/` на обоих языках — индекс пяти ролей.
+ *
+ * Нужен именно как хаб: nav не может вести на `/role/`, которого нет, а
+ * `/role/<slug>/` без индекса превращается в набор страниц, до которых не дойти.
+ * Каждая строка несёт `n` рядом с медианой.
+ *
+ * Рядом с медианой роли стоит медиана всего рынка из `stats()`, а не вторая
+ * выборка из тех же записей: разница «роль против рынка» обязана считаться от
+ * того же числа, которым оперирует остальной сайт.
+ *
+ * Заголовок роли («Продуктовые аналитики») — наш текст и лежит в словаре;
+ * подпись значения в данных — `roleLabel()`.
+ */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import { ROLES, rubMids, salaryStats, uniqueSlugs } from "../../lib/aggregates";
+import { breadcrumbList, collectionPage } from "../../lib/schema";
+import { sectionCrumbs } from "../../lib/crumbs";
+import { hasSnapshotPair, money, snapshotDate, stats } from "../../lib/site";
+import { canonicalUrl, href, type Lang } from "../../i18n/lang";
+import { binder, plural } from "../../i18n/t";
+import { chrome } from "../../i18n/dict/chrome";
+import { role as roleDict } from "../../i18n/dict/role";
+import { units } from "../../i18n/dict/units";
+import { roleLabel } from "../../i18n/vocabulary";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = binder(lang, roleDict);
+
+const entries = await getCollection("vacancies");
+const rows = entries.map((entry) => entry.data);
+
+const slugs = uniqueSlugs([...ROLES]);
+
+const snapshot = stats();
+const snapshotLabel = snapshotDate(lang);
+const marketMedian = snapshot.median_salary;
+const marketN = snapshot.with_salary;
+const hasPair = hasSnapshotPair();
+
+const items = ROLES.map((role) => {
+  const subset = rows.filter((row) => row.role === role);
+  const mids = rubMids(subset);
+  const roleStats = salaryStats(mids);
+  const median = roleStats?.median ?? null;
+  // Разница в процентах от рынка: читается как «выше/ниже рынка», а не как
+  // два независимых числа, которые надо вычитать в голове.
+  const deltaPct =
+    median != null && marketMedian ? Math.round((median / marketMedian - 1) * 100) : null;
+  return {
+    role,
+    slug: slugs.get(role) ?? role,
+    n: subset.length,
+    withSalary: mids.length,
+    median,
+    medianN: roleStats?.n ?? 0,
+    deltaPct,
+  };
+});
+
+const title = t("index.title");
+const description = t("index.description");
+
+const path = lang === "en" ? "/en/role/" : "/role/";
+const crumbs = sectionCrumbs(lang, binder(lang, chrome)("nav.role"));
+
+// Индекс — CollectionPage, а не дефолтный `Dataset` из `Base`: это список ролей
+// с адресами страниц.
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+/** Абсолютный адрес: путь без `base`, но с префиксом языка. */
+const absolute = (target: string) => canonicalUrl(site, `${lang === "en" ? "/en" : ""}${target}`);
+
+const jsonLd = [
+  collectionPage({
+    name: title,
+    description,
+    url: canonicalUrl(site, path),
+    items: items.map((item) => ({ name: roleLabel(lang, item.role), url: absolute(`/role/${item.slug}/`) })),
+  }),
+  breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
+];
+---
+
+<Base title={title} description={description} path={path} {lang} {jsonLd}>
+  <main id="main" class="page">
+    <Breadcrumbs items={crumbs} {lang} />
+    <a class="page-back" href={href(lang, "")}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      {t("index.back")}
+    </a>
+
+    <h1>{t("index.h1")}</h1>
+    <p class="page-lead">
+      {t("index.lead", { date: snapshotLabel })}<b>n</b>{t("index.lead.after", {
+        median: money(lang, marketMedian),
+        marketN,
+      })}
+    </p>
+
+    <ul class="role-index">
+      {
+        items.map((item) => (
+          <li>
+            <a class="role-card" href={href(lang, `role/${item.slug}/`)}>
+              <span class="role-name">{roleLabel(lang, item.role)}</span>
+              <span class="role-numbers">
+                <b>{item.n}</b> {plural(lang, item.n, units, "unit.vacancies")} ·{' '}
+                <b>{item.withSalary}</b> {t("index.card.withSalary")}
+              </span>
+              <span class="role-figures">
+                <span class="role-figure">
+                  <span class="role-figure-label">{t("index.card.roleMedian")}</span>
+                  <b>{item.median != null ? money(lang, item.median) : t("quantiles.few")}</b>
+                  <span class="role-figure-n">n = {item.medianN}</span>
+                </span>
+                <span class="role-figure">
+                  <span class="role-figure-label">{t("index.card.marketMedian")}</span>
+                  <b>{money(lang, marketMedian)}</b>
+                  <span class="role-figure-n">n = {marketN}</span>
+                </span>
+                {item.deltaPct != null && (
+                  <span class:list={["role-delta", { "is-up": item.deltaPct > 0, "is-down": item.deltaPct < 0 }]}>
+                    {item.deltaPct === 0
+                      ? t("index.card.level")
+                      : t("index.card.delta", {
+                          sign: item.deltaPct > 0 ? "+" : "−",
+                          value: Math.abs(item.deltaPct),
+                        })}
+                  </span>
+                )}
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+
+    <nav class="role-links" aria-label={t("index.nav.aria")}>
+      <a href={href(lang, "company/")}>{t("index.nav.company")}</a>
+      {hasPair && <a href={href(lang, "changes/")}>{t("index.nav.changes")}</a>}
+    </nav>
+  </main>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+</Base>
+
+<style>
+  .role-index {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.8rem;
+    max-width: 46rem;
+  }
+  .role-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1rem;
+    padding: 0.95rem 1.1rem;
+    background: var(--card-background);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    text-decoration: none;
+    color: inherit;
+  }
+  .role-card:hover {
+    border-color: var(--border-active);
+  }
+  .role-name {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+  .role-numbers {
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+  .role-figures {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 1.2rem;
+    margin-top: 0.35rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--border-color);
+  }
+  .role-figure {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .role-figure-label {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+  }
+  .role-figure-n {
+    color: var(--text-muted);
+    font-size: 0.76rem;
+  }
+  .role-delta {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .role-delta.is-up {
+    color: var(--text-accent);
+  }
+  .role-delta.is-down {
+    color: var(--text-normal);
+  }
+  .role-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.88rem;
+  }
+  .role-links a {
+    color: var(--text-accent);
+  }
+</style>

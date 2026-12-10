@@ -8,10 +8,19 @@
  * Why read the file instead of hardcoding: `/about/` shipped "Вилка у 23%" and
  * the map panel "133 вакансии" while `stats.json` said 22% and 119. Numbers
  * copied into prose drift; numbers read from the snapshot cannot.
+ *
+ * Язык приходит аргументом, а не читается из адреса: одна и та же страница
+ * собирается дважды, и «какой сейчас язык» знает только вызвавший. Форматы
+ * (`fmtDate`, `fmtMoney`) живут в `src/i18n/format.ts` — они нужны и
+ * клиентским скриптам, а `node:fs` туда попасть не может.
  */
 
 import fs from "node:fs";
 import path from "node:path";
+import { fmtDate, fmtMoney } from "../i18n/format";
+import { binder } from "../i18n/t";
+import { langPrefix, type Lang } from "../i18n/lang";
+import { chrome } from "../i18n/dict/chrome";
 
 export type CityRow = [name: string, vacancies: number, median: number | null, withSalary: number];
 
@@ -55,31 +64,14 @@ export function flowBase(): number {
   return cachedFlowBase;
 }
 
-const MONTHS = [
-  "января",
-  "февраля",
-  "марта",
-  "апреля",
-  "мая",
-  "июня",
-  "июля",
-  "августа",
-  "сентября",
-  "октября",
-  "ноября",
-  "декабря",
-];
-
-/** `2026-11-29` → `29 ноября 2026`. Hand-rolled: no `Intl` drift across Node. */
-export function snapshotDate(iso: string = stats().generated): string {
-  const [year, month, day] = iso.split("-");
-  return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
+/** `2026-11-29` → `29 ноября 2026` / `29 November 2026`. */
+export function snapshotDate(lang: Lang, iso: string = stats().generated): string {
+  return fmtDate(lang, iso);
 }
 
-const numberFormat = new Intl.NumberFormat("ru-RU");
-
-export function money(value: number | null | undefined): string {
-  return value == null ? "—" : `${numberFormat.format(Math.round(value))}\u00a0₽`;
+/** Вилка в рублях в формате языка: `212 000 ₽` / `₽212,000`. */
+export function money(lang: Lang, value: number | null | undefined): string {
+  return fmtMoney(lang, value);
 }
 
 /** Whole percent of the snapshot; the default denominator is the snapshot total. */
@@ -96,14 +88,7 @@ export function salaryCoverage(): { withSalary: number; share: number } {
   return { withSalary: current.with_salary, share: percent(current.with_salary, current.total) };
 }
 
-/** Русская форма при числе: 1 вакансия, 2 вакансии, 729 вакансий. */
-export function plural(n: number, one: string, few: string, many: string): string {
-  const tail = n % 100;
-  if (tail >= 11 && tail <= 14) return many;
-  const last = n % 10;
-  if (last === 1) return one;
-  return last >= 2 && last <= 4 ? few : many;
-}
+/** Форма слова при числе — общий модуль `src/lib/plural.ts` (браузерный, без `fs`). */
 
 export interface TopVacancy {
   id: number;
@@ -228,6 +213,8 @@ export interface NavItem {
   /** Path relative to the site base; `""` is the map itself. */
   href: string;
   label: string;
+  /** Ключ словаря — по нему же подпись в `<noscript>` и в меню. */
+  key: string;
 }
 
 /**
@@ -235,12 +222,20 @@ export interface NavItem {
  * слэшем: карта живёт в `/vacancy-map/`, и адрес, собранный без базы, не совпадёт
  * ни с одним пунктом.
  *
+ * Язык входит в цель: на `/en/role/` пункт «Roles» ведёт на `/en/role/`, и без
+ * префикса ни один пункт английского меню не был бы активен.
+ *
  * Живёт здесь, а не в `SiteNav.astro`, потому что пункты рисуют два файла —
  * полоса в шапке (`<noscript>`) и само меню, — и две копии сравнения путей
  * разошлись бы на первом же составном разделе вроде `/role/` и `/role/<slug>/`.
  */
-export function isNavActive(href: string, pathname: string, base: string): boolean {
-  const target = `${base}${href}`;
+export function isNavActive(
+  href: string,
+  pathname: string,
+  base: string,
+  lang: Lang = "ru",
+): boolean {
+  const target = `${base}${langPrefix(lang)}${href}`;
   return href === "" ? pathname === target : pathname.startsWith(target);
 }
 
@@ -252,18 +247,19 @@ export function isNavActive(href: string, pathname: string, base: string): boole
  * the snapshot history has two points, so linking it unconditionally would
  * ship a 404 the day a snapshot is pruned.
  */
-export function navItems(): NavItem[] {
+export function navItems(lang: Lang = "ru"): NavItem[] {
+  const t = binder(lang, chrome);
   const items: NavItem[] = [
-    { href: "", label: "Карта" },
-    { href: "vacancy/", label: "Вакансии" },
-    { href: "eda/", label: "Аналитика" },
-    { href: "role/", label: "Роли" },
-    { href: "city/", label: "Города" },
-    { href: "company/", label: "Компании" },
-    { href: "graph/", label: "Граф" },
+    { href: "", label: t("nav.map"), key: "nav.map" },
+    { href: "vacancy/", label: t("nav.vacancy"), key: "nav.vacancy" },
+    { href: "eda/", label: t("nav.eda"), key: "nav.eda" },
+    { href: "role/", label: t("nav.role"), key: "nav.role" },
+    { href: "city/", label: t("nav.city"), key: "nav.city" },
+    { href: "company/", label: t("nav.company"), key: "nav.company" },
+    { href: "graph/", label: t("nav.graph"), key: "nav.graph" },
   ];
-  if (hasSnapshotPair()) items.push({ href: "changes/", label: "Изменения" });
-  items.push({ href: "about/", label: "Метод" });
+  if (hasSnapshotPair()) items.push({ href: "changes/", label: t("nav.changes"), key: "nav.changes" });
+  items.push({ href: "about/", label: t("nav.about"), key: "nav.about" });
   return items;
 }
 

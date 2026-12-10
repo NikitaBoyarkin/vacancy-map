@@ -11,11 +11,23 @@
  *     сортировки — тот же принцип, что у вилки в `sort.ts`;
  *   - группировка не спорит с сортировкой: группы режут уже отсортированный
  *     список и сохраняют порядок внутри себя.
+ *
+ * Подписи групп и сортировок приходят из словаря `src/i18n/dict/company.ts` и
+ * зависят от языка, поэтому функции, которые их возвращают, принимают `lang`.
+ * Сам `id` полосы от языка не зависит: он и есть ключ словаря (`band.size-3-5`),
+ * так что подпись нельзя рассинхронизировать с границей — они лежат в одной
+ * строке словаря и в одной полосе данных.
  */
 
 import type { CompanyEntry } from "./aggregates";
+import type { Lang } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { company as companyDict } from "../i18n/dict/company";
 import { companiesWord, vacanciesWord } from "./plural";
 import { prepare, rank, type Prepared } from "./search";
+
+/** Ключ словаря раздела: опечатка в имени полосы падает `astro check`. */
+type CompanyKey = keyof (typeof companyDict)["ru"];
 
 /** Реэкспорт: страница импортирует тип из этого модуля, чтобы не тянуть агрегаты. */
 export type { CompanyEntry };
@@ -32,22 +44,34 @@ export type CompanySortKey =
   | "coverage-desc"
   | "name";
 
-export const COMPANY_GROUPS: readonly { value: CompanyGroupKey; label: string }[] = [
-  { value: "size", label: "По числу вакансий" },
-  { value: "median", label: "По медиане вилки" },
-  { value: "coverage", label: "По доле с вилкой" },
-  { value: "letter", label: "По первой букве" },
-  { value: "none", label: "Без группировки" },
+export const COMPANY_GROUPS: readonly { value: CompanyGroupKey; key: CompanyKey }[] = [
+  { value: "size", key: "group.size" },
+  { value: "median", key: "group.median" },
+  { value: "coverage", key: "group.coverage" },
+  { value: "letter", key: "group.letter" },
+  { value: "none", key: "group.none" },
 ];
 
-export const COMPANY_SORTS: readonly { value: CompanySortKey; label: string }[] = [
-  { value: "vacancies-desc", label: "Вакансий: больше" },
-  { value: "vacancies-asc", label: "Вакансий: меньше" },
-  { value: "median-desc", label: "Медиана: больше" },
-  { value: "median-asc", label: "Медиана: меньше" },
-  { value: "coverage-desc", label: "Доля с вилкой: больше" },
-  { value: "name", label: "Название: А→Я" },
+export const COMPANY_SORTS: readonly { value: CompanySortKey; key: CompanyKey }[] = [
+  { value: "vacancies-desc", key: "sort.vacanciesDesc" },
+  { value: "vacancies-asc", key: "sort.vacanciesAsc" },
+  { value: "median-desc", key: "sort.medianDesc" },
+  { value: "median-asc", key: "sort.medianAsc" },
+  { value: "coverage-desc", key: "sort.coverageDesc" },
+  { value: "name", key: "sort.name" },
 ];
+
+/** Подписи группировок на языке страницы — для селекта доски. */
+export function companyGroups(lang: Lang = "ru"): readonly { value: CompanyGroupKey; label: string }[] {
+  const t = binder(lang, companyDict);
+  return COMPANY_GROUPS.map((row) => ({ value: row.value, label: t(row.key) }));
+}
+
+/** Подписи сортировок на языке страницы — для селекта доски. */
+export function companySorts(lang: Lang = "ru"): readonly { value: CompanySortKey; label: string }[] {
+  const t = binder(lang, companyDict);
+  return COMPANY_SORTS.map((row) => ({ value: row.value, label: t(row.key) }));
+}
 
 const GROUP_KEYS = COMPANY_GROUPS.map((row) => row.value);
 const SORT_KEYS = COMPANY_SORTS.map((row) => row.value);
@@ -97,32 +121,38 @@ export function compareCompanies(
   }
 }
 
-type Band = { id: string; label: string; upTo: number };
+type Band = { id: string; upTo: number };
 
 /**
  * Полосы снимка. `upTo` — верхняя граница включительно для числа вакансий и
  * строгая для медианы и доли: 150 000 ₽ ещё «100–150 тыс.», а ровно 25%
- * уже «25–50%».
+ * уже «25–50%». Подпись полосы — не здесь, а в словаре под ключом `band.<id>`:
+ * текст на двух языках в массиве данных разошёлся бы с `id` на первой правке.
  */
 const SIZE_BANDS: readonly Band[] = [
-  { id: "size-3-5", label: "3–5 вакансий", upTo: 5 },
-  { id: "size-6-10", label: "6–10 вакансий", upTo: 10 },
-  { id: "size-11", label: "11 и больше", upTo: Number.POSITIVE_INFINITY },
+  { id: "size-3-5", upTo: 5 },
+  { id: "size-6-10", upTo: 10 },
+  { id: "size-11", upTo: Number.POSITIVE_INFINITY },
 ];
 
 const MEDIAN_BANDS: readonly Band[] = [
-  { id: "median-lt100", label: "до 100 тыс. ₽", upTo: 100_000 },
-  { id: "median-100-150", label: "100–150 тыс. ₽", upTo: 150_000 },
-  { id: "median-150-200", label: "150–200 тыс. ₽", upTo: 200_000 },
-  { id: "median-200", label: "200 тыс. ₽ и выше", upTo: Number.POSITIVE_INFINITY },
+  { id: "median-lt100", upTo: 100_000 },
+  { id: "median-100-150", upTo: 150_000 },
+  { id: "median-150-200", upTo: 200_000 },
+  { id: "median-200", upTo: Number.POSITIVE_INFINITY },
 ];
 
 const COVERAGE_BANDS: readonly Band[] = [
-  { id: "coverage-lt25", label: "с вилкой до 25%", upTo: 0.25 },
-  { id: "coverage-25-50", label: "с вилкой 25–50%", upTo: 0.5 },
-  { id: "coverage-50-75", label: "с вилкой 50–75%", upTo: 0.75 },
-  { id: "coverage-75", label: "с вилкой 75% и выше", upTo: Number.POSITIVE_INFINITY },
+  { id: "coverage-lt25", upTo: 0.25 },
+  { id: "coverage-25-50", upTo: 0.5 },
+  { id: "coverage-50-75", upTo: 0.75 },
+  { id: "coverage-75", upTo: Number.POSITIVE_INFINITY },
 ];
+
+/** Подпись полосы по её `id`: `band.median-100-150`. */
+function bandLabel(lang: Lang, id: string): string {
+  return binder(lang, companyDict)(`band.${id}` as CompanyKey);
+}
 
 export type GroupDescriptor = { id: string; label: string; order: number | string };
 
@@ -139,28 +169,33 @@ function bandOf(
 /**
  * Ключ, подпись и порядок группы для одной компании. `median` без медианы
  * получает свою группу в конце, а не попадает в «до 100 тыс.» по нулю.
+ *
+ * `lang` — последним и с дефолтом: подпись группы нужна странице, но порядок и
+ * границы от языка не зависят, поэтому прежний двухаргументный вызов остаётся
+ * рабочим и не может случайно получить английскую подпись в тесте.
  */
 export function describeCompanyGroup(
   entry: CompanyEntry,
   key: CompanyGroupKey,
+  lang: Lang = "ru",
 ): GroupDescriptor {
   switch (key) {
     case "none":
       return { id: "all", label: "", order: 0 };
     case "size": {
       const { band, order } = bandOf(SIZE_BANDS, entry.n, true);
-      return { id: band.id, label: band.label, order };
+      return { id: band.id, label: bandLabel(lang, band.id), order };
     }
     case "median": {
       if (entry.median === null) {
-        return { id: "median-none", label: "вилок меньше трёх", order: 99 };
+        return { id: "median-none", label: bandLabel(lang, "median-none"), order: 99 };
       }
       const { band, order } = bandOf(MEDIAN_BANDS, entry.median);
-      return { id: band.id, label: band.label, order };
+      return { id: band.id, label: bandLabel(lang, band.id), order };
     }
     case "coverage": {
       const { band, order } = bandOf(COVERAGE_BANDS, coverageOf(entry));
-      return { id: band.id, label: band.label, order };
+      return { id: band.id, label: bandLabel(lang, band.id), order };
     }
     case "letter": {
       const first = entry.company.trim().charAt(0).toLocaleUpperCase("ru");
@@ -185,17 +220,21 @@ export type CompanyBoardGroup = {
  * порядке первого появления ключа. Группы упорядочены по полосе (для букв —
  * по алфавиту), а не по размеру: «11 и больше» обязана стоять после `3–5`
  * даже когда в ней меньше компаний. Вход не мутируется.
+ *
+ * `lang` — последним и с дефолтом: подпись колонки нужна странице и
+ * клиентскому скрипту, а порядок групп один и тот же на обоих языках.
  */
 export function companyBoard(
   list: readonly CompanyEntry[],
   group: CompanyGroupKey,
   sort: CompanySortKey,
+  lang: Lang = "ru",
 ): CompanyBoardGroup[] {
   const sorted = [...list].sort(compareCompanies(sort));
 
   const buckets = new Map<string, CompanyBoardGroup>();
   for (const entry of sorted) {
-    const { id, label, order } = describeCompanyGroup(entry, group);
+    const { id, label, order } = describeCompanyGroup(entry, group, lang);
     let bucket = buckets.get(id);
     if (!bucket) {
       bucket = { key: id, label, items: [], companies: 0, vacancies: 0, order };
@@ -216,8 +255,8 @@ export function companyBoard(
 }
 
 /** «3 компании · 12 вакансий» — подпись колонки; склонение считается здесь. */
-export function boardCountLabel(companies: number, vacancies: number): string {
-  return `${companies} ${companiesWord(companies)} · ${vacancies} ${vacanciesWord(vacancies)}`;
+export function boardCountLabel(lang: Lang, companies: number, vacancies: number): string {
+  return `${companies} ${companiesWord(lang, companies)} · ${vacancies} ${vacanciesWord(lang, vacancies)}`;
 }
 
 /**

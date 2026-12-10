@@ -19,6 +19,10 @@
 import { ROLES, type Experience, type Role } from "./aggregates";
 import { vacanciesWord } from "./plural";
 import { prepare, rank, type Prepared } from "./search";
+import type { Lang } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { board as boardDict } from "../i18n/dict/board";
+import { experienceLabel, roleLabel, workplaceLabel } from "../i18n/vocabulary";
 
 /** Подмножество полей вакансии, нужное доске. */
 export interface VacancyItem {
@@ -53,25 +57,52 @@ export type VacancySortKey =
   | "title"
   | "company";
 
-export const VACANCY_GROUPS: readonly { value: VacancyGroupKey; label: string }[] = [
-  { value: "role", label: "По роли" },
-  { value: "experience", label: "По опыту" },
-  { value: "workplace", label: "По формату" },
-  { value: "salary", label: "По вилке" },
-  { value: "age", label: "По свежести" },
+/**
+ * Ключ словаря доски. `binder(lang, boardDict)` типизирован объединением ключей
+ * русского словаря, поэтому таблица полос ниже не может сослаться на строку,
+ * которой нет.
+ */
+type BoardKey = keyof (typeof boardDict)["ru"] & string;
+
+type GroupRow = { value: VacancyGroupKey; key: BoardKey };
+
+/**
+ * Группировки в порядке чтения. Ключ словаря, а не подпись: подпись зависит от
+ * языка страницы, а `value` — это ещё и `?g=` в адресе, и `data-key` колонки,
+ * поэтому он не переводится и не меняется вместе с языком.
+ */
+const GROUP_ROWS: readonly GroupRow[] = [
+  { value: "role", key: "group.role" },
+  { value: "experience", key: "group.experience" },
+  { value: "workplace", key: "group.workplace" },
+  { value: "salary", key: "group.salary" },
+  { value: "age", key: "group.age" },
 ];
 
-export const VACANCY_SORTS: readonly { value: VacancySortKey; label: string }[] = [
-  { value: "published-desc", label: "Свежие: сначала новые" },
-  { value: "published-asc", label: "Свежие: сначала старые" },
-  { value: "salary-desc", label: "Вилка: больше" },
-  { value: "salary-asc", label: "Вилка: меньше" },
-  { value: "title", label: "Название: А→Я" },
-  { value: "company", label: "Компания: А→Я" },
+/** Порядки сортировки в том виде, в каком их видит читатель: новые сверху. */
+const SORT_ROWS: readonly { value: VacancySortKey; key: BoardKey }[] = [
+  { value: "published-desc", key: "sort.publishedDesc" },
+  { value: "published-asc", key: "sort.publishedAsc" },
+  { value: "salary-desc", key: "sort.salaryDesc" },
+  { value: "salary-asc", key: "sort.salaryAsc" },
+  { value: "title", key: "sort.title" },
+  { value: "company", key: "sort.company" },
 ];
 
-const GROUP_KEYS = VACANCY_GROUPS.map((row) => row.value);
-const SORT_KEYS = VACANCY_SORTS.map((row) => row.value);
+/** «По роли», «По опыту», … — подписи выпадающего списка, на языке страницы. */
+export function vacancyGroups(lang: Lang): { value: VacancyGroupKey; label: string }[] {
+  const t = binder(lang, boardDict);
+  return GROUP_ROWS.map((row) => ({ value: row.value, label: t(row.key) }));
+}
+
+/** «Свежие: сначала новые», … — порядок сортировки, на языке страницы. */
+export function vacancySorts(lang: Lang): { value: VacancySortKey; label: string }[] {
+  const t = binder(lang, boardDict);
+  return SORT_ROWS.map((row) => ({ value: row.value, label: t(row.key) }));
+}
+
+const GROUP_KEYS = GROUP_ROWS.map((row) => row.value);
+const SORT_KEYS = SORT_ROWS.map((row) => row.value);
 
 export function isVacancyGroup(value: string): value is VacancyGroupKey {
   return (GROUP_KEYS as string[]).includes(value);
@@ -115,25 +146,29 @@ export function isFresh(item: VacancyItem, snapshot: string, days = FRESH_DAYS):
   return age >= 0 && age < days;
 }
 
-type Band = { id: string; label: string; upTo: number };
+type Band = { id: string; key: BoardKey; upTo: number };
 
 /**
  * Денежные полосы: верхняя граница строгая — 150 000 ₽ ещё «100–150 тыс.».
  * Вакансия без рублёвой вилки в эти группы не попадает вообще.
+ *
+ * Подпись — ключ словаря, а не текст: «₽100–150k» на английской странице не
+ * должен остаться «100–150 тыс. ₽». Номер полосы при этом в `id`: ключ колонки
+ * в разметке один на два языка.
  */
 const SALARY_BANDS: readonly Band[] = [
-  { id: "salary-lt100", label: "до 100 тыс. ₽", upTo: 100_000 },
-  { id: "salary-100-150", label: "100–150 тыс. ₽", upTo: 150_000 },
-  { id: "salary-150-200", label: "150–200 тыс. ₽", upTo: 200_000 },
-  { id: "salary-200", label: "200 тыс. ₽ и выше", upTo: Number.POSITIVE_INFINITY },
+  { id: "salary-lt100", key: "band.salary.lt100", upTo: 100_000 },
+  { id: "salary-100-150", key: "band.salary.100to150", upTo: 150_000 },
+  { id: "salary-150-200", key: "band.salary.150to200", upTo: 200_000 },
+  { id: "salary-200", key: "band.salary.200plus", upTo: Number.POSITIVE_INFINITY },
 ];
 
 /** Полосы свежести: те же границы, что окна hh (`до суток`, `1–3 дня`, …). */
 const AGE_BANDS: readonly Band[] = [
-  { id: "age-today", label: "день снимка", upTo: 1 },
-  { id: "age-1-3", label: "1–3 дня", upTo: 4 },
-  { id: "age-4-7", label: "4–7 дней", upTo: 8 },
-  { id: "age-older", label: "старше недели", upTo: Number.POSITIVE_INFINITY },
+  { id: "age-today", key: "band.age.today", upTo: 1 },
+  { id: "age-1-3", key: "band.age.1to3", upTo: 4 },
+  { id: "age-4-7", key: "band.age.4to7", upTo: 8 },
+  { id: "age-older", key: "band.age.older", upTo: Number.POSITIVE_INFINITY },
 ];
 
 export type GroupDescriptor = { id: string; label: string; order: number | string };
@@ -142,43 +177,52 @@ export type GroupDescriptor = { id: string; label: string; order: number | strin
  * Ключ, подпись и порядок группы для одной вакансии. Формат — не полоса:
  * его группы упорядочиваются по числу вакансий в `vacancyBoard`, потому что
  * у «офис / гибрид» нет естественного места в фиксированной шкале.
+ *
+ * `id` считается по значению снимка и одинаков на обоих языках; подпись —
+ * через `vocabulary.ts` (роль, опыт, формат) или словарь доски (полосы).
  */
 export function describeVacancyGroup(
+  lang: Lang,
   item: VacancyItem,
   key: VacancyGroupKey,
   snapshot: string,
 ): GroupDescriptor {
+  const t = binder(lang, boardDict);
   switch (key) {
     case "role": {
       const order = ROLES.indexOf(item.role);
-      return { id: `role-${item.role}`, label: item.role, order: order === -1 ? 99 : order };
+      return {
+        id: `role-${item.role}`,
+        label: roleLabel(lang, item.role),
+        order: order === -1 ? 99 : order,
+      };
     }
     case "experience": {
       const order = EXPERIENCE_ORDER.indexOf(item.experience);
       return {
         id: `experience-${item.experience}`,
-        label: item.experience,
+        label: experienceLabel(lang, item.experience),
         order: order === -1 ? 99 : order,
       };
     }
     case "workplace": {
-      const label = item.workplace.trim() || "не указан";
-      return { id: `workplace-${label}`, label, order: 0 };
+      const value = item.workplace.trim() || "не указан";
+      return { id: `workplace-${value}`, label: workplaceLabel(lang, value), order: 0 };
     }
     case "salary": {
       const mid = rubMid(item);
       // Подпись честная: сюда попадают и вакансии без вилки, и те, у кого
       // вилка в другой валюте — рублей нет, сравнивать нечего.
-      if (mid === null) return { id: "salary-none", label: "без рублёвой вилки", order: 99 };
+      if (mid === null) return { id: "salary-none", label: t("band.salary.none"), order: 99 };
       const index = SALARY_BANDS.findIndex((band) => mid < band.upTo);
       const at = index === -1 ? SALARY_BANDS.length - 1 : index;
-      return { id: SALARY_BANDS[at].id, label: SALARY_BANDS[at].label, order: at };
+      return { id: SALARY_BANDS[at].id, label: t(SALARY_BANDS[at].key), order: at };
     }
     case "age": {
       const age = ageInDays(item.published, snapshot);
       const index = AGE_BANDS.findIndex((band) => age < band.upTo);
       const at = index === -1 ? AGE_BANDS.length - 1 : index;
-      return { id: AGE_BANDS[at].id, label: AGE_BANDS[at].label, order: at };
+      return { id: AGE_BANDS[at].id, label: t(AGE_BANDS[at].key), order: at };
     }
   }
 }
@@ -227,18 +271,23 @@ export type VacancyBoardGroup = {
  * Формат сортируется по числу вакансий (крупные форматы — первыми), деньги и
  * возраст — по своей шкале, потому что там границы означают порядок, а не ранг.
  * Вход не мутируется.
+ *
+ * `lang` нужен подписям (`roleLabel`, полосы словаря), а не порядку: `id`
+ * колонки, по которому скрипт находит уже отрендеренные узлы, от языка не
+ * зависит.
  */
 export function vacancyBoard(
   list: readonly VacancyItem[],
   group: VacancyGroupKey,
   sort: VacancySortKey,
   snapshot: string,
+  lang: Lang,
 ): VacancyBoardGroup[] {
   const sorted = [...list].sort(compareVacancies(sort));
 
   const buckets = new Map<string, VacancyBoardGroup>();
   for (const item of sorted) {
-    const { id, label, order } = describeVacancyGroup(item, group, snapshot);
+    const { id, label, order } = describeVacancyGroup(lang, item, group, snapshot);
     let bucket = buckets.get(id);
     if (!bucket) {
       bucket = { key: id, label, items: [], vacancies: 0, order };
@@ -250,7 +299,7 @@ export function vacancyBoard(
 
   const groups = [...buckets.values()];
   if (group === "workplace") {
-    groups.sort((a, b) => b.vacancies - a.vacancies || a.label.localeCompare(b.label, "ru"));
+    groups.sort((a, b) => b.vacancies - a.vacancies || a.label.localeCompare(b.label, lang));
   } else {
     groups.sort((a, b) => Number(a.order) - Number(b.order));
   }
@@ -258,8 +307,8 @@ export function vacancyBoard(
 }
 
 /** «12 вакансий» — подпись колонки; склонение считается здесь, а не в разметке. */
-export function boardCountLabel(count: number): string {
-  return `${count} ${vacanciesWord(count)}`;
+export function boardCountLabel(lang: Lang, count: number): string {
+  return `${count} ${vacanciesWord(lang, count)}`;
 }
 
 /**

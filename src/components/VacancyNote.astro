@@ -3,27 +3,41 @@
  * Страница вакансии: факты из frontmatter заметки, текст — из её тела.
  * Факты читаются из коллекции, а не из `vacancies.json`: `.md` — источник
  * правды страницы, паритет с каталогом держит `bun run notes:check`.
+ *
+ * Компонент знает язык (`lang`), потому что подписи здесь наши, а значения
+ * (роль, опыт, формат, грейд, город) переводятся словарём данных. Текст
+ * объявления — работодателя: он остаётся русским дословно, и на английской
+ * странице панель описания прямо это называет.
  */
 import type { CollectionEntry } from "astro:content";
 import type { Cell } from "../lib/aggregates";
 import type { Crumb } from "../lib/crumbs";
-import { REASON_LABEL, type RelatedItem } from "../lib/related";
+import type { RelatedItem } from "../lib/related";
+import type { VacancyDescription } from "../lib/description";
+import type { ContactType } from "../lib/contacts";
 import Breadcrumbs from "./Breadcrumbs.astro";
 import SectionTabs from "./SectionTabs.astro";
 import contactsFile from "../data/contacts.json";
-import { snapshotDate } from "../lib/site";
+import { money, snapshotDate } from "../lib/site";
+import { fmtCurrency, fmtDate } from "../i18n/format";
+import { href, type Lang } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { detail } from "../i18n/dict/detail";
 import {
-  checkedLabel,
-  companyContacts,
-  sortContacts,
-  CONTACT_LABEL,
-  type ContactsFile,
-} from "../lib/contacts";
+  cityLabel,
+  experienceLabel,
+  gradeLabel,
+  roleLabel,
+  workplaceLabel,
+} from "../i18n/vocabulary";
+import { companyContacts, sortContacts, type ContactsFile } from "../lib/contacts";
 
 /** Сосед по латеральной связи: причина приходит из данных (`src/lib/related.ts`). */
 export type Related = RelatedItem;
 
 interface Props {
+  /** Язык страницы: подписи, адреса и форматы чисел зависят от него. */
+  lang: Lang;
   data: CollectionEntry<"vacancies">["data"];
   related: Related[];
   backHref: string;
@@ -35,44 +49,53 @@ interface Props {
   roleHref?: string | null;
   /** Ссылка на страницу города-хаба; `null` — город остаётся фильтром карты. */
   cityHref?: string | null;
+  /** Описание из кэша `data/descriptions`; `null` — источник его не отдал. */
+  vacancyDescription?: VacancyDescription | null;
   crumbs: Crumb[];
 }
-const { data, related, backHref, cell, companyHref = null, roleHref = null, cityHref = null, crumbs } = Astro.props;
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const {
+  lang,
+  data,
+  related,
+  backHref,
+  cell,
+  companyHref = null,
+  roleHref = null,
+  cityHref = null,
+  vacancyDescription = null,
+  crumbs,
+} = Astro.props;
+const t = binder(lang, detail);
 
-/** Ссылки приходят из `getStaticPaths` без `base` (`/company/…`): сайт живёт
- *  на project page `/vacancy-map/`, и корневой `/company/` там — 404. Ссылки,
- *  уже собранные с `base` (фильтр карты), не трогаем — иначе двойной префикс. */
-const basePrefix = base.replace(/\/$/, "");
-const linkHref = (href: string) =>
-  href.startsWith("/") && !href.startsWith(`${basePrefix}/`) ? `${basePrefix}${href}` : href;
+/** Внутренние ссылки приходят путями без `base` и без языка (`/company/…`,
+ *  `?city=…`): сайт живёт на project page `/vacancy-map/`, и корневой
+ *  `/company/` там — 404, а на английской странице ещё и без `/en/`. */
+const link = (path: string) => href(lang, path);
 
-const nf = new Intl.NumberFormat("ru-RU");
-const money = (value: number | null) =>
-  value == null ? null : `${nf.format(Math.round(value))}\u00a0${data.currency === "RUR" || !data.currency ? "₽" : data.currency}`;
+/** Валюта объявления, а не рубль по умолчанию: 1695 EUR нельзя печатать как ₽. */
+const amount = (value: number) => fmtCurrency(lang, value, data.currency);
 
 const salary =
   data.salaryFrom || data.salaryTo
     ? [
-        data.salaryFrom ? `от ${money(data.salaryFrom)}` : "",
-        data.salaryTo ? `до ${money(data.salaryTo)}` : "",
+        data.salaryFrom ? t("salary.from", { value: amount(data.salaryFrom) }) : "",
+        data.salaryTo ? t("salary.to", { value: amount(data.salaryTo) }) : "",
       ]
         .filter(Boolean)
         .join(" ") +
-      (data.gross === false ? " на руки" : data.gross === true ? " до НДФЛ" : "")
+      (data.gross === false ? t("salary.tax.net") : data.gross === true ? t("salary.tax.gross") : "")
     : null;
 
 const SOURCE_LABEL: Record<Cell["source"], string> = {
-  "роль и опыт": "по роли и опыту",
-  "роль": "по роли",
-  "опыт": "по опыту",
-  "весь рынок": "по всему рынку",
+  "роль и опыт": t("market.source.roleExperience"),
+  "роль": t("market.source.role"),
+  "опыт": t("market.source.experience"),
+  "весь рынок": t("market.source.market"),
 };
 
 /** Меньше трёх вакансий — медиана не факт (тот же порог, что в `salaryStats`). */
 const market = cell && cell.n >= 3 ? cell : null;
 const marketMedian = market?.median ?? null;
-const rub = (value: number) => `${nf.format(Math.round(value))}\u00a0₽`;
 
 /** Вилка в карточке и медиана в блоке справа считаются по разным базам:
  *  опубликованная вилка — «на руки», а `mid` уже приведён к gross (×1.13 в
@@ -80,9 +103,9 @@ const rub = (value: number) => `${nf.format(Math.round(value))}\u00a0₽`;
  *  выглядят как ошибка арифметики. */
 const salaryFact = salary
   ? data.gross === false && data.mid
-    ? `${salary} · середина до НДФЛ ≈ ${rub(data.mid)}`
+    ? `${salary} · ${t("salary.midApprox", { value: amount(data.mid) })}`
     : salary
-  : "не указана";
+  : t("value.none");
 
 /** «На уровне» — полоса ±2%: иначе любое округление читается как разрыв.
  *  Вердикт говорит о вилке вакансии, а не о читателе: страница не знает, кто её открыл. */
@@ -90,11 +113,11 @@ const NEAR_PCT = 2;
 const verdict = (() => {
   if (!market || market.median == null || data.mid == null || data.currency !== "RUR") return null;
   const pct = ((data.mid - market.median) / market.median) * 100;
-  if (Math.abs(pct) < NEAR_PCT) return { tone: "flat" as const, text: "вилка на уровне медианы" };
+  if (Math.abs(pct) < NEAR_PCT) return { tone: "flat" as const, text: t("verdict.flat") };
   const share = Math.round(Math.abs(pct));
   return pct > 0
-    ? { tone: "good" as const, text: `середина вилки на ${share}% выше медианы` }
-    : { tone: "warn" as const, text: `середина вилки на ${share}% ниже медианы` };
+    ? { tone: "good" as const, text: t("verdict.above", { share }) }
+    : { tone: "warn" as const, text: t("verdict.below", { share }) };
 })();
 
 /** Строка факта либо ссылка: ссылка ставится только на существующую страницу. */
@@ -102,22 +125,25 @@ type FactValue = string | { text: string; href: string };
 
 const facts: [string, FactValue][] = [
   [
-    "Компания",
-    companyHref ? { text: data.company, href: companyHref } : data.company || "не указана",
+    t("fact.company"),
+    companyHref ? { text: data.company, href: companyHref } : data.company || t("value.none"),
   ],
   [
-    "Город",
+    t("fact.city"),
     cityHref
-      ? { text: data.city, href: cityHref }
-      : { text: data.city, href: `${base}?city=${encodeURIComponent(data.city)}` },
+      ? { text: cityLabel(lang, data.city), href: cityHref }
+      : { text: cityLabel(lang, data.city), href: `?city=${encodeURIComponent(data.city)}` },
   ],
-  ["Роль", roleHref ? { text: data.role, href: roleHref } : data.role],
-  ["Опыт", data.experience],
-  ["Формат", data.workplace],
-  ["Грейд по названию", data.grade ?? "не выведен"],
-  ["Вилка", salaryFact],
-  ["Опубликована", snapshotDate(data.published)],
-  ["Снимок", snapshotDate(data.snapshot)],
+  [
+    t("fact.role"),
+    roleHref ? { text: roleLabel(lang, data.role), href: roleHref } : roleLabel(lang, data.role),
+  ],
+  [t("fact.experience"), experienceLabel(lang, data.experience)],
+  [t("fact.workplace"), workplaceLabel(lang, data.workplace)],
+  [t("fact.grade"), data.grade ? gradeLabel(lang, data.grade) : t("value.grade.none")],
+  [t("fact.salary"), salaryFact],
+  [t("fact.published"), snapshotDate(lang, data.published)],
+  [t("fact.snapshot"), snapshotDate(lang, data.snapshot)],
 ];
 
 /** Контакты — у компании, не у вакансии: 250 работодателей снимка имеют одну
@@ -125,7 +151,30 @@ const facts: [string, FactValue][] = [
  *  публичного HR нет». Второе честнее показать, чем промолчать. */
 const companyRecord = companyContacts(contactsFile as unknown as ContactsFile, data.company);
 const contactList = companyRecord ? sortContacts(companyRecord.contacts) : [];
-const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
+/** `checked` в `contacts.json` — ISO-дата проверки; пустая строка, если её нет. */
+const checkedOn = /^\d{4}-\d{2}-\d{2}$/.test(companyRecord?.checked?.trim() ?? "")
+  ? fmtDate(lang, companyRecord!.checked.trim())
+  : "";
+
+const CONTACT_LABEL: Record<ContactType, string> = {
+  telegram: t("contact.telegram"),
+  linkedin: t("contact.linkedin"),
+  careers: t("contact.careers"),
+  email: t("contact.email"),
+  other: t("contact.other"),
+};
+
+/** Причина латеральной связи — из данных, подпись — из словаря раздела. */
+const REASON_LABEL: Record<Related["reason"], string> = {
+  company: t("reason.company"),
+  "city-role": t("reason.cityRole"),
+  "role-experience": t("reason.roleExperience"),
+  role: t("reason.role"),
+};
+
+/** Описание работодателя есть? Нет — страница называет состояние словами,
+ *  а не молчит: «описание недоступно» честнее пустой панели. */
+const hasDescription = Boolean(vacancyDescription?.markdown?.trim());
 
 /** Разделы страницы — вкладками, как на `/eda/`, `/changes/` и `/graph/`.
  *
@@ -138,25 +187,25 @@ const checkedOn = companyRecord ? checkedLabel(companyRecord.checked) : "";
  *  JS, и срез `test_description_is_not_executable` ищет контакты после якоря
  *  описания, а не наоборот. */
 const TABS = [
-  { id: "description", label: "Описание" },
-  { id: "contacts", label: "Контакты" },
-  ...(related.length > 0 ? [{ id: "related", label: "Похожие" }] : []),
+  { id: "description", label: t("tab.description") },
+  { id: "contacts", label: t("tab.contacts") },
+  ...(related.length > 0 ? [{ id: "related", label: t("tab.related") }] : []),
 ];
 ---
 
 <main id="main" class="page vacancy">
-  <Breadcrumbs items={crumbs} />
+  <Breadcrumbs items={crumbs} {lang} />
   <a class="page-back" data-back-map href={backHref}>
     <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
-    К карте
+    {t("action.backMap")}
   </a>
 
   <p class="vacancy-company">
     {
       companyHref ? (
-        <a href={linkHref(companyHref)}>{data.company || "Компания не указана"}</a>
+        <a href={link(companyHref)}>{data.company || t("value.company.none")}</a>
       ) : (
-        data.company || "Компания не указана"
+        data.company || t("value.company.none")
       )
     }
   </p>
@@ -164,14 +213,14 @@ const TABS = [
   <p class="page-lead">
     {
       cityHref ? (
-        <a href={linkHref(cityHref)}>{data.city}</a>
+        <a href={link(cityHref)}>{cityLabel(lang, data.city)}</a>
       ) : (
-        <a href={`${base}?city=${encodeURIComponent(data.city)}`}>{data.city}</a>
+        <a href={link(`?city=${encodeURIComponent(data.city)}`)}>{cityLabel(lang, data.city)}</a>
       )
     }
     {' · '}
-    {data.workplace} · {data.experience} ·{' '}
-    {roleHref ? <a href={linkHref(roleHref)}>{data.role}</a> : data.role}
+    {workplaceLabel(lang, data.workplace)} · {experienceLabel(lang, data.experience)} ·{' '}
+    {roleHref ? <a href={link(roleHref)}>{roleLabel(lang, data.role)}</a> : roleLabel(lang, data.role)}
   </p>
 
   <div class="vacancy-facts">
@@ -179,7 +228,7 @@ const TABS = [
       facts.map(([label, value]) => (
         <div class="vacancy-fact">
           <span>{label}</span>
-          <b>{typeof value === "string" ? value : <a href={linkHref(value.href)}>{value.text}</a>}</b>
+          <b>{typeof value === "string" ? value : <a href={link(value.href)}>{value.text}</a>}</b>
         </div>
       ))
     }
@@ -187,17 +236,19 @@ const TABS = [
 
   {
     market && (
-      <aside class="vacancy-market" aria-label="Медиана по рынку">
+      <aside class="vacancy-market" aria-label={t("market.aria")}>
         <div class="vacancy-market-head">
-          <span class="vacancy-market-label">Медиана {SOURCE_LABEL[market.source]}</span>
+          <span class="vacancy-market-label">
+            {t("market.label", { source: SOURCE_LABEL[market.source] })}
+          </span>
           {marketMedian != null ? (
-            <b>{rub(marketMedian)}</b>
+            <b>{money(lang, marketMedian)}</b>
           ) : (
-            <b class="vacancy-market-empty">недостаточно вилок</b>
+            <b class="vacancy-market-empty">{t("market.empty")}</b>
           )}
         </div>
         <p class="vacancy-market-meta">
-          n{'\u00a0'}={'\u00a0'}{market.n} · вилки у {market.withSalary} из {market.n}
+          {t("market.meta", { n: market.n, withSalary: market.withSalary })}
         </p>
         {verdict && <p class={`vacancy-market-verdict is-${verdict.tone}`}>{verdict.text}</p>}
       </aside>
@@ -213,8 +264,8 @@ const TABS = [
       data-analytics="outbound-hh"
       data-analytics-surface="vacancy_page"
       data-vacancy-id={data.id}
-    >Открыть на hh</a>
-    <a class="button" data-back-map href={`${base}#v=${data.id}`}>Показать на карте</a>
+    >{t("action.openHh")}</a>
+    <a class="button" data-back-map href={link(`#v=${data.id}`)}>{t("action.showOnMap")}</a>
   </p>
 
   {/* Разделы — вкладками, как на `/eda/`, `/changes/` и `/graph/`. В HTML
@@ -222,22 +273,34 @@ const TABS = [
       `src/scripts/section-tabs.ts` превращает список в `role="tablist"`,
       вешает клавиатуру и прячет неактивные. Хеш — единственный источник
       состояния: `#contacts` открывает контакты, `?from=` при этом не теряется. */}
-  <SectionTabs label="Разделы вакансии" items={TABS}>
+  <SectionTabs label={t("tabs.label")} items={TABS}>
     <div class="section-panel" id="description" data-tab-panel="description">
       <section class="vacancy-description">
+        {/* Английская страница не переводит объявление: она называет, что
+            текст ниже — русский оригинал работодателя, и почему. */}
+        {
+          lang === "en" && (
+            <>
+              <h2>{t("description.title")}</h2>
+              <p class="vacancy-description-note">{t("description.note")}</p>
+            </>
+          )
+        }
+        {
+          !hasDescription && <p class="vacancy-description-note">{t("description.unavailable")}</p>
+        }
         <slot />
       </section>
     </div>
 
     <div class="section-panel" id="contacts" data-tab-panel="contacts">
-      <section class="vacancy-contacts" aria-label="Контакты работодателя">
-        <h2>Контакты работодателя</h2>
+      <section class="vacancy-contacts" aria-label={t("contacts.aria")}>
+        <h2>{t("contacts.title")}</h2>
         {
           contactList.length > 0 ? (
             <>
               <p class="vacancy-contacts-note">
-                Публичные HR-контакты компании{checkedOn ? `, проверены ${checkedOn}` : ""}. Пишите по ним
-                про любую её вакансию, не только эту.
+                {checkedOn ? t("contacts.note.checked", { date: checkedOn }) : t("contacts.note")}
               </p>
               <ul>
                 {contactList.map((contact) => (
@@ -248,7 +311,7 @@ const TABS = [
                     </a>
                     {contact.evidence !== contact.value && (
                       <a class="contact-evidence" href={contact.evidence} target="_blank" rel="noopener nofollow">
-                        источник
+                        {t("contacts.evidence")}
                       </a>
                     )}
                   </li>
@@ -258,8 +321,10 @@ const TABS = [
           ) : (
             <p class="vacancy-contacts-note">
               {companyRecord
-                ? `Публичного HR-контакта у компании нет — искали${checkedOn ? ` ${checkedOn}` : ""} и не нашли. Это обычное дело для небольших работодателей: отклик через hh остаётся рабочим путём.`
-                : "Контакты этой компании ещё не собирали. Сбор идёт по работодателям с тремя и более вакансиями."}
+                ? checkedOn
+                  ? t("contacts.none.searchedOn", { date: checkedOn })
+                  : t("contacts.none.searched")
+                : t("contacts.none")}
             </p>
           )
         }
@@ -270,17 +335,14 @@ const TABS = [
       related.length > 0 && (
         <div class="section-panel" id="related" data-tab-panel="related">
           <section>
-            <h2>Похожие вакансии</h2>
-            <p class="vacancy-related-note">
-              Связь объяснена и двусторонняя: причина взята из данных снимка, а если эта
-              вакансия ссылается на соседнюю, то соседняя ссылается на неё.
-            </p>
+            <h2>{t("related.title")}</h2>
+            <p class="vacancy-related-note">{t("related.note")}</p>
             <ul class="vacancy-related">
               {related.map((item) => (
                 <li>
-                  <a href={`${base}vacancy/${item.id}/`}>{item.title}</a>
+                  <a href={link(`vacancy/${item.id}/`)}>{item.title}</a>
                   <span>
-                    {item.company || "компания не указана"} · {item.city}
+                    {item.company || t("related.company.none")} · {cityLabel(lang, item.city)}
                   </span>
                   <em class="vacancy-related-reason">{REASON_LABEL[item.reason]}</em>
                 </li>
@@ -407,6 +469,12 @@ const TABS = [
     flex-wrap: wrap;
     gap: 0.6rem;
     margin: 0 0 1.4rem;
+  }
+  .vacancy-description-note {
+    margin: 0 0 0.8rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    max-width: 60ch;
   }
   .vacancy-related {
     list-style: none;

@@ -1,0 +1,510 @@
+---
+/**
+ * Тело страницы роли `/role/<slug>/` на обоих языках.
+ *
+ * Ось страницы — `role`, а не `grade`: грейд пуст у большинства вакансий, и
+ * страница по нему была бы наполовину пустой. Опыт остаётся отдельной таблицей
+ * внутри роли.
+ *
+ * `getStaticPaths` живёт в `src/lib/routes.ts` (`roleStaticPaths`) и общий для
+ * русского и английского маршрутов: слаги разводит `uniqueSlugs`, а не ручной
+ * `slugify`, и разошедшийся слаг дал бы английскую страницу по адресу, которого
+ * нет по-русски.
+ *
+ * Медиана всегда печатается с `n` — числом рублёвых вилок, на которых она
+ * посчитана. Маленькая выборка медианы не получает: `salaryStats` отдаёт
+ * `null` при n < 3, и страница честно пишет «мало данных».
+ */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import {
+  companyIndex,
+  groupBy,
+  rubMids,
+  salaryStats,
+  type Row,
+} from "../../lib/aggregates";
+import { money, percent, snapshotDate, stats } from "../../lib/site";
+import { breadcrumbList, collectionPage } from "../../lib/schema";
+import { roleCrumbs } from "../../lib/crumbs";
+import { canonicalUrl, href, type Lang } from "../../i18n/lang";
+import { fmtNumber } from "../../i18n/format";
+import { binder, plural } from "../../i18n/t";
+import { role as roleDict } from "../../i18n/dict/role";
+import { units } from "../../i18n/dict/units";
+import { cityLabel, experienceLabel, roleLabel } from "../../i18n/vocabulary";
+
+interface Props {
+  role: string;
+  index: number;
+  slug: string;
+  lang: Lang;
+}
+
+const { role, index, slug, lang } = Astro.props;
+const t = binder(lang, roleDict);
+
+/**
+ * Подпись роли для человека. Имя в данных («данные», «продуктовый») — это тег
+ * среза, а не заголовок страницы: в `<title>` и в h1 оно читалось как обрубок.
+ * Значение снимка в ключ словаря не превращается — карта ниже, иначе опечатка
+ * в названии роли прошла бы мимо `astro check`.
+ */
+const ROLE_TITLE_KEYS = {
+  "продуктовый": "title.product",
+  "данные": "title.data",
+  "BI и веб": "title.bi",
+  "системный": "title.system",
+  "другое": "title.other",
+} as const;
+
+const titleKey = ROLE_TITLE_KEYS[role as keyof typeof ROLE_TITLE_KEYS];
+const roleTitle = titleKey ? t(titleKey) : roleLabel(lang, role);
+const roleName = roleLabel(lang, role);
+
+const path = lang === "en" ? `/en/role/${slug}/` : `/role/${slug}/`;
+
+const snapshot = stats().generated;
+const snapshotLabel = snapshotDate(lang, snapshot);
+
+const entries = await getCollection("vacancies");
+const rows: Row[] = entries.map((entry) => entry.data);
+const roleRows = rows.filter((row) => row.role === role);
+
+const n = roleRows.length;
+const mids = rubMids(roleRows);
+const withSalary = mids.length;
+const quart = salaryStats(mids);
+const median = quart?.median ?? null;
+const sharePct = percent(withSalary, n);
+
+// «Свежее» — по дате публикации, как её отдал hh; id разводит один день.
+const fresh = entries
+  .filter((entry) => entry.data.role === role)
+  .sort((a, b) => b.data.published.localeCompare(a.data.published) || b.data.id - a.data.id)
+  .slice(0, 10);
+
+// `groupBy` сортирует по n: для городов и работодателей это верно, для опыта —
+// нет. Опыт — порядковая ось, поэтому возвращаем ему хронологию.
+const EXP_ORDER = ["без опыта", "1–3 года", "3–6 лет", "6+ лет"] as const;
+const expGroups = groupBy(roleRows, (row) => row.experience).sort(
+  (a, b) =>
+    EXP_ORDER.indexOf(a.key as (typeof EXP_ORDER)[number]) -
+    EXP_ORDER.indexOf(b.key as (typeof EXP_ORDER)[number]),
+);
+const cityGroups = groupBy(roleRows, (row) => row.city).slice(0, 5);
+const employers = companyIndex(roleRows, 5);
+
+const moneyLabel = (value: number | null) =>
+  value == null ? t("quantiles.few") : money(lang, value);
+
+/** Вилка из frontmatter: валюту не смешиваем, «на руки» помечаем. */
+const forkLabel = (row: Row): string => {
+  if (row.salaryFrom == null && row.salaryTo == null) return t("fork.none");
+  const currency = row.currency === "RUR" || row.currency == null ? "₽" : row.currency;
+  const parts: string[] = [];
+  if (row.salaryFrom != null) parts.push(t("fork.from", { value: fmtNumber(lang, row.salaryFrom) }));
+  if (row.salaryTo != null) parts.push(t("fork.to", { value: fmtNumber(lang, row.salaryTo) }));
+  const net = row.gross === false ? ` ${t("fork.net")}` : "";
+  return `${parts.join(" ")} ${currency}${net}`;
+};
+
+// Положение медианы внутри межквартильного размаха. Трек рисуется от p25 до
+// p75, поэтому общая шкала не нужна и потолки не искажают картинку.
+const medPos =
+  quart && quart.p75 > quart.p25
+    ? ((quart.median - quart.p25) / (quart.p75 - quart.p25)) * 100
+    : 50;
+
+const title = t("page.title", { role: roleTitle });
+const description =
+  median == null
+    ? t("page.description.noMedian", {
+        count: n,
+        date: snapshotLabel,
+        withSalary,
+      })
+    : t("page.description", {
+        count: n,
+        date: snapshotLabel,
+        median: money(lang, median),
+        withSalary,
+        p25: money(lang, quart?.p25),
+        p75: money(lang, quart?.p75),
+      });
+
+// Полный индекс, а не только топ-5: ссылка на компанию в «свежих» обязана вести
+// на существующую страницу, а туда могут попасть работодатели вне топа.
+const companySlugs = new Map(companyIndex(rows, 60).map((item) => [item.company, item.slug]));
+const companyHref = (name: string) => {
+  const companySlug = companySlugs.get(name.trim() || "Без компании");
+  return companySlug ? href(lang, `company/${companySlug}/`) : null;
+};
+
+const crumbs = roleCrumbs(lang, roleName);
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+/** Абсолютный адрес: путь без `base`, но с префиксом языка. */
+const absolute = (target: string) => canonicalUrl(site, `${lang === "en" ? "/en" : ""}${target}`);
+
+const jsonLd = [
+  collectionPage({
+    name: title,
+    description,
+    url: canonicalUrl(site, path),
+    items: fresh.map((entry) => ({
+      name: entry.data.title,
+      url: absolute(`/vacancy/${entry.data.id}/`),
+    })),
+  }),
+  breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
+];
+---
+
+<Base title={title} description={description} path={path} ogType="article" {lang} {jsonLd}>
+  <main id="main" class="page">
+    <Breadcrumbs items={crumbs} {lang} />
+    <a class="page-back" href={href(lang, "")}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      {t("page.back")}
+    </a>
+
+    <h1>{roleTitle}</h1>
+    <p class="page-lead">
+      {
+        t("page.lead", {
+          count: n,
+          vacancies: plural(lang, n, units, "unit.vacancies"),
+          date: snapshotLabel,
+          withSalary,
+          share: sharePct,
+        })
+      }
+    </p>
+
+    <p class="role-map-link">
+      <a href={href(lang, `?role=${index}`)}>
+        {t("page.mapLink", { role: roleName })}
+        <span aria-hidden="true">→</span>
+      </a>
+    </p>
+
+    <section>
+      <h2>{t("quantiles.title")}</h2>
+      <p>
+        {
+          t("quantiles.text", {
+            n: quart?.n ?? withSalary,
+            ranges: plural(lang, quart?.n ?? withSalary, units, "unit.rubleRanges"),
+          })
+        }
+      </p>
+
+      <div class="card-grid">
+        <div class="card-cell">
+          <b>{quart ? money(lang, quart.p25) : t("quantiles.few")}</b>
+          <span>{t("quantiles.p25", { n: quart?.n ?? withSalary })}</span>
+        </div>
+        <div class="card-cell">
+          <b>{moneyLabel(median)}</b>
+          <span>{t("quantiles.median", { n: quart?.n ?? withSalary })}</span>
+        </div>
+        <div class="card-cell">
+          <b>{quart ? money(lang, quart.p75) : t("quantiles.few")}</b>
+          <span>{t("quantiles.p75", { n: quart?.n ?? withSalary })}</span>
+        </div>
+      </div>
+
+      {
+        quart && (
+          <div
+            class="role-range"
+            role="img"
+            aria-label={t("quantiles.aria", {
+              role: roleName,
+              p25: money(lang, quart.p25),
+              median: money(lang, quart.median),
+              p75: money(lang, quart.p75),
+              n: quart.n,
+            })}
+          >
+            <span class="role-range-track" aria-hidden="true">
+              <b style={`left:${medPos.toFixed(1)}%`} />
+            </span>
+            <span class="role-range-labels">
+              <span>{t("quantiles.label.p25", { value: money(lang, quart.p25) })}</span>
+              <span>{t("quantiles.label.median", { value: money(lang, quart.median) })}</span>
+              <span>{t("quantiles.label.p75", { value: money(lang, quart.p75) })}</span>
+            </span>
+          </div>
+        )
+      }
+      {!quart && <p class="role-note">{t("quantiles.note")}</p>}
+    </section>
+
+    <section>
+      <h2>{t("exp.title")}</h2>
+      <p>{t("exp.text")}</p>
+      {
+        expGroups.length ? (
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t("table.experience")}</th>
+                  <th scope="col">{t("table.vacancies")}</th>
+                  <th scope="col">{t("table.withSalary")}</th>
+                  <th scope="col">{t("table.coverage")}</th>
+                  <th scope="col">{t("table.median")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {expGroups.map((group) => (
+                  <tr>
+                    <td>{experienceLabel(lang, group.key)}</td>
+                    <td>{group.n}</td>
+                    <td>{group.withSalary}</td>
+                    <td>
+                      {t("row.covered", {
+                        a: group.withSalary,
+                        b: group.n,
+                        percent: percent(group.withSalary, group.n),
+                      })}
+                    </td>
+                    <td>{moneyLabel(group.median)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p class="role-note">{t("exp.note")}</p>
+        )
+      }
+    </section>
+
+    <section>
+      <h2>{t("cities.title")}</h2>
+      <p>{t("cities.text")}</p>
+      {
+        cityGroups.length ? (
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t("table.city")}</th>
+                  <th scope="col">{t("table.vacancies")}</th>
+                  <th scope="col">{t("table.withSalary")}</th>
+                  <th scope="col">{t("table.median")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cityGroups.map((group) => (
+                  <tr>
+                    <td>
+                      <a href={href(lang, `?role=${index}&city=${encodeURIComponent(group.key)}`)}>
+                        {cityLabel(lang, group.key)}
+                      </a>
+                    </td>
+                    <td>{group.n}</td>
+                    <td>{group.withSalary}</td>
+                    <td>{moneyLabel(group.median)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p class="role-note">{t("cities.note")}</p>
+        )
+      }
+    </section>
+
+    <section>
+      <h2>{t("employers.title")}</h2>
+      <p>{t("employers.text")}</p>
+      {
+        employers.length ? (
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t("table.employer")}</th>
+                  <th scope="col">{t("table.vacancies")}</th>
+                  <th scope="col">{t("table.withSalary")}</th>
+                  <th scope="col">{t("table.share")}</th>
+                  <th scope="col">{t("table.median")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {employers.map((employer) => (
+                  <tr>
+                    <td>
+                      {companyHref(employer.company) ? (
+                        <a href={companyHref(employer.company) as string}>{employer.company}</a>
+                      ) : (
+                        employer.company
+                      )}
+                    </td>
+                    <td>{employer.n}</td>
+                    <td>{employer.withSalary}</td>
+                    <td>{Math.round(employer.share * 100)}%</td>
+                    <td>{moneyLabel(employer.median)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p class="role-note">{t("employers.note")}</p>
+        )
+      }
+    </section>
+
+    <section>
+      <h2>{t("fresh.title")}</h2>
+      <p>{t("fresh.text")}</p>
+      {
+        fresh.length ? (
+          <ol class="role-vac">
+            {fresh.map((entry) => (
+              <li>
+                <a href={href(lang, `vacancy/${entry.data.id}/`)}>{entry.data.title}</a>
+                <span class="role-vac-meta">
+                  <time datetime={entry.data.published}>
+                    {snapshotDate(lang, entry.data.published)}
+                  </time>
+                  {' · '}
+                  {companyHref(entry.data.company) ? (
+                    <a href={companyHref(entry.data.company) as string}>
+                      {entry.data.company}
+                    </a>
+                  ) : (
+                    entry.data.company || t("fresh.noCompany")
+                  )}
+                  {' · '}
+                  {cityLabel(lang, entry.data.city)}
+                  {' · '}
+                  {experienceLabel(lang, entry.data.experience)}
+                  {' · '}
+                  {forkLabel(entry.data)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p class="role-note">{t("fresh.note")}</p>
+        )
+      }
+    </section>
+
+    <p>
+      <a href={href(lang, "eda/")}>{t("page.footer.eda")}</a> ·{' '}
+      <a href={href(lang, "about/")}>{t("page.footer.about")}</a>
+    </p>
+  </main>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+
+  <style>
+    .role-map-link {
+      margin: calc(var(--space-2) * -1) 0 var(--space-6);
+    }
+
+    .role-map-link a {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-4);
+      font-size: 0.85rem;
+      color: var(--text-accent);
+      text-decoration: none;
+      border: 1px solid var(--border-active);
+      border-radius: var(--radius-full);
+    }
+
+    .role-map-link a:hover {
+      background: color-mix(in srgb, var(--border-active) 12%, transparent);
+    }
+
+    .role-range {
+      margin: 0 0 var(--space-6);
+    }
+
+    .role-range-track {
+      position: relative;
+      display: block;
+      height: 10px;
+      background: color-mix(in srgb, var(--data-mid) 35%, transparent);
+      border-radius: var(--radius-full);
+    }
+
+    .role-range-track b {
+      position: absolute;
+      top: -4px;
+      bottom: -4px;
+      width: 2px;
+      margin-left: -1px;
+      background: var(--text-normal);
+    }
+
+    .role-range-labels {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin-top: var(--space-2);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .role-range-labels span:nth-child(2) {
+      text-align: center;
+    }
+
+    .role-range-labels span:last-child {
+      text-align: right;
+    }
+
+    .role-note {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .role-vac {
+      list-style: none;
+      margin: 0 0 var(--space-6);
+      padding: 0;
+      display: grid;
+      gap: var(--space-3);
+    }
+
+    .role-vac li {
+      display: grid;
+      gap: var(--space-1);
+      padding-bottom: var(--space-3);
+      border-bottom: 1px solid color-mix(in srgb, var(--border-color) 40%, transparent);
+    }
+
+    .role-vac a {
+      color: var(--text-normal);
+      font-weight: 500;
+      line-height: 1.3;
+      text-decoration: none;
+    }
+
+    .role-vac a:hover {
+      color: var(--text-accent);
+      text-decoration: underline;
+    }
+
+    .role-vac-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</Base>

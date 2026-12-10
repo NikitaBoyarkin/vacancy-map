@@ -7,39 +7,59 @@
  * группировки или сортировки он переставляет уже отрендеренные узлы, а не
  * собирает разметку заново, поэтому ссылка и подписи остаются теми же.
  * `data-*` повторяют поля `VacancyItem` — меняются только вместе с ним.
+ *
+ * `data-*` хранят значения снимка как есть (`офис`, `1–3 года`, `Москва`), а
+ * видимые подписи идут через `vocabulary.ts` и словарь доски: скрипт ищет по
+ * полям объявления, а читатель видит свой язык.
  */
 import type { VacancyItem } from "../lib/vacancy-board";
+import { fmtCurrency } from "../i18n/format";
+import { href, type Lang } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { board } from "../i18n/dict/board";
+import { cityLabel, experienceLabel, roleLabel } from "../i18n/vocabulary";
 
 interface Props {
   item: VacancyItem;
+  lang: Lang;
 }
 
-const { item } = Astro.props;
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const { item, lang } = Astro.props;
+const t = binder(lang, board);
 
-const nf = new Intl.NumberFormat("ru-RU");
-/** Рубль — знаком, остальные валюты — кодом: 120 000 BYN не должен читаться как ₽. */
-const mark = item.currency === "RUR" || !item.currency ? "₽" : item.currency;
-
+/**
+ * Вилка одной строкой. Валюта — кодом, а не всегда ₽: 120 000 BYN не должен
+ * читаться как рублёвая вилка, а «на руки / до НДФЛ» карточка не уточняет —
+ * это делает страница вакансии.
+ */
 const salary = (() => {
   if (item.salaryFrom !== null && item.salaryTo !== null) {
-    return `${nf.format(item.salaryFrom)} – ${nf.format(item.salaryTo)}\u00a0${mark}`;
+    return `${fmtCurrency(lang, item.salaryFrom, item.currency)} – ${fmtCurrency(lang, item.salaryTo, item.currency)}`;
   }
-  if (item.salaryFrom !== null) return `от ${nf.format(item.salaryFrom)}\u00a0${mark}`;
-  if (item.salaryTo !== null) return `до ${nf.format(item.salaryTo)}\u00a0${mark}`;
-  return "вилку не назвали";
+  if (item.salaryFrom !== null) {
+    return t("card.from", { money: fmtCurrency(lang, item.salaryFrom, item.currency) });
+  }
+  if (item.salaryTo !== null) {
+    return t("card.to", { money: fmtCurrency(lang, item.salaryTo, item.currency) });
+  }
+  return t("card.missingSalary");
 })();
 
-const meta = [item.company || "компания не указана", item.city, item.role, item.experience]
+const missing = item.salaryFrom === null && item.salaryTo === null;
+
+const meta = [
+  item.company || t("card.noCompany"),
+  cityLabel(lang, item.city),
+  roleLabel(lang, item.role),
+  experienceLabel(lang, item.experience),
+]
   .filter(Boolean)
   .join(" · ");
-
-const missing = salary === "вилку не назвали";
 ---
 
 <a
   class="vacancy-card"
-  href={`${base}vacancy/${item.id}/`}
+  href={href(lang, `vacancy/${item.id}/`)}
   data-id={item.id}
   data-title={item.title}
   data-company={item.company}

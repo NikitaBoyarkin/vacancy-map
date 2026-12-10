@@ -5,6 +5,10 @@
 последнего среза, прошлое. Иначе тест сам начинает дрейфовать вместе со
 снимком (раньше он держал 579/585 и «24 ноября»).
 
+С версии с двумя языками проза страницы может лежать в
+`src/components/pages/` (маршрут стал обёрткой). Читаются оба дерева: иначе
+английский текст с вписанным числом прошёл бы мимо проверки.
+
 std, не pytest: у проекта нет зависимостей, а ставить pytest на машину без
 сети нельзя. Запуск: python3 -m unittest discover tests
 """
@@ -14,15 +18,19 @@ import re
 import unittest
 from pathlib import Path
 
+from support import COMPONENT_PAGES, PAGES, resolve_source
+
 ROOT = Path(__file__).resolve().parents[1]
 STATS = ROOT / "public" / "assets" / "stats.json"
 DYNAMICS = ROOT / "public" / "assets" / "dynamics.json"
 
-CLAIM_FILES = tuple(sorted((ROOT / "src" / "pages").rglob("*.astro"))) + (
-    ROOT / "README.md",
+CLAIM_FILES = (
+    tuple(sorted(PAGES.rglob("*.astro")))
+    + tuple(sorted(COMPONENT_PAGES.rglob("*.astro")))
+    + (ROOT / "README.md",)
 )
 
-# Тот же формат, что `snapshotDate()` в src/lib/site.ts.
+# Тот же формат, что `fmtDate()` в `src/i18n/format.ts` (русская ветка).
 MONTHS = (
     "января",
     "февраля",
@@ -112,11 +120,14 @@ class ClaimsFreshnessTest(unittest.TestCase):
 # снова вписано в разметку, оно переживёт следующую замену снимка — это и есть
 # дефект, который здесь ловится: в `about.astro` стояло 550/59/22%/158 200 и
 # «Вилка у 23%», в `index.astro` — «вилку указывают 133».
-READS_SNAPSHOT = (
-    ROOT / "src" / "pages" / "about.astro",
-    ROOT / "src" / "pages" / "index.astro",
-    ROOT / "src" / "pages" / "company" / "index.astro",
-    ROOT / "src" / "pages" / "role" / "index.astro",
+#
+# Пути — маршруты; тело страницы может лежать в компоненте, поэтому файл
+# разрешается через `resolve_source()`.
+SNAPSHOT_ROUTES = (
+    "about.astro",
+    "index.astro",
+    "company/index.astro",
+    "role/index.astro",
 )
 
 # Литералы, которые обязаны приходить из снимка, а не из разметки.
@@ -129,13 +140,22 @@ SNAPSHOT_LITERALS = (
 )
 
 
+def snapshot_sources():
+    sources = []
+    for rel in SNAPSHOT_ROUTES:
+        source = resolve_source(PAGES / rel)
+        assert source is not None, f"{rel}: не найден источник страницы"
+        sources.append(source)
+    return sources
+
+
 class SnapshotIsTheSourceTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.flow_base = json.loads(DYNAMICS.read_text(encoding="utf-8")).get("flowBase")
 
     def test_pages_import_the_snapshot_helper(self):
-        for path in READS_SNAPSHOT:
+        for path in snapshot_sources():
             with self.subTest(file=path.name):
                 text = path.read_text(encoding="utf-8")
                 self.assertRegex(
@@ -150,7 +170,7 @@ class SnapshotIsTheSourceTest(unittest.TestCase):
                 )
 
     def test_no_snapshot_number_is_written_into_markup(self):
-        for path in READS_SNAPSHOT:
+        for path in snapshot_sources():
             text = path.read_text(encoding="utf-8")
             for pattern in SNAPSHOT_LITERALS:
                 with self.subTest(file=path.name, pattern=pattern):
@@ -163,10 +183,12 @@ class SnapshotIsTheSourceTest(unittest.TestCase):
         # Знаменатель возрастного среза принадлежит снимку, а не разметке.
         if not self.flow_base:
             self.skipTest("dynamics.json без flowBase")
-        text = (ROOT / "src" / "pages" / "about.astro").read_text(encoding="utf-8")
+        about = resolve_source(PAGES / "about.astro")
+        assert about is not None
+        text = about.read_text(encoding="utf-8")
         self.assertIsNone(
             re.search(rf"(?<!\d){self.flow_base}(?!\d)", text),
-            "about.astro: flowBase вписан в разметку",
+            "about: flowBase вписан в разметку",
         )
 
 

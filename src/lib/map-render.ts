@@ -26,6 +26,11 @@
  * `d3-selection`/`d3-zoom` для join и жестов, а не для математики.
  */
 
+import { mapClient } from "../i18n/dict/mapClient";
+import type { Lang } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { cityLabel } from "../i18n/vocabulary";
+
 /** Точка в экранных координатах кадра: `[x, y]` в CSS-пикселях. */
 export type Point = readonly [x: number, y: number];
 
@@ -150,6 +155,8 @@ export interface LabelOptions {
   readonly limit?: number;
   readonly mode?: LabelMode;
   readonly measure?: (text: string) => number;
+  /** Язык подписи: «тыс.» / «k» и имя города. По умолчанию русский. */
+  readonly lang?: Lang;
 }
 
 /** Ниже этого радиуса кружка город считается точкой, а не кружком. */
@@ -423,6 +430,7 @@ export function layoutLabels(cities: readonly LabelCity[], options: LabelOptions
   const mode: LabelMode = options.mode ?? "density";
   const limit = Math.max(0, options.limit ?? labelLimit(width));
   const measure = options.measure ?? defaultMeasure;
+  const lang: Lang = options.lang ?? "ru";
 
   if (limit === 0 || cities.length === 0) return [];
 
@@ -438,7 +446,7 @@ export function layoutLabels(cities: readonly LabelCity[], options: LabelOptions
   const placed: PlacedLabel[] = [];
 
   chosen.forEach((city, index) => {
-    const text = labelText(city, mode);
+    const text = labelText(city, mode, lang);
     const textWidth = measure(text);
     const ring = ringRadius(city);
     // Подпись, прижатая к кромке кадра, сдвигается внутрь на ширину выхода:
@@ -507,11 +515,15 @@ function compareCities(a: LabelCity, b: LabelCity): number {
 }
 
 /** Текст подписи: число вакансий в «плотности», медиана в «вилке». */
-function labelText(city: LabelCity, mode: LabelMode): string {
+function labelText(city: LabelCity, mode: LabelMode, lang: Lang): string {
+  const t = binder(lang, mapClient);
+  const name = cityLabel(lang, city.name);
   if (mode === "salary") {
-    return city.median == null ? city.name : `${city.name} · ${Math.round(city.median / 1000)} тыс.`;
+    return city.median == null
+      ? name
+      : t("label.salary", { name, value: Math.round(city.median / 1000) });
   }
-  return city.count >= LABEL_COUNT_ANNOTATE ? `${city.name} · ${city.count}` : city.name;
+  return city.count >= LABEL_COUNT_ANNOTATE ? t("label.count", { name, count: city.count }) : name;
 }
 
 /** Коробка подписи вокруг точки привязки: ±8 px по высоте, ширина — из текста. */

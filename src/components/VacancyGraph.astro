@@ -10,9 +10,22 @@
  * Каждый узел — настоящий `<a>` на существующую страницу. Компании и вакансии
  * подписаны только на hover/focus: 60 подписей на дуге и 704 названия
  * вакансий превратили бы карту в кашу.
+ *
+ * Язык приходит двумя путями, и это не дубль: разметку рисует сервер (проп
+ * `lang`), а живые строки — живая область поиска, «скрыто N», режим фокуса —
+ * пишет клиент, у которого пропа нет и который берёт язык из адреса
+ * (`langFromPath`). Словарь у обоих один — `i18n/dict/graph.ts`.
+ *
+ * Подписи узлов (`label`, `meta`) компонент не переводит: он получает граф
+ * уже на языке страницы (`localizeGraph` в `lib/graph-filters.ts`), потому что
+ * подсказка вакансии требует города-экзонима и денег — данных, которых у
+ * компонента нет.
  */
 import type { GraphData, GraphNode } from "../lib/vacancy-graph";
 import { type LegendItem, filterKeyOf, nodeColor } from "../lib/graph-filters";
+import { href, type Lang } from "../i18n/lang";
+import { binder, plural } from "../i18n/t";
+import { graph as graphDict } from "../i18n/dict/graph";
 
 interface Props {
   graph: GraphData;
@@ -21,6 +34,8 @@ interface Props {
   title: string;
   description: string;
   legend: LegendItem[];
+  /** Язык страницы: подписи панели, индекс и подсказки. */
+  lang: Lang;
   /** Подписи ролей — на внешнем ободе, а не у хаба: в «цветке» вакансий хаб
    *  стоит близко к листьям, и подпись рядом с ним перекрывает точки. */
   labelRim?: boolean;
@@ -34,12 +49,17 @@ const {
   title,
   description,
   legend,
+  lang,
   labelRim = false,
-  searchPlaceholder = "Найти узел графа…",
+  searchPlaceholder,
 } = Astro.props;
 
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
-const href = (url: string) => (url.startsWith("http") ? url : `${base}${url}`);
+const t = binder(lang, graphDict);
+
+// Ссылки узлов — через `href(lang, …)`: адрес узла в данных языка не знает
+// (`role/x/`), а с английской страницы переход обязан остаться английским,
+// иначе читатель проваливается в русскую половину сайта с первой же точки.
+const linkTo = (url: string) => (url.startsWith("http") ? url : href(lang, url));
 
 /** Латеральные рёбра есть только у графа рынка: у графа вакансий фильтр
  *  нечего скрывать, поэтому переключатель не рендерится. */
@@ -108,54 +128,59 @@ const indexGroups = legend.map((item) => ({
 const filterKeyById = new Map(nodes.map((node) => [node.id, filterKeyOf(node)]));
 
 const counts = legend.map((item) => `${item.label}: ${item.count}`).join(", ");
-const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${counts}.`;
+const srSummary = t("graph.srSummary", {
+  title,
+  description,
+  n: nodes.length,
+  counts,
+});
 ---
 
 <div class="vg" data-vg={id} data-world-w={world.w} data-world-h={world.h}>
   <div class="vg-bar">
     <label class="vg-search">
-      <span class="visually-hidden">Поиск по узлам графа</span>
+      <span class="visually-hidden">{t("graph.searchLabel")}</span>
       <input
         type="search"
-        placeholder={searchPlaceholder}
+        placeholder={searchPlaceholder ?? t("graph.search")}
         autocomplete="off"
         data-vg-search
       />
-      <span class="vg-count" data-vg-count title="Совпадений в поиске" aria-hidden="true"></span>
+      <span class="vg-count" data-vg-count title={t("graph.matchesLabel")} aria-hidden="true"></span>
     </label>
 
-    <div class="vg-controls" role="group" aria-label="Управление графом">
+    <div class="vg-controls" role="group" aria-label={t("graph.controls")}>
       <button
         type="button"
         class="vg-btn vg-btn-text"
         data-vg-action="focus"
         aria-pressed="false"
-        title="Фокус: подсветить узел и его связи при наведении"
-        aria-label="Фокус: подсветить узел и его связи при наведении"
-      >Фокус</button>
+        title={t("graph.focusTitle")}
+        aria-label={t("graph.focusTitle")}
+      >{t("graph.focus")}</button>
 
       {
         hasSignal && (
-          <label class="vg-toggle" title="Скрыть связи, посчитанные по вакансиям">
+          <label class="vg-toggle" title={t("graph.signalsTitle")}>
             <input type="checkbox" checked data-vg-edge="signal" />
-            <span>Связи по вакансиям</span>
+            <span>{t("graph.signals")}</span>
           </label>
         )
       }
 
-      <button type="button" class="vg-btn" data-vg-action="zoom-in" aria-label="Приблизить" title="Приблизить">
+      <button type="button" class="vg-btn" data-vg-action="zoom-in" aria-label={t("graph.zoomIn")} title={t("graph.zoomIn")}>
         <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
           <circle cx="8" cy="8" r="5.4"></circle>
           <path d="M8 5.5v5M5.5 8h5"></path>
         </svg>
       </button>
-      <button type="button" class="vg-btn" data-vg-action="zoom-out" aria-label="Отдалить" title="Отдалить">
+      <button type="button" class="vg-btn" data-vg-action="zoom-out" aria-label={t("graph.zoomOut")} title={t("graph.zoomOut")}>
         <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
           <circle cx="8" cy="8" r="5.4"></circle>
           <path d="M5.5 8h5"></path>
         </svg>
       </button>
-      <button type="button" class="vg-btn" data-vg-action="reset" aria-label="Сбросить масштаб и положение" title="Сбросить масштаб и положение">
+      <button type="button" class="vg-btn" data-vg-action="reset" aria-label={t("graph.reset")} title={t("graph.reset")}>
         <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
           <path d="M13.4 8a5.4 5.4 0 1 1-5.4-5.4c1.5 0 2.9.6 3.9 1.6L13.4 5.6"></path>
           <path d="M13.4 2.6v3h-3"></path>
@@ -166,10 +191,10 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
         class="vg-btn"
         data-vg-action="fullscreen"
         aria-pressed="false"
-        aria-label="Во весь экран"
-        title="Во весь экран"
-        data-label-fs="Во весь экран"
-        data-label-fs-exit="Выйти из полноэкранного режима"
+        aria-label={t("graph.fullscreen")}
+        title={t("graph.fullscreen")}
+        data-label-fs={t("graph.fullscreen")}
+        data-label-fs-exit={t("graph.fullscreenExit")}
       >
         <svg class="vg-icon-expand" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
           <path d="M2.6 6V2.6H6M10 2.6h3.4V6M13.4 10v3.4H10M6 13.4H2.6V10"></path>
@@ -228,7 +253,7 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
                     `is-${node.kind}`,
                     { "is-anchor": anchor, "is-leaf": node.kind === "vacancy" },
                   ]}
-                  href={href(node.url)}
+                  href={linkTo(node.url)}
                   data-group={node.group}
                   data-kind={node.kind}
                   data-fkey={filterKeyById.get(node.id) || undefined}
@@ -261,14 +286,18 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
 
     <div class="vg-tip" data-vg-tip hidden></div>
     <p class="visually-hidden" data-vg-live aria-live="polite"></p>
-    <p class="vg-hint">
-      Колесо или пинч — масштаб, перетаскивание — сдвиг, двойной клик — сброс. Enter в
-      поиске переходит по совпадениям. Клик по узлу открывает страницу.
-    </p>
+    <p class="vg-hint">{t("graph.hint")}</p>
   </div>
 
   <details class="vg-index">
-    <summary>Индекс графа — {nodes.length} узлов, ссылки без JavaScript</summary>
+    <summary>
+      {
+        t("graph.index", {
+          n: nodes.length,
+          nodes: plural(lang, nodes.length, graphDict, "unit.nodes"),
+        })
+      }
+    </summary>
     <div class="vg-index-groups">
       {
         indexGroups.map((group) => (
@@ -279,7 +308,7 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
             <ul>
               {group.nodes.map((node) => (
                 <li>
-                  <a href={href(node.url)}>{node.label}</a>
+                  <a href={linkTo(node.url)}>{node.label}</a>
                   {node.meta && node.kind !== "vacancy" && <span> — {node.meta}</span>}
                 </li>
               ))}
@@ -291,9 +320,7 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
   </details>
 
   <p class="visually-hidden">{srSummary}</p>
-  <p class="vg-source">
-    Граф собирается на сборке из коллекции вакансий: узлы без страницы в него не попадают.
-  </p>
+  <p class="vg-source">{t("graph.source")}</p>
 </div>
 
 <style is:global>
@@ -339,8 +366,8 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
   }
 
   /* Счётчик живёт рядом с полем и не двигает макет: ширина зарезервирована
-     под самую длинную форму («729 из 729»), иначе строка управления прыгает
-     на каждом введённом символе. */
+     под самую длинную форму («729 из 729» / «729 of 729»), иначе строка
+     управления прыгает на каждом введённом символе. */
   .vg-count {
     min-width: 5.5rem;
     font-size: 0.75rem;
@@ -752,6 +779,14 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
 <script>
   import { clampPan, nextMatchIndex } from "../lib/graph-view";
   import { prepare, rank } from "../lib/search";
+  import { langFromPath } from "../i18n/lang";
+  import { binder } from "../i18n/t";
+  import { graph as graphDict } from "../i18n/dict/graph";
+
+  // Язык клиента — из адреса, а не из пропа: `<script>` не видит `Astro.props`,
+  // а страница собирается дважды (`/graph/` и `/en/graph/`). Тот же словарь,
+  // что у серверной разметки, поэтому подписи не разъезжаются.
+  const t = binder(langFromPath(window.location.pathname), graphDict);
 
   type Viewer = {
     root: HTMLElement;
@@ -1033,9 +1068,7 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       focusButton.setAttribute("aria-pressed", String(focusMode));
       if (!focusMode) clearFocus();
       if (live) {
-        live.textContent = focusMode
-          ? "Режим фокуса включён: наведите на узел, чтобы увидеть его связи"
-          : "Режим фокуса выключен";
+        live.textContent = focusMode ? t("cli.focusOn") : t("cli.focusOff");
       }
     });
 
@@ -1086,7 +1119,9 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       for (const axis of new Set(valueInputs.map((input) => input.dataset.vgAxis ?? ""))) syncAxis(axis);
       if (filterState) {
         const hiddenCount = viewer.nodes.length - visibleCount;
-        filterState.textContent = hiddenCount ? `скрыто ${hiddenCount}` : "все узлы";
+        filterState.textContent = hiddenCount
+          ? t("filters.stateHidden", { n: hiddenCount })
+          : t("filters.stateAll");
       }
       updateSearch();
     };
@@ -1170,11 +1205,15 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
         const off = edge.dataset.off === "1" || dimmed;
         edge.dataset.dim = off ? "1" : "0";
       }
-      setCount(matches.length ? `${matches.length} из ${visibleCount}` : "0");
+      setCount(
+        matches.length
+          ? t("cli.count", { i: matches.length, n: visibleCount })
+          : t("cli.zero"),
+      );
       if (live) {
         live.textContent = matches.length
-          ? `Совпадений: ${matches.length}. Enter — перейти к первому`
-          : "Ничего не найдено";
+          ? t("cli.matches", { n: matches.length })
+          : t("cli.nothing");
       }
     };
 
@@ -1184,8 +1223,14 @@ const srSummary = `${title}. ${description} Узлов: ${nodes.length}. ${count
       const target = matches[matchIndex];
       centerOn(target);
       flash(target);
-      setCount(`${matchIndex + 1} из ${matches.length}`);
-      if (live) live.textContent = `Совпадение ${matchIndex + 1} из ${matches.length}: ${labelOf(target)}`;
+      setCount(t("cli.count", { i: matchIndex + 1, n: matches.length }));
+      if (live) {
+        live.textContent = t("cli.matchOf", {
+          i: matchIndex + 1,
+          n: matches.length,
+          label: labelOf(target),
+        });
+      }
     };
 
     search?.addEventListener("input", updateSearch);

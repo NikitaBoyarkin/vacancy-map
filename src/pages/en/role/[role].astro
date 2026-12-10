@@ -1,0 +1,16 @@
+---
+/**
+ * `/en/role/<slug>/` — английская версия. Русская живёт в
+ * `src/pages/role/[role].astro`, текст — в `src/components/pages/RolePage.astro`.
+ *
+ * `getStaticPaths` — тот же `roleStaticPaths` из `src/lib/routes.ts`.
+ */
+import RolePage from "../../../components/pages/RolePage.astro";
+import { roleStaticPaths as getStaticPaths } from "../../../lib/routes";
+
+export { getStaticPaths };
+
+const { role, index } = Astro.props;
+---
+
+<RolePage lang="en" role={role} index={index} slug={Astro.params.role!} />

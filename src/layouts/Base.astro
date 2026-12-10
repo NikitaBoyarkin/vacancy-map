@@ -7,16 +7,27 @@ import SiteNav from "../components/SiteNav.astro";
 import SiteSidebar from "../components/SiteSidebar.astro";
 import { snapshotDate, stats } from "../lib/site";
 import { dataset } from "../lib/schema";
+import { canonicalUrl, href, langFromPath, type Lang } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { chrome } from "../i18n/dict/chrome";
 
 interface Props {
   title: string;
   description: string;
-  /** Path relative to the site root, e.g. "/" or "/about/". */
+  /** Path relative to the site root, e.g. "/" or "/about/". Includes "/en/" for English. */
   path?: string;
+  /** Язык страницы. По умолчанию выводится из адреса: `/en/…` → `en`. */
+  lang?: Lang;
   /** Page-specific schema.org blocks; the default is the Dataset the map publishes. */
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   /** Keep a page out of the index (404 and other non-destinations). */
   noindex?: boolean;
+  /**
+   * `hreflang`-альтернативы на первом языке. Выключено только у `404`:
+   * страницы ошибки нет ни в одном языке, и ссылка «та же страница на
+   * английском» вела бы в никуда.
+   */
+  alternateLinks?: boolean;
   /** The map owns the viewport: no footer, no document scroll. */
   app?: boolean;
   ogType?: "website" | "article";
@@ -42,22 +53,44 @@ const {
   title,
   description,
   path = "/",
+  lang = langFromPath(Astro.url.pathname),
   jsonLd,
   noindex = false,
+  alternateLinks = true,
   app = false,
   ogType = "website",
   ogImage: ogImagePath = "/og/cover.png",
-  ogImageAlt = "Карта вакансий аналитиков: снимок hh.ru",
+  ogImageAlt,
   analytics,
 } = Astro.props;
 
+const t = binder(lang, chrome);
 const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
-const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-// A path segment must be joined to a base that ends with a slash, otherwise
-// `${base}about/` ships `/vacancy-mapabout/` — a 404 on every page of the site.
-const baseSlash = `${base}/`;
-const canonical = new URL(base + path, site).href;
-const ogImage = new URL(`${base}${ogImagePath}`, site).href;
+
+// `base` нужен для ресурсов, которые браузер грузит с того же origin: favicon
+// и шрифт. Он обязан быть **относительным**: абсолютный `canonicalUrl(...)`
+// уводит preview и dev за шрифтом на живой домен, где либо другая сборка, либо
+// SSL-хендшейк, и первый экран ждёт его вместо того, чтобы нарисоваться.
+// `canonical`/`og:image` — наоборот, только абсолютные.
+const baseSlash = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+
+// Один `path` на страницу: канонический адрес, hreflang-альтернативы и OG
+// собираются из него. Раньше путь склеивался руками в трёх местах, и
+// `base` без слэша давал `/vacancy-mapabout/` — 404 на каждой странице.
+const canonical = canonicalUrl(site, path);
+
+/**
+ * Пара адресов «та же страница на другом языке». Английская версия — снимок
+ * русского пути с префиксом `/en/`; sitemap и `hreflang` обязаны называть оба
+ * адреса одинаково, иначе поисковик считает их разными страницами.
+ */
+const ruPath = path === "/en" || path === "/en/" ? "/" : path.startsWith("/en/") ? path.slice(3) : path;
+const enPath = lang === "en" ? path : path === "/" ? "/en/" : `/en${path}`;
+const ruUrl = canonicalUrl(site, ruPath);
+const enUrl = canonicalUrl(site, enPath);
+
+const ogImage = canonicalUrl(site, ogImagePath);
+const ogImageAltText = ogImageAlt ?? t("og.alt");
 
 const snapshot = stats().generated;
 
@@ -75,6 +108,7 @@ const analyticsProps = Object.fromEntries(
     vacancy_city: analytics?.vacancyCity,
     vacancy_company: analytics?.vacancyCompany,
     snapshot,
+    language: lang,
   }).filter(([, value]) => value !== undefined && value !== ""),
 );
 
@@ -87,37 +121,48 @@ const blocks = Array.isArray(jsonLd)
   : [
       jsonLd ??
         dataset({
-          name: "Карта вакансий продуктовой и дата-аналитики России",
+          name: t("dataset.name"),
           description,
           url: canonical,
           snapshot,
+          lang,
         }),
     ];
 ---
 
 <!doctype html>
-<html lang="ru" data-theme="dark">
+<html lang={lang} data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {
+      alternateLinks && (
+        <Fragment>
+          <link rel="alternate" hreflang="ru" href={ruUrl} />
+          <link rel="alternate" hreflang="en" href={enUrl} />
+          <link rel="alternate" hreflang="x-default" href={ruUrl} />
+        </Fragment>
+      )
+    }
     {noindex && <meta name="robots" content="noindex" />}
-    <link rel="icon" href={`${base}/favicon.svg`.replace(/\/{2,}/g, "/")} type="image/svg+xml" />
+    <link rel="icon" href={`${baseSlash}favicon.svg`} type="image/svg+xml" />
     <meta name="theme-color" content="#1400c3" />
     <meta name="color-scheme" content="dark light" />
 
     <meta property="og:type" content={ogType} />
-    <meta property="og:locale" content="ru_RU" />
-    <meta property="og:site_name" content="Карта вакансий аналитиков" />
+    <meta property="og:locale" content={lang === "en" ? "en_US" : "ru_RU"} />
+    <meta property="og:locale:alternate" content={lang === "en" ? "ru_RU" : "en_US"} />
+    <meta property="og:site_name" content={t("brand.title")} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={ogImageAlt} />
+    <meta property="og:image:alt" content={ogImageAltText} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
@@ -127,7 +172,7 @@ const blocks = Array.isArray(jsonLd)
          frame, but the first screen is all Cyrillic. -->
     <link
       rel="preload"
-      href={`${base}/fonts/rubik-cyrillic-wght-normal.woff2`.replace(/\/{2,}/g, "/")}
+      href={`${baseSlash}fonts/rubik-cyrillic-wght-normal.woff2`}
       as="font"
       type="font/woff2"
       crossorigin
@@ -158,19 +203,17 @@ const blocks = Array.isArray(jsonLd)
     <slot name="head" />
   </head>
   <body>
-    <a class="skip-link" href="#main">К содержимому</a>
-    <SiteNav />
-    <SiteSidebar />
+    <a class="skip-link" href="#main">{t("skip.link")}</a>
+    <SiteNav lang={lang} />
+    <SiteSidebar lang={lang} />
     <slot />
     {
       !app && (
         <footer class="site-footer">
           <div class="site-footer-inner">
+            <span>{t("footer.data", { date: snapshotDate(lang, snapshot) })}</span>
             <span>
-              Данные hh.ru, снимок {snapshotDate(snapshot)}. Проект не аффилирован с hh.ru.
-            </span>
-            <span>
-              <a href={`${baseSlash}about/`}>Метод и ограничения</a>
+              <a href={href(lang, "about/")}>{t("footer.method")}</a>
             </span>
           </div>
         </footer>

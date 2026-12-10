@@ -9,21 +9,32 @@
  *
  * Разметка серверная: без JS это просто список чекбоксов. Клиент графа
  * (`VacancyGraph.astro`) находит панель по id и применяет фильтр.
+ *
+ * Язык приходит пропом, а не выводится из адреса: компонент попадает и в
+ * английскую страницу, а своей страницы у него нет. Живое состояние «скрыто N»
+ * пишет клиент графа — он берёт язык из адреса (`langFromPath`) и те же ключи
+ * словаря раздела.
  */
 import { buildGraphFilters, nodeColor, type LegendItem } from "../lib/graph-filters";
 import type { GraphData } from "../lib/vacancy-graph";
+import type { Lang } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { graph as graphDict } from "../i18n/dict/graph";
 
 interface Props {
   /** id графа: `market` или `vacancies`. */
   id: string;
   graph: GraphData;
   legend: LegendItem[];
+  /** Язык страницы: подписи осей и панели. */
+  lang: Lang;
 }
 
-const { id, graph, legend } = Astro.props;
+const { id, graph, legend, lang } = Astro.props;
+const t = binder(lang, graphDict);
 
 const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
-const filters = buildGraphFilters(graph).map((axis) => ({
+const filters = buildGraphFilters(graph, lang).map((axis) => ({
   ...axis,
   values: axis.values.map((value) => {
     const node = nodeById.get(value.key);
@@ -35,8 +46,8 @@ const filters = buildGraphFilters(graph).map((axis) => ({
 <div class="graph-filters" data-vg-filters-for={id} data-tab-extra={id}>
   <details>
     <summary>
-      <span>Фильтры</span>
-      <span class="graph-filters-state" data-vg-filter-state aria-live="polite">все узлы</span>
+      <span>{t("filters.title")}</span>
+      <span class="graph-filters-state" data-vg-filter-state aria-live="polite">{t("filters.stateAll")}</span>
     </summary>
 
     <div class="graph-filter-groups">
@@ -46,9 +57,9 @@ const filters = buildGraphFilters(graph).map((axis) => ({
             <legend>
               {axis.label} <b>{axis.values.length}</b>
             </legend>
-            <label class="graph-filter-master" title="Показать или скрыть всю ось">
+            <label class="graph-filter-master" title={t("filters.master")}>
               <input type="checkbox" checked data-vg-axis={axis.key} />
-              <span>Все</span>
+              <span>{t("filters.all")}</span>
             </label>
             <div class="graph-filter-scroll">
               <ul class="graph-filter-list">

@@ -53,16 +53,25 @@ import {
 } from "../lib/eda-render";
 import { compareTableCells } from "../lib/sort";
 import { loadSearchEngine, orderOf } from "../lib/search-engine";
+import { langFromPath } from "../i18n/lang";
+import { fmtNumber } from "../i18n/format";
+import { binder } from "../i18n/t";
+import { edaClient } from "../i18n/dict/edaClient";
 import { captureFiltersApplied } from "./analytics";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const asset = (name: string) => `${base}assets/${name}`;
 
+/**
+ * Язык берётся из адреса, а не из разметки: один и тот же бандл обслуживает
+ * `/eda/` и `/en/eda/`. `langFromPath` сам снимает `BASE_URL`, поэтому
+ * поддиректория GitHub Pages ничего не ломает.
+ */
+const lang = langFromPath(window.location.pathname);
+const t = binder(lang, edaClient);
+
 const panel = document.querySelector<HTMLElement>("[data-eda-filters]");
 const part = (name: string) => document.querySelector<HTMLElement>(`[data-eda-part="${name}"]`);
-
-/** Второй `Intl` не заводим: подписи фильтра и панелей должны совпадать. */
-const fmt = new Intl.NumberFormat("ru-RU");
 
 async function loadJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { credentials: "same-origin" });
@@ -136,8 +145,12 @@ function syncControls(): void {
     const top = filters.max >= HIST_TOP;
     salaryLabel.textContent =
       !filters.min && top
-        ? "любая"
-        : `${filters.min ? fmt.format(filters.min) : "0"} — ${top ? "500 000+" : fmt.format(filters.max)}`;
+        ? t("salary.any")
+        : `${filters.min ? fmtNumber(lang, filters.min) : "0"} — ${
+            top
+              ? t("salary.andUp", { amount: fmtNumber(lang, HIST_TOP) })
+              : fmtNumber(lang, filters.max)
+          }`;
   }
 }
 
@@ -149,32 +162,32 @@ function filtered(): boolean {
 /* ---------- рендер ---------- */
 
 function draw(): EdaView {
-  const view = buildView(rows, state, { roles, experience, skills, ranker });
+  const view = buildView(rows, state, { lang, roles, experience, skills, ranker });
 
-  setPart("kpi", renderKpi(view));
-  setPart("salary", renderSalaryChart(view));
-  setPart("coverage", renderCoverage(view));
-  setPart("groups", renderGroupsTable(view));
-  setPart("groups-note", renderGroupsNote(view));
-  setPart("exp", renderExperienceChart(view));
-  setPart("exp-note", renderExperienceNote(view));
-  setPart("cuts", renderCuts(view));
-  setPart("format-role", renderRoleFormatTable(view));
-  setPart("companies", renderCompanies(view));
-  setPart("cities", renderCities(view, base));
+  setPart("kpi", renderKpi(lang, view));
+  setPart("salary", renderSalaryChart(lang, view));
+  setPart("coverage", renderCoverage(lang, view));
+  setPart("groups", renderGroupsTable(lang, view));
+  setPart("groups-note", renderGroupsNote(lang, view));
+  setPart("exp", renderExperienceChart(lang, view));
+  setPart("exp-note", renderExperienceNote(lang, view));
+  setPart("cuts", renderCuts(lang, view));
+  setPart("format-role", renderRoleFormatTable(lang, view));
+  setPart("companies", renderCompanies(lang, view));
+  setPart("cities", renderCities(lang, view));
 
   // Навыки — единственная панель, которой нужен второй файл. Если он не
   // пришёл (старая сборка без `skills.json`), оставляем серверный HTML, а не
   // объявляем навыки отсутствующими.
   if (skillsLoaded) {
-    setPart("skills-lead", renderSkillsLead(view));
-    setPart("skills-top", renderSkillsTop(view));
-    setPart("skills-matrix", renderSkillsMatrix(view));
+    setPart("skills-lead", renderSkillsLead(lang, view));
+    setPart("skills-top", renderSkillsTop(lang, view));
+    setPart("skills-matrix", renderSkillsMatrix(lang, view));
   }
 
-  if (countLabel) countLabel.textContent = renderFilterCount(view);
+  if (countLabel) countLabel.textContent = renderFilterCount(lang, view);
   if (emptyNotice) {
-    const notice = renderEmptyNotice(view);
+    const notice = renderEmptyNotice(lang, view);
     emptyNotice.textContent = notice;
     emptyNotice.hidden = !notice;
   }
@@ -443,5 +456,5 @@ async function start(): Promise<void> {
 
 void start().catch((error: unknown) => {
   // Данные не пришли — страница остаётся собранным отчётом, а не пустым экраном.
-  console.debug("[eda] интерактив выключен", error);
+  console.debug(t("debug.off"), error);
 });

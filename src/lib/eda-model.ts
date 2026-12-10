@@ -15,11 +15,21 @@
  *   - фильтр вилки не сужает выборку, пока диапазон полный: `0 — 500 000+`
  *     значит «показывай всех», а не «показывай только тех, у кого вилка есть».
  *     Это правило живёт в `salaryMatches`, второй его копии здесь нет.
+ *
+ * На четвёртом правиле держится перевод. Роль, опыт, формат и город — значения
+ * снимка (поиск и фильтры сравнивают их как есть), но читателю они показываются
+ * подписями: поэтому `BuildContext.lang` доезжает до подписей срезов и групп, а
+ * `applyFilters` по-прежнему получает исходные значения. Название компании и
+ * название вакансии не переводятся никогда — это текст работодателя.
  */
 
 import { SALARY_TOP, salaryMatches } from "./filters";
 import { prepare, rank } from "./search";
-import { formatDay } from "./sort";
+import { fmtDate } from "../i18n/format";
+import { binder } from "../i18n/t";
+import { eda } from "../i18n/dict/eda";
+import { cityLabel, experienceLabel, roleLabel, workplaceLabel } from "../i18n/vocabulary";
+import type { Lang } from "../i18n/lang";
 
 /** Срез не публикуется, если в нём меньше вакансий. */
 export const MIN_CELL = 5;
@@ -352,6 +362,7 @@ export interface ExperiencePoint {
 export function experienceCurve(
   rows: readonly EdaRow[],
   experience: readonly string[],
+  lang: Lang,
 ): { points: ExperiencePoint[]; r: number | null } {
   const mids = rows.filter((row) => row.mid !== null).map((row) => row.mid as number);
   const top = mids.length ? Math.max(...mids) : null;
@@ -361,7 +372,7 @@ export function experienceCurve(
       .map((row) => row.mid as number);
     const atMax = top === null ? 0 : values.filter((value) => value === top).length;
     return {
-      label,
+      label: experienceLabel(lang, label),
       n: values.length,
       median: values.length >= MIN_MEDIAN ? pct(values, 0.5) : null,
       atMax,
@@ -421,31 +432,44 @@ export function salaryCut(
 
 export type GroupAxis = "role" | "exp" | "format" | "city" | "company" | "day";
 
-export const GROUP_AXES: readonly { value: GroupAxis; label: string }[] = [
-  { value: "role", label: "По роли" },
-  { value: "exp", label: "По опыту" },
-  { value: "format", label: "По формату" },
-  { value: "city", label: "По городу" },
-  { value: "company", label: "По компании" },
-  { value: "day", label: "По дате публикации" },
-];
+/**
+ * Оси группировки — только значения: подпись зависит от языка, поэтому живёт
+ * в словаре (`AXIS_KEYS` → `dict/eda.ts`), а не рядом с данными. Массив
+ * объектов с русской подписью заставлял бы селект и низ таблицы брать строку
+ * из двух источников.
+ */
+export const GROUP_AXES: readonly GroupAxis[] = ["role", "exp", "format", "city", "company", "day"];
+
+/** Ключи словаря для подписей осей: `t(AXIS_KEYS[axis])`. */
+export const AXIS_KEYS = {
+  role: "axis.role",
+  exp: "axis.exp",
+  format: "axis.format",
+  city: "axis.city",
+  company: "axis.company",
+  day: "axis.day",
+} as const satisfies Record<GroupAxis, keyof typeof eda.ru>;
 
 export function isGroupAxis(value: string): value is GroupAxis {
-  return GROUP_AXES.some((axis) => axis.value === value);
+  return (GROUP_AXES as readonly string[]).includes(value);
 }
 
 export type GroupSort = "n" | "median-desc" | "median-asc" | "cover" | "name";
 
-export const GROUP_SORTS: readonly { value: GroupSort; label: string }[] = [
-  { value: "n", label: "Вакансий: больше" },
-  { value: "median-desc", label: "Медиана: больше" },
-  { value: "median-asc", label: "Медиана: меньше" },
-  { value: "cover", label: "Доля с вилкой" },
-  { value: "name", label: "Название: А→Я" },
-];
+/** Сортировки среза — по тому же правилу: значение здесь, подпись в словаре. */
+export const GROUP_SORTS: readonly GroupSort[] = ["n", "median-desc", "median-asc", "cover", "name"];
+
+/** Ключи словаря для подписей сортировок: `t(SORT_KEYS[sort])`. */
+export const SORT_KEYS = {
+  n: "sort.n",
+  "median-desc": "sort.median-desc",
+  "median-asc": "sort.median-asc",
+  cover: "sort.cover",
+  name: "sort.name",
+} as const satisfies Record<GroupSort, keyof typeof eda.ru>;
 
 export function isGroupSort(value: string): value is GroupSort {
-  return GROUP_SORTS.some((sort) => sort.value === value);
+  return (GROUP_SORTS as readonly string[]).includes(value);
 }
 
 export interface GroupRow extends CutRow {
@@ -475,43 +499,62 @@ export interface GroupRow extends CutRow {
 interface GroupContext {
   roles: readonly string[];
   experience: readonly string[];
+  /**
+   * Язык подписей группы. Роль, опыт, формат и город приходят из данных
+   * русскими значениями; на английской странице они обязаны читаться по-английски,
+   * а название компании остаётся как написал работодатель.
+   */
+  lang: Lang;
 }
+
+/** Подписи групп, которых нет в данных: их берём из словаря, а не из снимка. */
+type GroupLabelKey = "group.other" | "group.noExperience" | "group.noCompany" | "group.noDate";
 
 /** Ключ, подпись и порядок группы для одной вакансии. */
 function describeGroup(
   row: EdaRow,
   axis: GroupAxis,
   ctx: GroupContext,
+  t: (key: GroupLabelKey) => string,
 ): { key: string; label: string; order: number | string } {
   switch (axis) {
-    case "role":
+    case "role": {
+      const role = ctx.roles[row.role];
       return {
         key: String(row.role),
-        label: ctx.roles[row.role] ?? "другое",
+        label: role === undefined ? t("group.other") : roleLabel(ctx.lang, role),
         order: row.role,
       };
-    case "exp":
+    }
+    case "exp": {
+      const experience = ctx.experience[row.exp];
       return {
         key: String(row.exp),
-        label: ctx.experience[row.exp] ?? "не указан",
+        label:
+          experience === undefined ? t("group.noExperience") : experienceLabel(ctx.lang, experience),
         order: row.exp,
       };
+    }
     case "format":
       return {
         key: row.format,
-        label: row.format,
+        label: workplaceLabel(ctx.lang, row.format),
         order: (FORMATS as readonly string[]).indexOf(row.format),
       };
     case "city":
-      return { key: row.city, label: row.city, order: row.city };
+      return { key: row.city, label: cityLabel(ctx.lang, row.city), order: row.city };
     case "company": {
-      const name = row.company || "Без компании";
+      const name = row.company || t("group.noCompany");
       return { key: name, label: name, order: name };
     }
     case "day":
       return {
         key: row.published || "unknown",
-        label: row.published ? formatDay(row.published) : "Без даты",
+        label: row.published
+          ? /^\d{4}-\d{2}-\d{2}$/.test(row.published)
+            ? fmtDate(ctx.lang, row.published)
+            : t("group.noDate")
+          : t("group.noDate"),
         order: row.published,
       };
   }
@@ -528,8 +571,11 @@ export function groupRows(
   ctx: GroupContext,
 ): GroupRow[] {
   const buckets = new Map<string, { label: string; order: number | string; items: EdaRow[] }>();
+  // Один словарь на проход, а не на строку: `groupRows` вызывается на каждое
+  // движение фильтра и обходит весь срез.
+  const t = binder(ctx.lang, eda);
   for (const row of rows) {
-    const { key, label, order } = describeGroup(row, axis, ctx);
+    const { key, label, order } = describeGroup(row, axis, ctx, t);
     let bucket = buckets.get(key);
     if (!bucket) {
       bucket = { label, order, items: [] };
@@ -930,6 +976,8 @@ export interface EdaView {
 }
 
 export interface BuildContext {
+  /** Язык подписей: роль, опыт, формат и город — значения снимка, их переводят. */
+  lang: Lang;
   roles: readonly string[];
   experience: readonly string[];
   skills: SkillsCache | null;
@@ -942,6 +990,7 @@ export function buildView(
   state: EdaState,
   ctx: BuildContext,
 ): EdaView {
+  const t = binder(ctx.lang, eda);
   const filtered = applyFilters(
     rows,
     state.filters,
@@ -953,6 +1002,15 @@ export function buildView(
     .map((row) => row.mid as number);
   const groups = groupRows(filtered, state.axis, ctx);
   const expGroups = state.axis === "exp" ? groups : groupRows(filtered, "exp", ctx);
+  // Подписи срезов готовы к печати: `renderCuts` рисует `row.label` как есть и
+  // не знает, роль это или формат. Поиск при этом берёт исходные русские
+  // значения (`applyFilters` выше): искать надо по словам объявления, а не по
+  // подписи интерфейса.
+  const roleNames = ctx.roles.map((role) => roleLabel(ctx.lang, role));
+  const expNames = ctx.experience.map((experience) => experienceLabel(ctx.lang, experience));
+  const formatNames = FORMATS.filter((format) => filtered.some((row) => row.format === format)).map(
+    (format) => workplaceLabel(ctx.lang, format),
+  );
   return {
     state,
     grandTotal: rows.length,
@@ -962,15 +1020,15 @@ export function buildView(
     salary: salaryBlock(salaries),
     histogram: histogram(salaries),
     coverage: coverageBlock(filtered),
-    expCurve: experienceCurve(filtered, ctx.experience),
+    expCurve: experienceCurve(filtered, ctx.experience, ctx.lang),
     groups: sortGroups(groups, state.sort),
-    byRole: salaryCut(filtered, (row) => ctx.roles[row.role] ?? "другое", ctx.roles),
-    byExp: salaryCut(filtered, (row) => ctx.experience[row.exp] ?? "не указан", ctx.experience),
-    byFormat: salaryCut(
+    byRole: salaryCut(filtered, (row) => roleNames[row.role] ?? t("group.other"), roleNames),
+    byExp: salaryCut(
       filtered,
-      (row) => row.format,
-      FORMATS.filter((format) => filtered.some((row) => row.format === format)),
+      (row) => expNames[row.exp] ?? t("group.noExperience"),
+      expNames,
     ),
+    byFormat: salaryCut(filtered, (row) => workplaceLabel(ctx.lang, row.format), formatNames),
     companies: companyCuts(filtered),
     formatRole: formatRoleCuts(filtered, ctx.roles),
     cities: cityCuts(filtered),

@@ -1,0 +1,292 @@
+---
+/**
+ * Тело страницы `/vacancy/source/<id>/` — вакансия второго источника
+ * (career.avito.com), на обоих языках.
+ *
+ * Почему отдельный маршрут, а не `[id]` вакансий hh: у источника другая модель.
+ * У Авито нет ни вилки, ни опыта, ни даты публикации, а текст объявления
+ * отдаётся внутри закрытого iframe (`careers.avito.ru`) — открытого описания
+ * у нас нет. Запихнуть такие строки в коллекцию `vacancies` значит ослабить
+ * схему снимка ради 17 карточек: `experience` пришлось бы расширять
+ * значением «не указан», а оно поедет в фильтры, доску и медианы.
+ *
+ * Поэтому страница честно называет состояния источника: «вилка не названа»,
+ * «описание — у источника». Никакого пересказа объявления: текст живёт на
+ * сайте работодателя, у нас — факты карточки и ссылка.
+ *
+ * Адрес намеренно под `/vacancy/`: читатель ищет вакансию там же, где остальные,
+ * а сегмент `source` отделяет чужую модель данных от снимка hh.
+ */
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import { breadcrumbList, webPage } from "../../lib/schema";
+import { snapshotDate, type ExternalVacancy } from "../../lib/site";
+import { canonicalUrl, href, langPrefix, type Lang } from "../../i18n/lang";
+import { binder, plural } from "../../i18n/t";
+import { detail } from "../../i18n/dict/detail";
+import { chrome } from "../../i18n/dict/chrome";
+import { units } from "../../i18n/dict/units";
+import { cityLabel, workplaceLabel } from "../../i18n/vocabulary";
+
+interface Props {
+  lang: Lang;
+  item: ExternalVacancy;
+  others: ExternalVacancy[];
+  generated: string;
+  /** Название источника из снимка: `career.avito.com`. */
+  origin: string;
+}
+
+const { lang, item, others, generated, origin } = Astro.props;
+const t = binder(lang, detail);
+const nav = binder(lang, chrome);
+
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+/** Путь без `base`: его добавляет `<Base>` и `canonicalUrl()`. */
+const pagePath = (rest = "") => `/${langPrefix(lang)}${rest.replace(/^\/+/, "")}`;
+const absolute = (rest: string) => canonicalUrl(site, pagePath(rest));
+
+const collected = snapshotDate(lang, generated);
+/** Заголовок и компания — как у работодателя; город — экзоним из словаря данных. */
+const title = `${item.title} — ${cityLabel(lang, item.city)}`.slice(0, 60);
+const description = t("source.meta.description", {
+  title: item.title,
+  city: cityLabel(lang, item.city),
+  workplace: workplaceLabel(lang, item.workplace),
+  date: collected,
+});
+
+const crumbs = [
+  { name: nav("nav.map"), href: "/" },
+  { name: nav("nav.vacancy"), href: "/vacancy/" },
+  { name: t("source.breadcrumb"), href: "/vacancy/#external" },
+  { name: item.title },
+];
+
+const pageLd = webPage({ name: title, description, url: absolute(`vacancy/source/${item.id}/`) });
+// Оболочка переведена, а текст объявления под ней — русский оригинал:
+// английская страница объявляет оба языка, а не притворяется одноязычной.
+if (lang === "en") pageLd.inLanguage = ["en", "ru-RU"];
+
+const jsonLd = [
+  pageLd,
+  breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
+];
+
+const neighbours = others.filter((other) => other.id !== item.id);
+const sections = item.description ?? [];
+
+/** Роль и опыт у источника не заполнены: подставлять «1–3 года» — выдумка. */
+const facts = [
+  { label: t("fact.company"), value: item.company },
+  { label: t("fact.city"), value: cityLabel(lang, item.city) },
+  { label: t("fact.workplace"), value: workplaceLabel(lang, item.workplace) },
+  { label: t("fact.origin"), value: origin },
+  { label: t("fact.collected"), value: collected },
+  { label: t("fact.salary"), value: t("source.salary.none") },
+];
+---
+
+<Base
+  {title}
+  {description}
+  path={pagePath(`vacancy/source/${item.id}/`)}
+  ogType="article"
+  {jsonLd}
+  {lang}
+>
+  <main id="main" class="page source-vacancy">
+    <Breadcrumbs items={crumbs} {lang} />
+
+    <a class="page-back" href={href(lang, "vacancy/#external")}>{t("source.back")}</a>
+
+    <p class="source-company">{item.company}</p>
+    <h1>{item.title}</h1>
+    <p class="page-lead">
+      {t("source.lead", {
+        city: cityLabel(lang, item.city),
+        workplace: workplaceLabel(lang, item.workplace),
+      })}
+    </p>
+
+    <div class="source-facts">
+      {
+        facts.map((fact) => (
+          <div class="source-fact">
+            <span>{fact.label}</span>
+            <b>{fact.value}</b>
+          </div>
+        ))
+      }
+    </div>
+
+    <p class="source-actions">
+      <a
+        class="button button-accent"
+        href={item.url}
+        target="_blank"
+        rel="nofollow noopener"
+      >
+        {t("source.open")}
+      </a>
+      <a class="button" href={href(lang, "vacancy/#external")}>{t("source.all")}</a>
+    </p>
+
+    <section>
+      <h2>{t("source.salary.title")}</h2>
+      <p>
+        {t("source.salary.body")}{" "}
+        <a href={href(lang, "vacancy/")}>{t("source.salary.board")}</a>{t("source.salary.tail")}
+      </p>
+    </section>
+
+    {
+      sections.length > 0 ? (
+        <section>
+          <h2>{t("source.description.title")}</h2>
+          {lang === "en" && <p class="source-note">{t("source.description.untranslated")}</p>}
+          {sections.map((section) => (
+            <div class="source-section">
+              {/* Заголовки разделов — из объявления работодателя, дословно. */}
+              <h3>{section.title}</h3>
+              {section.blocks.map((block) =>
+                block.kind === "ul" ? (
+                  <ul>
+                    {block.items.map((line) => (
+                      <li>{line}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>{block.text}</p>
+                ),
+              )}
+            </div>
+          ))}
+          <p class="source-note">
+            {t("source.description.note", { date: collected })}{" "}
+            <a href={item.url} rel="nofollow noopener">{item.url}</a>.
+          </p>
+        </section>
+      ) : (
+        <section>
+          <h2>{t("source.unavailable.title")}</h2>
+          <p>{t("source.unavailable.body")}</p>
+          <p class="source-note">{t("source.unavailable.experience")}</p>
+          <p class="source-note">
+            <a href={item.url} rel="nofollow noopener">{t("source.unavailable.open")}</a>
+          </p>
+        </section>
+      )
+    }
+
+    {
+      neighbours.length > 0 && (
+        <section>
+          <h2>
+            {t("source.more", {
+              n: neighbours.length,
+              unit: plural(lang, neighbours.length, units, "unit.vacancies"),
+            })}
+          </h2>
+          <ul class="vacancy-list">
+            {neighbours.map((other) => (
+              <li>
+                <a class="vacancy-card" href={href(lang, `vacancy/source/${other.id}/`)}>
+                  <span class="vacancy-card-top">
+                    <span class="vacancy-title">{other.title}</span>
+                    <span class="vacancy-salary is-missing">{t("source.card.noSalary")}</span>
+                  </span>
+                  <span class="vacancy-meta">
+                    {[other.company, cityLabel(lang, other.city), workplaceLabel(lang, other.workplace)]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  <span class="vacancy-source">{origin}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+  </main>
+</Base>
+
+<style>
+  .source-company {
+    margin: 0 0 0.2rem;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  .page.source-vacancy h1,
+  .page.source-vacancy .page-lead {
+    max-width: 46rem;
+  }
+
+  .source-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1px;
+    margin: 1.6rem 0;
+    background: var(--border-color);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .source-fact {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem 0.9rem;
+    background: var(--card-background);
+  }
+
+  .source-fact span {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+  }
+
+  .source-fact b {
+    font-weight: 500;
+    font-size: 0.98rem;
+  }
+
+  .source-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 0 0 1.4rem;
+  }
+
+  .source-note {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+
+  .source-section {
+    margin: 0 0 1.2rem;
+  }
+
+  .source-section h3 {
+    margin: 1.2rem 0 0.4rem;
+    font-size: 1rem;
+  }
+
+  .source-section p {
+    margin: 0 0 0.7rem;
+    line-height: 1.6;
+  }
+
+  .source-section ul {
+    margin: 0 0 0.8rem;
+    padding-left: 1.2rem;
+  }
+
+  .source-section li {
+    margin: 0 0 0.35rem;
+    line-height: 1.55;
+  }
+</style>

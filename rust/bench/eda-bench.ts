@@ -39,7 +39,8 @@ const payload: RawPayload = JSON.parse(readFileSync("public/assets/vacancies.jso
 const rows = parseRows(payload);
 const skills = JSON.parse(readFileSync("public/assets/skills.json", "utf8")).skills as SkillsCache;
 const labels = { roles: payload.roles, experience: payload.experience };
-const ctx: { roles: typeof payload.roles; experience: typeof payload.experience; skills: SkillsCache | null; ranker?: Ranker } = {
+const ctx: { lang: "ru"; roles: typeof payload.roles; experience: typeof payload.experience; skills: SkillsCache | null; ranker?: Ranker } = {
+  lang: "ru",
   roles: payload.roles,
   experience: payload.experience,
   skills,
@@ -100,22 +101,22 @@ for (let round = 0; round < repeats; round++) {
     const view = buildView(rows, state, ctx);
     // Ровно то, что `draw()` кладёт в контейнеры: строки HTML, без DOM.
     const parts = [
-      renderKpi(view),
-      renderSalaryChart(view),
-      renderCoverage(view),
-      renderGroupsTable(view),
-      renderGroupsNote(view),
-      renderExperienceChart(view),
-      renderExperienceNote(view),
-      renderCuts(view),
-      renderRoleFormatTable(view),
-      renderCompanies(view),
-      renderCities(view, "/vacancy-map/"),
-      renderSkillsLead(view),
-      renderSkillsTop(view),
-      renderSkillsMatrix(view),
-      renderFilterCount(view),
-      renderEmptyNotice(view),
+      renderKpi("ru", view),
+      renderSalaryChart("ru", view),
+      renderCoverage("ru", view),
+      renderGroupsTable("ru", view),
+      renderGroupsNote("ru", view),
+      renderExperienceChart("ru", view),
+      renderExperienceNote("ru", view),
+      renderCuts("ru", view),
+      renderRoleFormatTable("ru", view),
+      renderCompanies("ru", view),
+      renderCities("ru", view),
+      renderSkillsLead("ru", view),
+      renderSkillsTop("ru", view),
+      renderSkillsMatrix("ru", view),
+      renderFilterCount("ru", view),
+      renderEmptyNotice("ru", view),
     ];
     for (const part of parts) sink += part.length;
     sink += view.groups.length;

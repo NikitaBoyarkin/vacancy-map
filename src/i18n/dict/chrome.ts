@@ -1,0 +1,110 @@
+/**
+ * Словарь: оболочка сайта — шапка, меню, подвал, переключатель языка.
+ *
+ * Ключ начинается с назначения строки (`nav.`, `sidebar.`, `footer.`), а не с
+ * имени компонента: один и тот же пункт рисуют шапка, боковое меню и `<noscript>`,
+ * и три разные копии подписи разошлись бы на первой же правке.
+ *
+ * Форма файла обязательна: `ru` — источник истины, `en` типизирован как
+ * `Record<keyof typeof ru, string>`, поэтому забытый английский ключ — ошибка
+ * `astro check`, а не пустая строка в разметке.
+ */
+
+const ru = {
+  "brand.name": "Аналитики",
+  "brand.sub": "карта рынка",
+  "brand.title": "Карта вакансий аналитиков России",
+  "dataset.name": "Карта вакансий продуктовой и дата-аналитики России",
+  "nav.map": "Карта",
+  "nav.vacancy": "Вакансии",
+  "nav.eda": "Аналитика",
+  "nav.role": "Роли",
+  "nav.city": "Города",
+  "nav.company": "Компании",
+  "nav.graph": "Граф",
+  "nav.changes": "Изменения",
+  "nav.about": "Метод",
+
+  "nav.menu": "Меню разделов",
+  "nav.sections": "Разделы сайта",
+
+  "search.label": "Поиск по вакансиям",
+  "search.placeholder": "Найти",
+
+  "theme.toggle": "Сменить тему",
+  "theme.dark": "Тёмная",
+  "theme.light": "Светлая",
+  "theme.cyberpunk": "Киберпанк",
+
+  "sidebar.title": "Разделы",
+  "sidebar.close": "Закрыть меню",
+  "sidebar.snapshot": "Снимок hh.ru, {date}",
+  "sidebar.scrim": "Закрыть меню",
+
+  "lang.switch": "Язык сайта",
+  "lang.toEn": "Читать эту страницу по-английски",
+  "lang.toRu": "Читать эту страницу по-русски",
+  "lang.current": "Текущий язык",
+
+  "crumbs.label": "Хлебные крошки",
+
+  "skip.link": "К содержимому",
+
+  "footer.data": "Данные hh.ru, снимок {date}. Проект не аффилирован с hh.ru.",
+  "footer.method": "Метод и ограничения",
+
+  "og.alt": "Карта вакансий аналитиков: снимок hh.ru",
+
+  "updated.title": "Не нашли страницу — ищите вакансию",
+} as const;
+
+const en: Record<keyof typeof ru, string> = {
+  "brand.name": "Analysts",
+  "brand.sub": "market map",
+  "brand.title": "Analyst job market map of Russia",
+  "dataset.name": "Product and data analyst job market map of Russia",
+
+  "nav.map": "Map",
+  "nav.vacancy": "Jobs",
+  "nav.eda": "Analysis",
+  "nav.role": "Roles",
+  "nav.city": "Cities",
+  "nav.company": "Companies",
+  "nav.graph": "Graph",
+  "nav.changes": "Changes",
+  "nav.about": "Method",
+
+  "nav.menu": "Section menu",
+  "nav.sections": "Site sections",
+
+  "search.label": "Search jobs",
+  "search.placeholder": "Search",
+
+  "theme.toggle": "Change theme",
+  "theme.dark": "Dark",
+  "theme.light": "Light",
+  "theme.cyberpunk": "Cyberpunk",
+
+  "sidebar.title": "Sections",
+  "sidebar.close": "Close menu",
+  "sidebar.snapshot": "hh.ru snapshot, {date}",
+  "sidebar.scrim": "Close menu",
+
+  "lang.switch": "Site language",
+  "lang.toEn": "Read this page in English",
+  "lang.toRu": "Read this page in Russian",
+  "lang.current": "Current language",
+
+  "crumbs.label": "Breadcrumbs",
+
+  "skip.link": "Skip to content",
+
+  "footer.data": "Data from hh.ru, snapshot {date}. This project is not affiliated with hh.ru.",
+  "footer.method": "Method and limitations",
+
+  "og.alt": "Analyst job market map: hh.ru snapshot",
+
+  "updated.title": "Page not found — try a job search",
+};
+
+export const chrome = { ru, en };

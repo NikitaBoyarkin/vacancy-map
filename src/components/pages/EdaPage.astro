@@ -1,0 +1,260 @@
+---
+/**
+ * Тело страницы `/eda/` на обоих языках.
+ *
+ * Маршруты (`src/pages/eda.astro` и `src/pages/en/eda.astro`) — тонкие обёртки,
+ * потому что страница тяжёлая: она читает два ассета с диска, строит модель
+ * всех панелей и печатает их HTML. Две копии этого кода разошлись бы на первой
+ * правке модели — одна получила бы новую ячейку, другая осталась бы с прошлой.
+ *
+ * Язык приходит пропом и уходит дальше во всё, что печатает текст: словари
+ * (`dict/eda.ts`, `dict/edaClient.ts`), модель (`buildView`, подписи срезов),
+ * рендер (`eda-render.ts`) и форматтеры. Каталог компании и её название
+ * остаются как есть — это данные работодателя, а не подпись интерфейса.
+ *
+ * `<Base>` здесь без `jsonLd`: `/eda/` публикует `Dataset` из `Base`, потому
+ * что страница и правда отдаёт набор данных — агрегаты снимка. Так требует
+ * `tests/test_schema.py` (`DATASET_PAGES`), и это же верно по смыслу.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import Base from "../../layouts/Base.astro";
+import SectionTabs from "../SectionTabs.astro";
+import EdaFilters from "../EdaFilters.astro";
+import { snapshotDate } from "../../lib/site";
+import {
+  DEFAULT_STATE,
+  buildView,
+  cityOptions,
+  companyOptions,
+  parseRows,
+  type RawPayload,
+  type SkillsCache,
+} from "../../lib/eda-model";
+import {
+  renderCities,
+  renderCompanies,
+  renderCoverage,
+  renderCuts,
+  renderExperienceChart,
+  renderExperienceNote,
+  renderGroupsNote,
+  renderGroupsTable,
+  renderKpi,
+  renderRoleFormatTable,
+  renderSalaryChart,
+  renderSkillsLead,
+  renderSkillsMatrix,
+  renderSkillsTop,
+} from "../../lib/eda-render";
+import { href, type Lang } from "../../i18n/lang";
+import { binder, plural } from "../../i18n/t";
+import { fmtNumber } from "../../i18n/format";
+import { eda } from "../../i18n/dict/eda";
+import { units } from "../../i18n/dict/units";
+import "../../styles/eda.css";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = binder(lang, eda);
+
+const payload = JSON.parse(
+  fs.readFileSync(path.join(process.cwd(), "public/assets/vacancies.json"), "utf-8"),
+) as RawPayload;
+
+/**
+ * Навыки приходят отдельным файлом: их канонизацию («Postgres» → PostgreSQL)
+ * делает `data/eda.py`, а не браузер. Файла может не быть — тогда раздела
+ * навыков нет, как и раньше.
+ */
+const skills = (() => {
+  try {
+    const file = path.join(process.cwd(), "public/assets/skills.json");
+    const data = JSON.parse(fs.readFileSync(file, "utf-8")) as { skills: SkillsCache };
+    return data.skills ?? null;
+  } catch {
+    return null;
+  }
+})();
+
+const rows = parseRows(payload);
+/**
+ * Модель панелей та же, что пересчитывает браузер (`src/lib/eda-model.ts`).
+ * Поэтому серверный HTML — это не «заглушка до JS», а тот же срез без фильтров:
+ * без JavaScript страница читается как отчёт, с ним — становится дашбордом.
+ */
+const view = buildView(rows, DEFAULT_STATE, {
+  lang,
+  roles: payload.roles,
+  experience: payload.experience,
+  skills,
+});
+
+const snapshotLabel = snapshotDate(lang, payload.generated);
+const title = t("page.title");
+const description = t("page.description");
+
+/** Вкладки разделов: `id` совпадает с id панели, порядок — порядок чтения. */
+const TABS = [
+  { id: "salary", label: t("tab.salary") },
+  { id: "cuts", label: t("tab.cuts") },
+  { id: "companies", label: t("tab.companies") },
+  ...(view.skills.available ? [{ id: "skills", label: t("tab.skills") }] : []),
+  { id: "geo", label: t("tab.geo") },
+];
+---
+
+<Base
+  title={title}
+  description={description}
+  path={lang === "en" ? "/en/eda/" : "/eda/"}
+  {lang}
+  ogImage="/og/cover.png"
+  ogImageAlt={t("page.ogAlt")}
+>
+  <main id="main" class="page eda page--wide">
+    <a class="page-back" href={href(lang, "")}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      {t("page.back")}
+    </a>
+
+    <h1>{t("page.h1")}</h1>
+    <p class="page-lead">
+      {t("page.lead", {
+        date: snapshotLabel,
+        total: fmtNumber(lang, view.total),
+        jobs: plural(lang, view.total, units, "unit.vacancies"),
+      })}
+    </p>
+
+    {/* Сводка живёт вне вкладок: она отвечает на вопрос «что сейчас в фильтре»,
+        в каком бы разделе читатель ни находился. */}
+    <div class="card-grid" data-eda-part="kpi" set:html={renderKpi(lang, view)}></div>
+    <p class="eda-empty" data-eda-empty role="status" hidden></p>
+
+    {/* Вкладки — прогрессивное улучшение. В HTML лежат все панели и все
+        якорные ссылки; `SectionTabs` превращает список ссылок в `role="tablist"`
+        и прячет неактивные панели. Без JS страница читается сверху вниз.
+        На широком экране меню и фильтры — боковая колонка, на узком — полоса. */}
+    <SectionTabs label={t("page.tabsLabel")} items={TABS}>
+      <EdaFilters
+        slot="side"
+        {lang}
+        roles={payload.roles}
+        experience={payload.experience}
+        cities={cityOptions(rows)}
+        companies={companyOptions(rows)}
+        total={view.total}
+      />
+
+      <div class="section-panel" id="salary" data-tab-panel="salary">
+        <section>
+          <h2>{t("panel.salary.title")}</h2>
+          <p>{t("panel.salary.lead")}</p>
+          <div data-eda-part="salary" set:html={renderSalaryChart(lang, view)}></div>
+        </section>
+
+        <section>
+          <h2>{t("panel.coverage.title")}</h2>
+          <div data-eda-part="coverage" set:html={renderCoverage(lang, view)}></div>
+        </section>
+      </div>
+
+      <div class="section-panel" id="cuts" data-tab-panel="cuts">
+        <section>
+          <h2>{t("panel.groups.title")}</h2>
+          <p>{t("panel.groups.lead")}</p>
+          <div data-eda-part="groups" set:html={renderGroupsTable(lang, view)}></div>
+          <div data-eda-part="groups-note" set:html={renderGroupsNote(lang, view)}></div>
+        </section>
+
+        <section>
+          <h2>{t("panel.exp.title")}</h2>
+          <p>{t("panel.exp.lead")}</p>
+          <div data-eda-part="exp" set:html={renderExperienceChart(lang, view)}></div>
+          <div data-eda-part="exp-note" set:html={renderExperienceNote(lang, view)}></div>
+        </section>
+
+        <div data-eda-part="cuts" set:html={renderCuts(lang, view)}></div>
+      </div>
+
+      <div class="section-panel" id="companies" data-tab-panel="companies">
+        <section>
+          <h2>{t("panel.formatRole.title")}</h2>
+          <p>{t("panel.formatRole.lead")}</p>
+          <div data-eda-part="format-role" set:html={renderRoleFormatTable(lang, view)}></div>
+          <p class="eda-note">{t("panel.formatRole.note")}</p>
+        </section>
+
+        <section>
+          <h2>{t("panel.companies.title")}</h2>
+          <div data-eda-part="companies" set:html={renderCompanies(lang, view)}></div>
+        </section>
+      </div>
+
+      {
+        view.skills.available ? (
+          <div class="section-panel" id="skills" data-tab-panel="skills">
+            <section>
+              <h2>{t("panel.skills.title")}</h2>
+              <div data-eda-part="skills-lead" set:html={renderSkillsLead(lang, view)} />
+              <div data-eda-part="skills-top" set:html={renderSkillsTop(lang, view)} />
+              <p class="eda-note">{t("panel.skills.note")}</p>
+            </section>
+
+            <section>
+              <h2>{t("panel.skillsMatrix.title")}</h2>
+              <p>{t("panel.skillsMatrix.lead")}</p>
+              <div data-eda-part="skills-matrix" set:html={renderSkillsMatrix(lang, view)} />
+              <p class="eda-note">{t("panel.skillsMatrix.note")}</p>
+            </section>
+          </div>
+        ) : null
+      }
+
+      <div class="section-panel" id="geo" data-tab-panel="geo">
+        <section>
+          <h2>{t("panel.cities.title")}</h2>
+          <p>{t("panel.cities.lead")}</p>
+          <div data-eda-part="cities" set:html={renderCities(lang, view)}></div>
+        </section>
+      </div>
+    </SectionTabs>
+
+    <section class="eda-read">
+      <h2>{t("read.title")}</h2>
+      <ul>
+        <li>
+          <strong>{t("read.minority.term")}</strong>
+          {t("read.minority.text")}
+        </li>
+        <li>
+          <strong>{t("read.gross.term")}</strong>
+          {t("read.gross.text")}
+        </li>
+        <li>
+          <strong>{t("read.thin.term")}</strong>
+          {t("read.thin.text")}
+        </li>
+        <li>
+          <strong>{t("read.oneDate.term")}</strong>
+          {t("read.oneDate.text", { date: snapshotLabel })}
+        </li>
+      </ul>
+      <p><a href={href(lang, "about/")}>{t("read.method")}</a></p>
+    </section>
+  </main>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+
+  <script>
+    import "../../scripts/eda.ts";
+  </script>
+</Base>

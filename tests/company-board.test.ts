@@ -9,6 +9,8 @@ import {
   boardCountLabel,
   companiesWord,
   companyBoard,
+  companyGroups,
+  companySorts,
   compareCompanies,
   describeCompanyGroup,
   filterCompanies,
@@ -153,15 +155,15 @@ describe("колонки доски", () => {
 
 describe("подписи", () => {
   test("склонение компаний и вакансий", () => {
-    expect([1, 2, 5, 11, 21].map(companiesWord)).toEqual([
+    expect([1, 2, 5, 11, 21].map((n) => companiesWord("ru", n))).toEqual([
       "компания",
       "компании",
       "компаний",
       "компаний",
       "компания",
     ]);
-    expect([2, 5, 21].map(vacanciesWord)).toEqual(["вакансии", "вакансий", "вакансия"]);
-    expect(boardCountLabel(2, 5)).toBe("2 компании · 5 вакансий");
+    expect([2, 5, 21].map((n) => vacanciesWord("ru", n))).toEqual(["вакансии", "вакансий", "вакансия"]);
+    expect(boardCountLabel("ru", 2, 5)).toBe("2 компании · 5 вакансий");
   });
 
   test("вход не мутируется", () => {
@@ -178,8 +180,68 @@ describe("подписи", () => {
   });
 });
 
-describe("поиск работодателя", () => {
-  const list = [
+describe("подписи на английском", () => {
+  // До перевода подписи жили в массивах `company-board.ts` литералами, и
+  // английская доска получила бы русские полосы. Теперь текст — в словаре,
+  // поэтому проверяется не «перевод существует», а что подпись приходит на
+  // языке страницы, а `id` полосы от языка не зависит.
+  const group = (over: Partial<CompanyEntry>, key: "size" | "median" | "coverage") =>
+    describeCompanyGroup(entry(over), key, "en");
+
+  test("полосы групп — английские, id тот же", () => {
+    expect(group({ n: 4 }, "size").label).toBe("3–5 jobs");
+    expect(group({ n: 11 }, "size").label).toBe("11 or more");
+    expect(group({ median: 120_000 }, "median").label).toBe("₽100–150k");
+    expect(group({ median: null }, "median").label).toBe("fewer than three ranges");
+    expect(group({ n: 4, withSalary: 2 }, "coverage").label).toBe("a range in 50–75%");
+    expect(group({ n: 4 }, "size").id).toBe(describeCompanyGroup(entry({ n: 4 }), "size").id);
+  });
+
+  test("русские подписи не поехали при переводе", () => {
+    expect(describeCompanyGroup(entry({ n: 4 }), "size").label).toBe("3–5 вакансий");
+    expect(describeCompanyGroup(entry({ median: null }), "median").label).toBe("вилок меньше трёх");
+    expect(describeCompanyGroup(entry({ n: 4, withSalary: 2 }), "coverage").label).toBe(
+      "с вилкой 50–75%",
+    );
+  });
+
+  test("колонки доски и счётчик — на языке страницы", () => {
+    const list = [entry({ company: "Яндекс", n: 4 }), entry({ company: "Альфа", n: 12 })];
+    const groups = companyBoard(list, "size", "vacancies-desc", "en");
+    expect(groups.map((row) => row.label)).toEqual(["3–5 jobs", "11 or more"]);
+    expect(boardCountLabel("en", 2, 5)).toBe("2 companies · 5 jobs");
+    expect(boardCountLabel("en", 1, 1)).toBe("1 company · 1 job");
+  });
+
+  test("селекты: подписи из словаря, значения — константы", () => {
+    expect(companyGroups("en").map((option) => option.label)).toEqual([
+      "By job count",
+      "By median range",
+      "By salary-range coverage",
+      "By first letter",
+      "No grouping",
+    ]);
+    expect(companySorts("ru").map((option) => option.label)).toEqual([
+      "Вакансий: больше",
+      "Вакансий: меньше",
+      "Медиана: больше",
+      "Медиана: меньше",
+      "Доля с вилкой: больше",
+      "Название: А→Я",
+    ]);
+    // Значение — то, что лежит в адресе и в `data-key`: язык его не меняет.
+    expect(companyGroups("en").map((option) => option.value)).toEqual(
+      companyGroups("ru").map((option) => option.value),
+    );
+  });
+
+  test("буква группы — данные, переводить нечего", () => {
+    expect(describeCompanyGroup(entry({ company: "Яндекс" }), "letter", "en").label).toBe("Я");
+    expect(describeCompanyGroup(entry({ company: "Ozon" }), "letter", "en").label).toBe("O");
+  });
+});
+
+describe("поиск работодателя", () => {  const list = [
     entry({ company: "Т-Банк" }),
     entry({ company: "Альфа-Банк" }),
     entry({ company: "СБЕР" }),

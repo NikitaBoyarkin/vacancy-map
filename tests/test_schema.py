@@ -8,18 +8,22 @@
 Тест статический: он читает `.astro`-файлы, а не собранный HTML, — поэтому
 падает раньше сборки и не требует `docs/`. Имя функции-билдера ловится, чтобы
 `webPage` нельзя было подменить обратно на `dataset`.
+
+С версии с двумя языками маршрут может быть тонким: файл в `src/pages/` вызывает
+компонент из `src/components/pages/`, и `<Base>` живёт там. `tests/support.py`
+разрешает такую ссылку, поэтому проверка идёт по телу страницы, а не по обёртке.
 """
 
 import re
 import unittest
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-PAGES = ROOT / "src" / "pages"
+from support import COMPONENT_PAGES, PAGES, page_files, resolve_source
 
 # Страницы, для которых `Dataset` из `Base` — правда: карта публикует срез,
-# `/eda/` — агрегаты того же среза.
-DATASET_PAGES = ("index.astro", "eda.astro")
+# `/eda/` — агрегаты того же среза. Английские двойники входят сюда же: это те
+# же страницы, только на другом языке, и `jsonLd` им передавать нельзя —
+# иначе обратная проверка ниже падает на верной странице.
+DATASET_PAGES = ("index.astro", "eda.astro", "en/index.astro", "en/eda.astro")
 
 # Билдер, который обязан стоять на странице. Ключ — имя файла относительно
 # `src/pages`, значение — имя функции из `src/lib/schema.ts`.
@@ -39,25 +43,33 @@ BASE_TAG = re.compile(r"<Base\b[^>]*>", re.DOTALL)
 
 
 def page_text(rel: str) -> str:
-    return (PAGES / rel).read_text(encoding="utf-8")
-
-
-def all_pages() -> list[Path]:
-    return sorted(PAGES.rglob("*.astro"))
+    """Тело страницы: сам файл, если он рисует `<Base>`, иначе её компонент."""
+    source = resolve_source(PAGES / rel)
+    assert source is not None, f"{rel}: не найден <Base> ни в файле, ни в компоненте"
+    return source.read_text(encoding="utf-8")
 
 
 class EveryPageHasJsonLdTest(unittest.TestCase):
     def test_pages_were_actually_found(self):
         # Пустой rglob прошёл бы все проверки ниже молча — это и есть ложный зелёный.
-        self.assertGreater(len(all_pages()), len(DATASET_PAGES))
+        self.assertGreater(len(page_files()), len(DATASET_PAGES))
+
+    def test_every_page_resolves_to_a_base(self):
+        for page in page_files():
+            rel = page.relative_to(PAGES).as_posix()
+            with self.subTest(page=rel):
+                self.assertIsNotNone(
+                    resolve_source(page),
+                    f"{rel}: нет ни <Base>, ни ссылки на src/components/pages/",
+                )
 
     def test_no_page_silently_falls_back_to_dataset(self):
-        for page in all_pages():
+        for page in page_files():
             rel = page.relative_to(PAGES).as_posix()
             if rel in DATASET_PAGES:
                 continue
             with self.subTest(page=rel):
-                text = page.read_text(encoding="utf-8")
+                text = page_text(rel)
                 tags = BASE_TAG.findall(text)
                 self.assertTrue(tags, f"{rel}: нет тега <Base>")
                 self.assertTrue(
@@ -71,7 +83,9 @@ class EveryPageHasJsonLdTest(unittest.TestCase):
             with self.subTest(page=rel):
                 text = page_text(rel)
                 for tag in BASE_TAG.findall(text):
-                    self.assertNotIn("jsonLd", tag, f"{rel}: jsonLd переопределяет Dataset")
+                    self.assertNotIn(
+                        "jsonLd", tag, f"{rel}: jsonLd переопределяет Dataset"
+                    )
 
 
 class BuilderMatchesPageTypeTest(unittest.TestCase):
@@ -100,11 +114,15 @@ class BuilderMatchesPageTypeTest(unittest.TestCase):
         """
         text = page_text("404.astro")
         self.assertIn("navItems(", text, "404.astro: список разделов не из navItems()")
-        self.assertIn("NAV.map", text, "404.astro: разделы перечислены руками, а не из навигации")
-        nav_source = (ROOT / "src" / "lib" / "site.ts").read_text(encoding="utf-8")
+        self.assertIn(
+            "NAV.map", text, "404.astro: разделы перечислены руками, а не из навигации"
+        )
+        nav_source = (PAGES.parent / "lib" / "site.ts").read_text(encoding="utf-8")
         for target in ("role/", "company/", "city/", "graph/", "eda/", "about/"):
             with self.subTest(target=target):
-                self.assertIn(f'"{target}"', nav_source, f"site.ts: navItems не содержит {target}")
+                self.assertIn(
+                    f'"{target}"', nav_source, f"site.ts: navItems не содержит {target}"
+                )
 
 
 if __name__ == "__main__":

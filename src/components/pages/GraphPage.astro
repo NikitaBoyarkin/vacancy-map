@@ -1,0 +1,350 @@
+---
+/**
+ * Тело страницы `/graph/` на обоих языках.
+ *
+ * Карта связей рынка: применение zettelkasten к данным снимка. Вакансия —
+ * атомарная заметка, роль/город/компания — хабы, а граф показывает, какие
+ * связи вообще существуют. Каждый узел ведёт на собранную страницу, поэтому
+ * граф не декорация: это оглавление базы, у которого видно структуру.
+ *
+ * Числа берутся из данных на сборке (`rows.length`, `cityIndex`,
+ * `companyIndex`), а не вписаны в текст: снимок меняется ежедневно, проза — нет.
+ * `tests/test_claims_freshness.py` читает и этот файл, и вписанное руками число
+ * падает тестом.
+ *
+ * Живёт одним компонентом на два маршрута (`src/pages/graph.astro` и
+ * `src/pages/en/graph.astro`): страница держит числа снимка, и две копии прозы
+ * разошлись бы на первом же обновлении — одна получила бы новые счётчики,
+ * другая осталась бы с прошлыми.
+ *
+ * Подписи графа собираются здесь, а не в `lib/vacancy-graph.ts`: тот модуль
+ * строит данные и не знает про язык. Вакансии переводятся по строкам снимка
+ * (город-экзоним, опыт, вилка), поэтому `localizeGraph` получает `vacancyMeta`.
+ */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import SectionTabs from "../../components/SectionTabs.astro";
+import VacancyGraph from "../../components/VacancyGraph.astro";
+import GraphFilters from "../../components/GraphFilters.astro";
+import { cityIndex, companyIndex, uniqueSlugs } from "../../lib/aggregates";
+import { buildRelated, relatedStats } from "../../lib/related";
+import {
+  KIND_COLORS,
+  ROLE_COLORS,
+  ROLE_ORDER,
+  buildMarketGraph,
+  buildVacancyGraph,
+  type VacancyRow,
+} from "../../lib/vacancy-graph";
+import { layoutMarket, layoutVacancies } from "../../lib/graph-layout";
+import { localizeGraph, type LegendItem } from "../../lib/graph-filters";
+import { breadcrumbList, webPage } from "../../lib/schema";
+import { sectionCrumbs } from "../../lib/crumbs";
+import { money, snapshotDate, stats } from "../../lib/site";
+import { canonicalUrl, href, type Lang } from "../../i18n/lang";
+import { binder } from "../../i18n/t";
+import { chrome } from "../../i18n/dict/chrome";
+import { graph as graphDict } from "../../i18n/dict/graph";
+import { cityLabel, experienceLabel, roleLabel } from "../../i18n/vocabulary";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = binder(lang, graphDict);
+const chromeT = binder(lang, chrome);
+
+const title = t("page.title");
+const description = t("page.description");
+const path = lang === "en" ? "/en/graph/" : "/graph/";
+
+const entries = await getCollection("vacancies");
+const rows: VacancyRow[] = entries.map((entry) => entry.data);
+
+const roleSlugs = uniqueSlugs(ROLE_ORDER);
+const cities = cityIndex(rows);
+const companies = companyIndex(rows, 60);
+const snapshotLabel = snapshotDate(lang, stats().generated);
+
+const marketWorld = { w: 1200, h: 880 };
+const vacancyWorld = { w: 900, h: 760 };
+
+/** Строки снимка по id: подсказка вакансии собирается из них, а не из `meta`. */
+const rowById = new Map(rows.map((row) => [row.id, row]));
+
+/**
+ * Подсказка листа: компания, город, опыт, вилка. Тот же формат, что
+ * `vacancyMeta()` в `lib/vacancy-graph.ts`, но с языковыми подписями: город —
+ * экзоним («Москва» → Moscow), опыт — из словаря данных, вилка — деньгами
+ * языка (`money(lang, …)`). Порядок частей держим общим с тем модулем: на
+ * русской странице подсказка обязана совпасть байт в байт.
+ */
+function vacancyMetaOf(id: number): string | undefined {
+  const row = rowById.get(id);
+  if (!row) return undefined;
+  const parts = [
+    row.company.trim() || t("node.noCompany"),
+    cityLabel(lang, row.city),
+    experienceLabel(lang, row.experience),
+  ];
+  if (row.mid != null && row.currency === "RUR") parts.push(money(lang, row.mid));
+  return parts.filter(Boolean).join(" · ");
+}
+
+const market = localizeGraph(
+  layoutMarket(buildMarketGraph({ rows, companies, cities, roleSlugs }), {
+    width: marketWorld.w,
+    height: marketWorld.h,
+  }),
+  lang,
+);
+
+const vacancies = localizeGraph(
+  layoutVacancies(buildVacancyGraph({ rows, roleSlugs }), {
+    width: vacancyWorld.w,
+    height: vacancyWorld.h,
+  }),
+  lang,
+  vacancyMetaOf,
+);
+
+const roleCounts = new Map<string, number>();
+for (const row of rows) roleCounts.set(row.role, (roleCounts.get(row.role) ?? 0) + 1);
+
+/** Латеральные связи «Похожие»: те же данные, что на странице вакансии. */
+const relatedIndex = buildRelated(rows);
+const relStats = relatedStats(rows, relatedIndex);
+const companyHubs = new Set(companies.map((item) => item.company));
+// `"Без компании"` — не текст для читателя, а ключ группировки из
+// `companyIndex()`: пустое поле работодателя подписано этой заглушкой. На
+// странице она переводится (`node.noCompany`), а сравнивать надо с ключом.
+const withoutCompanyHub = rows.filter(
+  (row) => !companyHubs.has(row.company.trim() || "Без компании"),
+).length;
+const reasonPairs = {
+  company: relStats.byReason.company / 2,
+  "city-role": relStats.byReason["city-role"] / 2,
+};
+
+const marketLegend: LegendItem[] = [
+  {
+    key: "role",
+    label: t("axis.role"),
+    color: KIND_COLORS.role,
+    count: market.nodes.filter((node) => node.group === "role").length,
+  },
+  {
+    key: "city",
+    label: t("axis.city"),
+    color: KIND_COLORS.city,
+    count: cities.length,
+  },
+  {
+    key: "company",
+    label: t("axis.company"),
+    color: KIND_COLORS.company,
+    count: companies.length,
+  },
+];
+
+const vacancyLegend: LegendItem[] = ROLE_ORDER.filter((role) => (roleCounts.get(role) ?? 0) > 0).map(
+  (role) => ({
+    key: role,
+    label: roleLabel(lang, role),
+    color: ROLE_COLORS[role],
+    count: roleCounts.get(role) ?? 0,
+  }),
+);
+
+const crumbs = sectionCrumbs(lang, chromeT("nav.graph"));
+
+/** Разделы графа: `id` совпадает с id панели, порядок — порядок чтения. */
+const TABS = [
+  { id: "market", label: t("tabs.market") },
+  { id: "vacancies", label: t("tabs.vacancies") },
+  { id: "read", label: t("tabs.read") },
+];
+
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const jsonLd = [
+  webPage({ name: title, description, url: canonicalUrl(site, path) }),
+  breadcrumbList(
+    crumbs.map((crumb) => ({
+      name: crumb.name,
+      url: crumb.href && canonicalUrl(site, `${lang === "en" ? "/en" : ""}${crumb.href}`),
+    })),
+  ),
+];
+---
+
+<Base title={title} description={description} path={path} {lang} {jsonLd}>
+  <main id="main" class="page page--graph">
+    <Breadcrumbs items={crumbs} {lang} />
+    <a class="page-back" href={href(lang, "")}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      {t("page.back")}
+    </a>
+
+    <h1>{t("page.heading")}</h1>
+    <p class="page-lead">{t("page.lead", { date: snapshotLabel })}</p>
+
+    <div class="card-grid">
+      <div class="card-cell"><b>{rows.length}</b><span>{t("card.jobs")}</span></div>
+      <div class="card-cell"><b>{ROLE_ORDER.length}</b><span>{t("card.roleHubs")}</span></div>
+      <div class="card-cell"><b>{cities.length}</b><span>{t("card.cityHubs")}</span></div>
+      <div class="card-cell"><b>{companies.length}</b><span>{t("card.companyHubs")}</span></div>
+    </div>
+
+    <section class="graph-links">
+      <h2>{t("links.title")}</h2>
+      <p>{t("links.lead")}</p>
+      <div class="card-grid">
+        <div class="card-cell"><b>{relStats.linked}</b><span>{t("links.linked")}</span></div>
+        <div class="card-cell"><b>{relStats.orphans}</b><span>{t("links.orphans")}</span></div>
+        <div class="card-cell"><b>{relStats.medianDegree}</b><span>{t("links.medianDegree")}</span></div>
+        <div class="card-cell"><b>{withoutCompanyHub}</b><span>{t("links.withoutCompany")}</span></div>
+      </div>
+      <p class="graph-links-note">
+        {
+          t("links.note", {
+            edges: relStats.edges,
+            company: reasonPairs.company,
+            cityRole: reasonPairs["city-role"],
+          })
+        }
+      </p>
+    </section>
+
+    {/* Разделы — тот же паттерн, что на `/eda/` и `/changes/`: в HTML лежат
+        все три панели и якорные ссылки, `SectionTabs` превращает список в
+        `role="tablist"` и прячет неактивные. Без JS страница читается сверху
+        вниз, `#vacancies` открывает нужную панель, а поиск печати отдаёт всё. */}
+    <SectionTabs label={t("tabs.label")} items={TABS} sticky={false}>
+    {/* Фильтры — в левой колонке рядом с разделами: у «Рынка» свои оси, у
+        «Вакансий» свои, и `section-tabs.ts` показывает только панель активной
+        вкладки. `data-tab-extra` связывает панель с разделом. */}
+    <Fragment slot="side">
+      <GraphFilters id="market" graph={market} legend={marketLegend} {lang} />
+      <GraphFilters id="vacancies" graph={vacancies} legend={vacancyLegend} {lang} />
+    </Fragment>
+    <div class="section-panel" id="market" data-tab-panel="market">
+    <section>
+      <h2>{t("market.title")}</h2>
+      <p>{t("market.lead")}</p>
+      <VacancyGraph
+        id="market"
+        graph={market}
+        world={marketWorld}
+        title={t("market.graphTitle")}
+        description={t("market.graphDescription")}
+        legend={marketLegend}
+        searchPlaceholder={t("market.searchPlaceholder")}
+        {lang}
+      />
+    </section>
+    </div>
+
+    <div class="section-panel" id="vacancies" data-tab-panel="vacancies">
+    <section>
+      <h2>{t("vacancies.title")}</h2>
+      <p>{t("vacancies.lead", { n: rows.length })}</p>
+      <VacancyGraph
+        id="vacancies"
+        graph={vacancies}
+        world={vacancyWorld}
+        title={t("vacancies.graphTitle")}
+        description={t("vacancies.graphDescription")}
+        legend={vacancyLegend}
+        labelRim
+        searchPlaceholder={t("vacancies.searchPlaceholder")}
+        {lang}
+      />
+    </section>
+    </div>
+
+    <div class="section-panel" id="read" data-tab-panel="read">
+    <section>
+      <h2>{t("read.title")}</h2>
+      <ul>
+        <li>{t("read.node")}</li>
+        <li>{t("read.edge")}</li>
+        <li>{t("read.marketOnly")}</li>
+        <li>{t("read.filters")}</li>
+        <li>{t("read.focus")}</li>
+        <li>{t("read.signals")}</li>
+        <li>{t("read.index")}</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>{t("hubs.title")}</h2>
+      <p>{t("hubs.lead")}</p>
+      <ul class="graph-hubs">
+        <li>
+          <a href={href(lang, "role/")}>{t("axis.role")}</a> — {t("hubs.roles", { n: ROLE_ORDER.length })}
+        </li>
+        <li>
+          <a href={href(lang, "city/")}>{t("axis.city")}</a> — {t("hubs.cities", { n: cities.length })}
+        </li>
+        <li>
+          <a href={href(lang, "company/")}>{t("axis.company")}</a> — {t("hubs.companies", { n: companies.length })}
+        </li>
+        <li>
+          <a href={href(lang, "changes/")}>{chromeT("nav.changes")}</a> — {t("hubs.changes")}
+        </li>
+      </ul>
+    </section>
+
+    <p class="page-note">
+      {t("page.note")}<a href={href(lang, "about/")}>{t("page.noteLink")}</a>{t("page.noteTail")}
+    </p>
+    </div>
+    </SectionTabs>
+  </main>
+</Base>
+
+<style>
+  /* `.page` в колоночном body схлопывается к min-content без `width`: боковое
+     меню разделов иначе выпихнуло бы страницу за экран на узком экране.
+     Сама раскладка вкладок живёт в `SectionTabs.astro`. */
+  .page--graph {
+    width: 100%;
+    max-width: 1180px;
+  }
+
+  .page--graph h1,
+  .page--graph .page-lead {
+    max-width: 46rem;
+  }
+
+  .page--graph .section-panel > section + section {
+    margin-top: var(--space-10);
+  }
+
+  .graph-hubs {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .graph-links {
+    margin-top: var(--space-8);
+  }
+
+  .graph-links h2 {
+    margin-bottom: var(--space-2);
+  }
+
+  .graph-links-note {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    max-width: 62ch;
+  }
+
+  .page-note {
+    margin-top: var(--space-8);
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+</style>

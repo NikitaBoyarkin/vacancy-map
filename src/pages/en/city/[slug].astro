@@ -1,0 +1,17 @@
+---
+/**
+ * `/en/city/<slug>/` — английская версия. Русская живёт в
+ * `src/pages/city/[slug].astro`, текст — в `src/components/pages/CityPage.astro`.
+ *
+ * `getStaticPaths` — тот же `cityStaticPaths` из `src/lib/routes.ts`: адреса
+ * страниц совпадают у обоих языков по построению, а не по совпадению.
+ */
+import CityPage from "../../../components/pages/CityPage.astro";
+import { cityStaticPaths as getStaticPaths } from "../../../lib/routes";
+
+export { getStaticPaths };
+
+const { city, slug } = Astro.props;
+---
+
+<CityPage lang="en" city={city} slug={slug} />

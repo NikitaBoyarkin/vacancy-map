@@ -1,0 +1,445 @@
+---
+/**
+ * Тело страницы `/about/` на обоих языках.
+ *
+ * Страница живёт двумя файлами-маршрутами (`src/pages/about.astro` и
+ * `src/pages/en/about.astro`), а текст — здесь, одним компонентом с `lang`.
+ * Причина не в экономии строк: страница держит числа снимка, и две копии
+ * прозы разошлись бы на первом же обновлении — одна получила бы новую
+ * медиану, другая осталась бы с прошлой.
+ *
+ * Числа приходят из `stats()`, а не из текста: `tests/test_claims_freshness.py`
+ * читает и этот файл, и вписанное руками число падает тестом.
+ */
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import { flowBase, money, salaryCoverage, snapshotDate, stats } from "../../lib/site";
+import { breadcrumbList, webPage } from "../../lib/schema";
+import { sectionCrumbs } from "../../lib/crumbs";
+import { canonicalUrl, href, type Lang } from "../../i18n/lang";
+import { binder, plural } from "../../i18n/t";
+import { chrome } from "../../i18n/dict/chrome";
+import { units } from "../../i18n/dict/units";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = binder(lang, chrome);
+
+const title =
+  lang === "en"
+    ? "Method and limitations — analyst job market map"
+    : "Метод и ограничения — карта вакансий аналитиков";
+const description =
+  lang === "en"
+    ? "How the analytics market map is built: the hh.ru query, geocoding, the basemap, the medians. Where the map is wrong and why."
+    : "Как собрана карта рынка аналитики: запрос на hh.ru, геокодинг, подложка, медианы. Что карта показывает неверно и почему.";
+
+// Numbers come from the snapshot, never from prose: this page claimed "Вилка у
+// 23%" while `stats.json` said 22%, and nothing failed.
+const snapshot = stats();
+const coverage = salaryCoverage();
+const snapshotLabel = snapshotDate(lang, snapshot.generated);
+
+const crumbs = sectionCrumbs(lang, t("nav.about"));
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+const jsonLd = [
+  webPage({
+    name: title,
+    description,
+    url: canonicalUrl(site, lang === "en" ? "/en/about/" : "/about/"),
+    lang,
+  }),
+  breadcrumbList(
+    crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && canonicalUrl(site, `${lang === "en" ? "/en" : ""}${crumb.href}`) })),
+  ),
+];
+---
+
+<Base title={title} description={description} path={lang === "en" ? "/en/about/" : "/about/"} {lang} {jsonLd}>
+  <main id="main" class="page">
+    <Breadcrumbs items={crumbs} {lang} />
+    <a class="page-back" href={href(lang, "")}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      {lang === "en" ? "To the map" : "К карте"}
+    </a>
+
+    {
+      lang === "en" ? (
+        <Fragment>
+          <h1>Method and limitations</h1>
+          <p class="page-lead">
+            The map shows the product and data analytics market in Russia from an hh.ru snapshot.
+            Below — how the data is collected, what counts as a median, and where the map lies.
+          </p>
+
+          <div class="card-grid">
+            <div class="card-cell"><b>{snapshot.total}</b><span>jobs in the snapshot of {snapshotLabel}</span></div>
+            <div class="card-cell"><b>{snapshot.cities}</b><span>{plural(lang, snapshot.cities, units, "unit.cities")}</span></div>
+            <div class="card-cell"><b>{coverage.share}%</b><span>name a salary range</span></div>
+            <div class="card-cell"><b>{money(lang, snapshot.median_salary)}</b><span>median range, gross</span></div>
+          </div>
+
+          <h2>The query</h2>
+          <p>
+            One query with <code>OR</code> across 38 phrasings: eight base ones (“продуктовый аналитик”,
+            “аналитик данных”, “product analyst”, “data analyst”, “аналитик продукта”, “BI аналитик”,
+            “веб-аналитик”, “продуктовый аналитик данных”), adjacent roles — marketing, growth and
+            CJM analyst, customer experience analyst, BI analyst and BI developer, head and lead of
+            product analytics, product data analyst, web analyst — and closed gaps in titles: mobile
+            analytics, monetisation, advertising, product metrics and the English spellings of the same
+            roles. hh deduplicates its own results, so the map and the counters describe one set.
+          </p>
+          <p>
+            Systems and business analysts are not in the sample: a separate query for them returns
+            1,779 postings — a different market, and it would drown the product slice.
+          </p>
+
+          <h2>Medians and slices</h2>
+          <p>
+            Medians by city, role, experience and format, quantiles and companies live on the
+            <a href={href(lang, "eda/")}>market analysis</a> page. It is built from the same data as
+            the map, so the numbers there and in the README match by construction.
+          </p>
+          <p>
+            Sampling rule: a median is published only where at least three postings name a range, and a
+            slice of fewer than five postings is not published at all. Net ranges are converted to gross
+            with a 1.13 multiplier; non-ruble postings are excluded from medians.
+          </p>
+
+          <h2>Skills</h2>
+          <p>
+            The skill list is not in the search results but in the vacancy card, where the employer fills
+            it in — and it is empty in roughly half of the postings. So a skill's share is counted over
+            postings with a filled list, not over the whole snapshot: an empty card means “not
+            specified”, not “not needed”. Synonyms are merged by a dictionary — “SQL” and “MS SQL” are
+            one skill, “Postgres” is PostgreSQL — and phrasings outside the dictionary never reach the
+            top: otherwise the list fills up with “stress resistance” and “attention to detail”.
+          </p>
+
+          <h2>A second slice: market age</h2>
+          <p>
+            Geography answers “where”, age answers “when”. hh returns aggregate counters per publication
+            window (<code>search_period</code>), so this slice does not depend on which result pages the
+            parser managed to download. Shares per window are in the README and in the “Market slices”
+            panel; the market turns over slowly, and two thirds of postings stay up longer than a week.
+          </p>
+
+          <h2>How it works</h2>
+          <ul>
+            <li>
+              <strong>Data.</strong> hh.ru serves the search page as HTML with the full result JSON
+              inside: city, building coordinates, salary range, company, work format. No OAuth, no API
+              key.
+            </li>
+            <li>
+              <strong>Geocoding.</strong> Address coordinates are more precise than the city, but
+              sometimes the address belongs to another region. Rule: if the address is more than 1.5°
+              away from the city centre, the reference book wins. That removed a point in Los Angeles
+              from “Moscow”.
+            </li>
+            <li>
+              <strong>The basemap.</strong> Two layers: world countries (Natural Earth 110m) and Russian
+              region borders on top. Both reprojected to Mercator, simplified and baked into one SVG.
+              The camera starts on Russia; the rest of the world opens with pan and zoom-out. At runtime
+              a CSS transform moves the ready layer — the browser rasterises the vector at the current
+              zoom, so there is no blur at any magnification.
+            </li>
+            <li>
+              <strong>Two layers.</strong> A layer is the question the map answers right now, and the
+              switch changes not only colour but what the map measures. “Density” answers “where they
+              hire”: a hexagon grid counts postings per cell, named cities get a ring and a label, the
+              dot radius is the number of postings, and Moscow's radius hits the cap and is marked
+              dashed. “Salary” answers “where they pay”: dots are the same size and the colour is the
+              city's median range.
+            </li>
+            <li>
+              <strong>No median is not “cheap”.</strong> A hollow dot in the salary layer means fewer
+              than three postings named a range: the city has no median. That is not zero and not a low
+              salary, and on the map it differs from a cheap city — in shape and in the words of the
+              tooltip.
+            </li>
+            <li>
+              <strong>A frame, not a third layer.</strong> Close zoom is a scale, not a separate mode:
+              postings become dots clustered by screen cells, the basemap dims, and rings of 5 and 15 km
+              appear from the city centre — at Moscow zoom, administrative borders carry no information
+              any more. The inset is a magnifier: under the cursor it shows a city close up, and without
+              hover it shows Moscow, which outweighs the market; intra-city geometry is invisible in the
+              general dot. When you zoom into a city, the magnifier follows it, and the selected city
+              beats its neighbours.
+            </li>
+            <li>
+              <strong>State.</strong> The selected vacancy lives in the address
+              (<code>#v=136810687</code>), the shortlist in <code>localStorage</code>.
+            </li>
+            <li>
+              <strong>Selection is a mini-graph.</strong> The panel shows more than the vacancy: it sits
+              in the centre, surrounded by its role, city and company, and beyond them neighbours along
+              those links (same city and role first, then role, then company). A neighbour is another
+              point of the snapshot, and clicking it switches the selection instead of leaving the page.
+              Hub nodes are categories, they have no page in the graph, so they are labelled but not
+              clickable.
+            </li>
+            <li>
+              <strong>Keyboard.</strong> Tab enters the map once, arrows walk the cities, Enter sets a
+              city as a filter, Esc clears it, Home returns the “All Russia” frame. The selected city is
+              announced aloud, not only painted.
+            </li>
+          </ul>
+
+          <h2>Limitations</h2>
+          <ul>
+            <li>
+              <strong>Moscow outweighs.</strong> {snapshot.moscow_share}% of postings in one city is a
+              property of the market, not a collection bug. The map shows it honestly, but it looks like
+              one large dot.
+            </li>
+            <li>
+              <strong>{coverage.share}% of postings name a range.</strong> Medians are computed only over
+              those, and the sample is biased: companies that hide the range usually pay above the
+              median.
+            </li>
+            <li>
+              <strong>A snapshot of a single date.</strong> Postings live for weeks; a second collection
+              would show a different picture.
+            </li>
+            <li>
+              <strong>Grade from the title</strong> is not exposed as a filter: only about 20% of
+              postings say “senior” in the title. Instead the map uses the experience field from hh,
+              which is always filled in.
+            </li>
+            <li>
+              <strong>Coordinates are the city, not the office,</strong> for postings without an address.
+              Inside Moscow the points are addresses from the postings, not all company offices.
+            </li>
+            <li>
+              <strong>Age is counted from hh counters, not our rows,</strong> so the shares in the age
+              chart refer to {flowBase()} open postings, not to the {snapshot.total} points.
+            </li>
+            <li>
+              <strong>Closed jobs and the second source are not the market.</strong> The “Closed” tab
+              shows postings from past snapshots that are no longer current: a collected corpus, not a
+              job offer. The “Other sources” tab is Avito's career site: it does not publish a range, so
+              its rows enter neither medians nor money bands.
+            </li>
+          </ul>
+
+          <h2>Provenance</h2>
+          <ul>
+            <li>
+              Vacancies: <a href="https://hh.ru" rel="noopener">hh.ru</a>, search pages, snapshot of
+              {snapshotLabel}. Every vacancy link leads to hh.
+            </li>
+            <li>
+              Second source: <a href="https://career.avito.com" rel="noopener nofollow">career.avito.com</a>,
+              “Data analytics” track; the collection date is on the tab.
+            </li>
+            <li>
+              Archive: snapshots from previous dates of the same collection; the date on a card is the
+              last snapshot in which the posting was still there.
+            </li>
+            <li>
+              Region borders:
+              <a href="https://github.com/codeforgermany/click_that_hood" rel="noopener"
+                >codeforgermany/click_that_hood</a
+              >, public GeoJSON.
+            </li>
+            <li>
+              Format idea (prerendered basemap, canvas on top, catalogue with filters):
+              <a href="https://cosmiksoul.github.io/gta-map/" rel="noopener">cosmiksoul/gta-map</a>.
+            </li>
+          </ul>
+          <p>Materials belong to their rights holders; the project is not affiliated with hh.ru.</p>
+        </Fragment>
+      ) : (
+        <Fragment>
+          <h1>Метод и ограничения</h1>
+          <p class="page-lead">
+            Карта показывает рынок продуктовой и дата-аналитики России по снимку hh.ru. Ниже — как
+            собраны данные, что считается медианой и где карта врёт.
+          </p>
+
+          <div class="card-grid">
+            <div class="card-cell"><b>{snapshot.total}</b><span>вакансий в снимке {snapshotLabel}</span></div>
+            <div class="card-cell"><b>{snapshot.cities}</b><span>{plural(lang, snapshot.cities, units, "unit.cities")}</span></div>
+            <div class="card-cell"><b>{coverage.share}%</b><span>указывают вилку</span></div>
+            <div class="card-cell"><b>{money(lang, snapshot.median_salary)}</b><span>медианная вилка, до НДФЛ</span></div>
+          </div>
+
+          <h2>Запрос</h2>
+          <p>
+            Один запрос с <code>OR</code> по 38 формулировкам: восемь базовых («продуктовый аналитик»,
+            «аналитик данных», «product analyst», «data analyst», «аналитик продукта», «BI аналитик»,
+            «веб-аналитик», «продуктовый аналитик данных»), смежные роли — маркетинговый, growth- и
+            CJM-аналитик, аналитик клиентского опыта, BI-аналитик и BI-разработчик, руководитель и лид
+            продуктовой аналитики, product data analyst, web analyst — и закрытые дыры в заголовках:
+            мобильная аналитика, монетизация, реклама, продуктовые метрики и англоязычные формы тех же
+            ролей. hh дедуплицирует выдачу сам, поэтому карта и счётчики описывают одно множество.
+          </p>
+          <p>
+            Системных и бизнес-аналитиков в выборке нет: отдельный запрос на них даёт 1 779 вакансий —
+            это другой рынок, и он утопил бы продуктовый срез.
+          </p>
+
+          <h2>Медианы и срезы</h2>
+          <p>
+            Медианы по городам, ролям, опыту и форматам, квантили и компании — на странице
+            <a href={href(lang, "eda/")}>аналитики рынка</a>. Она собирается из тех же данных, что и
+            карта, поэтому цифры там и в README совпадают по построению.
+          </p>
+          <p>
+            Правило выборки: медиана считается только там, где вилок хотя бы три, срез меньше пяти
+            вакансий не публикуется. Вилки «на руки» приведены к «до НДФЛ» множителем 1,13, валютные
+            вакансии из медиан исключены.
+          </p>
+
+          <h2>Навыки</h2>
+          <p>
+            Список навыков лежит не в выдаче, а в карточке вакансии — его заполняет работодатель, и он
+            пуст примерно у половины объявлений. Поэтому доля навыка считается от вакансий с заполненным
+            списком, а не от всего снимка: пустая карточка значит «не указали», а не «навык не нужен».
+            Синонимы сводятся словарём — «SQL» и «MS SQL» это один навык, «Postgres» — PostgreSQL, — а
+            формулировки, которых нет в словаре, в топ не попадают: иначе список забивают
+            «стрессоустойчивость» и «внимательность».
+          </p>
+
+          <h2>Второй срез: возраст рынка</h2>
+          <p>
+            География отвечает «где», возраст — «когда». hh отдаёт суммарные счётчики по окнам
+            публикации (<code>search_period</code>), поэтому этот срез не зависит от того, какие
+            страницы выдачи успел скачать парсер. Доли по окнам публикации — в README и в панели
+            «Срезы рынка»; рынок обновляется медленно, две трети объявлений висят дольше недели.
+          </p>
+
+          <h2>Как это устроено</h2>
+          <ul>
+            <li>
+              <strong>Данные.</strong> hh.ru отдаёт страницу поиска как HTML, внутри которого лежит полный
+              JSON выдачи: город, координаты здания, вилка, компания, формат работы. Ни OAuth, ни
+              API-ключа не нужно.
+            </li>
+            <li>
+              <strong>Геокодинг.</strong> Координаты адреса точнее города, но иногда адрес из другого
+              региона. Правило: если адрес дальше 1,5° от центра города — верим справочнику. Это убрало из
+              «Москвы» точку в Лос-Анджелесе.
+            </li>
+            <li>
+              <strong>Подложка.</strong> Два слоя: страны мира (Natural Earth 110m) и границы регионов РФ
+              поверх них. Оба перепроецированы в Меркатор, упрощены и запечены в один SVG. Камера стартует
+              по России — остальной мир открывается панорамой и зум-аутом. Рантайм двигает готовый слой
+              CSS-трансформом — браузер растеризует вектор под текущий зум, поэтому мыла нет ни на каком
+              приближении.
+            </li>
+            <li>
+              <strong>Два слоя.</strong> Слой — это вопрос, на который карта отвечает прямо сейчас, и
+              переключатель меняет не только цвет, но и то, чем карта меряет. «Плотность» отвечает «где
+              ищут»: сетка гексагонов считает, сколько вакансий попало в ячейку, кольцо и подпись есть у
+              названных городов, радиус кружка — число вакансий, а у Москвы он упирается в предел и
+              помечен пунктиром. «Вилка» отвечает «где платят»: кружки одного размера, цвет — медианной
+              вилке города.
+            </li>
+            <li>
+              <strong>Нет медианы — это не «дёшево».</strong> Полый кружок в слое «вилка» значит, что
+              вилку назвали меньше трёх вакансий: медианы у города нет. Это не ноль и не низкая зарплата, и
+              на карте он отличается от дешёвого города — и формой, и словами в подсказке.
+            </li>
+            <li>
+              <strong>Кадр, а не третий слой.</strong> Ближний зум — это масштаб, а не отдельный режим:
+              вакансии показываются точками с кластеризацией по экранным ячейкам, подложка гаснет, а от
+              центра города появляются кольца 5 и 15 км — на московском зуме административные границы уже
+              не несут информации. Врезка — лупа: под курсором она показывает город крупно, а без
+              наведения — Москву, которая перевешивает рынок; внутригородская геометрия в общем кружке
+              не видна. При приближении лупа показывает город, в который приблизились, а выбранный город
+              — важнее соседей.
+            </li>
+            <li>
+              <strong>Состояние.</strong> Выбранная вакансия — в адресе (<code>#v=136810687</code>),
+              шортлист — в <code>localStorage</code>.
+            </li>
+            <li>
+              <strong>Выбор — это мини-граф.</strong> Панель выбора показывает не только вакансию: в
+              центре она сама, вокруг — роль, город и компания, дальше соседи по этим связям (сначала
+              «тот же город и роль», потом роль, потом компания). Сосед — такая же точка снимка, и клик
+              по нему переключает выбор, а не уводит со страницы. Хабы — категории, у них нет своей
+              страницы в графе, поэтому они подписаны, но не кликаются.
+            </li>
+            <li>
+              <strong>Клавиатура.</strong> Tab один раз входит в карту, стрелки ходят по городам,
+              Enter ставит город фильтром, Esc снимает, Home возвращает кадр «Вся Россия». Выбранный
+              город объявляется голосом, а не только цветом.
+            </li>
+          </ul>
+
+          <h2>Ограничения</h2>
+          <ul>
+            <li>
+              <strong>Москва перевешивает.</strong> {snapshot.moscow_share}% вакансий в одном городе — свойство рынка, а не
+              ошибка сбора. Карта показывает его честно, но выглядит как одна большая точка.
+            </li>
+            <li>
+              <strong>Вилку указывают {coverage.share}% вакансий.</strong> Медианы считаются только по ним, и выборка смещена: компании,
+              скрывающие вилку, обычно платят выше медианы.
+            </li>
+            <li>
+              <strong>Снимок на одну дату.</strong> Вакансии живут неделями; повторный сбор покажет другую
+              картину.
+            </li>
+            <li>
+              <strong>Грейд по названию</strong> не выведен в фильтры: «senior» есть в заголовке лишь у
+              20% вакансий. Вместо него — опыт из поля hh, оно заполнено всегда.
+            </li>
+            <li>
+              <strong>Координаты — город, а не офис,</strong> для вакансий без адреса. Внутри Москвы точки
+              — это адреса из объявлений, а не все офисы компании.
+            </li>
+            <li>
+              <strong>Возраст считается не по нашим строкам,</strong> а по счётчикам hh. Поэтому доли в
+              графе возраста относятся к {flowBase()} открытым вакансиям, а не к {snapshot.total} точкам.
+            </li>
+            <li>
+              <strong>Закрытые и второй источник — не рынок.</strong> Вкладка «Закрытые» показывает
+              вакансии прошлых снимков, которых больше нет в текущем: это собранный корпус, а не
+              предложение работы. Вкладка «Другие источники» — карьерный сайт Авито: вилку он не
+              публикует, поэтому его строки не входят ни в медианы, ни в денежные полосы.
+            </li>
+          </ul>
+
+          <h2>Провенанс</h2>
+          <ul>
+            <li>
+              Вакансии: <a href="https://hh.ru" rel="noopener">hh.ru</a>, страницы поиска, снимок {snapshotLabel}.
+              Ссылка на каждую вакансию ведёт на hh.
+            </li>
+            <li>
+              Второй источник: <a href="https://career.avito.com" rel="noopener nofollow">career.avito.com</a>,
+              направление «Аналитика данных», дата съёмки указана на вкладке.
+            </li>
+            <li>
+              Архив: снимки прошлых дат из того же сбора; дата в карточке — последний снимок, где
+              объявление ещё было.
+            </li>
+            <li>
+              Границы регионов:
+              <a href="https://github.com/codeforgermany/click_that_hood" rel="noopener"
+                >codeforgermany/click_that_hood</a
+              >, публичный GeoJSON.
+            </li>
+            <li>
+              Идея формата (предрендер-подложка, canvas поверх, каталог с фильтрами):
+              <a href="https://cosmiksoul.github.io/gta-map/" rel="noopener">cosmiksoul/gta-map</a>.
+            </li>
+          </ul>
+          <p>Материалы принадлежат правообладателям; проект не аффилирован с hh.ru.</p>
+        </Fragment>
+      )
+    }
+  </main>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+</Base>

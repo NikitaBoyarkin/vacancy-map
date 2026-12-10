@@ -1,27 +1,25 @@
 /**
- * Русские формы слова при числе — общий модуль склонений.
+ * Форма слова при числе — общий модуль для браузерных досок.
  *
- * Числа стоят в подписях колонок и карточек, поэтому форма слова нужна и
- * доске работодателей (`company-board.ts`), и доске вакансий
- * (`vacancy-board.ts`). Модуль чистый: `site.ts` с тем же `plural` читает
- * `node:fs` и в браузерный скрипт попасть не может, а доске склонения нужны
- * уже там — при пересборке колонок.
+ * Правила склонения теперь живут в `src/i18n/t.ts` и общие для обоих языков:
+ * модуль существовал, чтобы доска вакансий и доска компаний не завели третью
+ * копию правила. Теперь он просто называет ключи словаря.
+ *
+ * Модуль остаётся браузерным: `site.ts` с тем же смыслом читает `node:fs` и в
+ * клиентский бандл попасть не может, а доскам склонения нужны уже там — при
+ * пересборке колонок.
  */
 
-/** 1 вакансия, 2 вакансии, 5 вакансий, 11 вакансий, 21 вакансия. */
-export function plural(count: number, one: string, few: string, many: string): string {
-  const mod100 = Math.abs(count) % 100;
-  const mod10 = Math.abs(count) % 10;
-  if (mod100 >= 11 && mod100 <= 14) return many;
-  if (mod10 === 1) return one;
-  if (mod10 >= 2 && mod10 <= 4) return few;
-  return many;
+import type { Lang } from "../i18n/lang";
+import { plural } from "../i18n/t";
+import { units } from "../i18n/dict/units";
+
+/** 1 компания, 2 компании, 5 компаний / 1 company, 2 companies. */
+export function companiesWord(lang: Lang, count: number): string {
+  return plural(lang, count, units, "unit.companies");
 }
 
-export function companiesWord(count: number): string {
-  return plural(count, "компания", "компании", "компаний");
-}
-
-export function vacanciesWord(count: number): string {
-  return plural(count, "вакансия", "вакансии", "вакансий");
+/** 1 вакансия, 2 вакансии, 729 вакансий / 1 job, 2 jobs. */
+export function vacanciesWord(lang: Lang, count: number): string {
+  return plural(lang, count, units, "unit.vacancies");
 }

@@ -1,0 +1,16 @@
+---
+/**
+ * `/en/changes/` — английская версия. Русская живёт в `src/pages/changes/[...slug].astro`.
+ *
+ * Тот же `getStaticPaths`, что у русского маршрута: страница существует только
+ * пока в истории два снимка, и решает это одна функция из `src/lib/routes.ts`.
+ *
+ * Текст, числа и разметка — в `src/components/pages/ChangesPage.astro`.
+ */
+import ChangesPage from "../../../components/pages/ChangesPage.astro";
+import { changesStaticPaths as getStaticPaths } from "../../../lib/routes";
+
+export { getStaticPaths };
+---
+
+<ChangesPage lang="en" />

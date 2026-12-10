@@ -10,6 +10,12 @@
  * пяти вилок — шум, перцентиль на нём ничего не значит.
  */
 
+import { mapClient } from "../i18n/dict/mapClient";
+import { fmtMoney, fmtNumber } from "../i18n/format";
+import type { Lang } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { cityLabel, experienceLabel, roleLabel, workplaceLabel } from "../i18n/vocabulary";
+
 export type CompareRow = {
   id: number;
   name: string;
@@ -35,20 +41,22 @@ export const MIN_COMPARE = 2;
 export const MAX_COMPARE = 4;
 export const MIN_COHORT = 5;
 
-const numberFormat = new Intl.NumberFormat("ru-RU");
-
-export function formatMoney(value: number | null): string {
-  return value == null ? "—" : `${numberFormat.format(Math.round(value))}\u00a0₽`;
+export function formatMoney(value: number | null, lang: Lang = "ru"): string {
+  return value == null ? "—" : fmtMoney(lang, value);
 }
 
 /** Вилка в том же виде, что в карточке вакансии: «от … до …», иначе медиана. */
-export function salarySpan(row: Pick<CompareRow, "from" | "to" | "mid">): string {
+export function salarySpan(
+  row: Pick<CompareRow, "from" | "to" | "mid">,
+  lang: Lang = "ru",
+): string {
+  const t = binder(lang, mapClient);
   if (row.from && row.to) {
-    return `${numberFormat.format(row.from)} – ${numberFormat.format(row.to)}\u00a0₽`;
+    return t("compare.span.range", { from: fmtNumber(lang, row.from), to: fmtNumber(lang, row.to) });
   }
-  if (row.from) return `от ${numberFormat.format(row.from)}\u00a0₽`;
-  if (row.to) return `до ${numberFormat.format(row.to)}\u00a0₽`;
-  return formatMoney(row.mid);
+  if (row.from) return t("compare.span.from", { value: fmtNumber(lang, row.from) });
+  if (row.to) return t("compare.span.to", { value: fmtNumber(lang, row.to) });
+  return formatMoney(row.mid, lang);
 }
 
 export function cohortKey(role: string, experience: string): string {
@@ -102,29 +110,43 @@ export function percentileTone(value: number | null): Tone {
 export function compareTable(
   rows: readonly CompareRow[],
   cohorts: Map<string, number[]>,
+  lang: Lang = "ru",
 ): CompareLine[] {
+  const t = binder(lang, mapClient);
   const line = (
     label: string,
     cell: (row: CompareRow) => CompareCell,
   ): CompareLine => ({ label, cells: rows.map(cell) });
 
   return [
-    line("Компания", (row) => ({ text: row.company || "—" })),
-    line("Город", (row) => ({ text: row.city })),
-    line("Формат", (row) => ({ text: row.workplace })),
-    line("Роль", (row) => ({ text: row.role })),
-    line("Опыт", (row) => ({ text: row.experience })),
-    line("Вилка", (row) => ({ text: salarySpan(row) })),
-    line("Середина вилки", (row) => ({ text: formatMoney(row.mid) })),
-    line("Перцентиль в роли и опыте", (row) => {
+    line(t("compare.row.company"), (row) => ({ text: row.company || "—" })),
+    line(t("compare.row.city"), (row) => ({ text: cityLabel(lang, row.city) })),
+    line(t("compare.row.workplace"), (row) => ({ text: workplaceLabel(lang, row.workplace) })),
+    line(t("compare.row.role"), (row) => ({ text: roleLabel(lang, row.role) })),
+    line(t("compare.row.experience"), (row) => ({ text: experienceLabel(lang, row.experience) })),
+    line(t("compare.row.salary"), (row) => ({ text: salarySpan(row, lang) })),
+    line(t("compare.row.mid"), (row) => ({ text: formatMoney(row.mid, lang) })),
+    line(t("compare.row.percentile"), (row) => {
       const value = percentile(row.mid, cohorts.get(cohortKey(row.role, row.experience)));
       return value == null
-        ? { text: "мало данных" }
-        : { text: `${value}-й`, tone: percentileTone(value) };
+        ? { text: t("compare.percentile.low") }
+        : { text: t(ordinalKey(value), { value }), tone: percentileTone(value) };
     }),
-    line("Опубликована", (row) => ({ text: row.published || "—" })),
-    line("Объявление", (row) => ({ text: "hh.ru", href: row.url })),
+    line(t("compare.row.published"), (row) => ({ text: row.published || "—" })),
+    line(t("compare.row.posting"), (row) => ({ text: "hh.ru", href: row.url })),
   ];
+}
+
+/** Ключ порядкового числительного: «42-й» / «42nd». Английский различает 1st/2nd/3rd. */
+function ordinalKey(
+  n: number,
+): "compare.percentile.st" | "compare.percentile.nd" | "compare.percentile.rd" | "compare.percentile.th" {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return "compare.percentile.th";
+  if (n % 10 === 1) return "compare.percentile.st";
+  if (n % 10 === 2) return "compare.percentile.nd";
+  if (n % 10 === 3) return "compare.percentile.rd";
+  return "compare.percentile.th";
 }
 
 export function csvEscape(value: string): string {
@@ -132,8 +154,12 @@ export function csvEscape(value: string): string {
 }
 
 /** CSV для Excel и Google Sheets: метрика в первом столбце, вакансии — в шапке. */
-export function toCsv(rows: readonly CompareRow[], lines: readonly CompareLine[]): string {
-  const header = ["Метрика", ...rows.map((row) => row.name)];
+export function toCsv(
+  rows: readonly CompareRow[],
+  lines: readonly CompareLine[],
+  lang: Lang = "ru",
+): string {
+  const header = [binder(lang, mapClient)("compare.metric"), ...rows.map((row) => row.name)];
   const body = lines.map((lineItem) => [
     lineItem.label,
     ...lineItem.cells.map((cell) => cell.text),

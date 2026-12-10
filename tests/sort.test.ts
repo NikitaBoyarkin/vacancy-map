@@ -9,10 +9,14 @@ import {
   compareTableCells,
   formatDay,
   groupPoints,
+  GROUPS,
+  groups,
   isGroupKey,
   isSortKey,
   medianSalary,
+  SORTS,
   sortPoints,
+  sorts,
 } from "../src/lib/sort";
 
 type P = {
@@ -159,6 +163,62 @@ describe("сортировка ячеек таблицы /eda/", () => {
       "ВК",
       "Альфа-Банк",
     ]);
+  });
+});
+
+describe("подписи сортировок и группировок", () => {
+  const sortValues = SORTS.map((row) => row.value);
+  const groupValues = GROUPS.map((row) => row.value);
+
+  test("значения — контракт URL, одинаковые на обоих языках", () => {
+    expect(sorts("en").map((row) => row.value)).toEqual(sortValues);
+    expect(groups("en").map((row) => row.value)).toEqual(groupValues);
+  });
+
+  test("русские подписи не изменились", () => {
+    expect(sorts("ru").map((row) => row.label)).toEqual([
+      "По совпадению",
+      "Свежие",
+      "Старые",
+      "Вилка: больше",
+      "Вилка: меньше",
+      "Название: А→Я",
+      "Компания: А→Я",
+      "Город: А→Я",
+      "Опыт: меньше",
+      "Опыт: больше",
+      "Отложенные сверху",
+    ]);
+    expect(groups("ru").map((row) => row.label)).toEqual([
+      "Без группировки",
+      "По роли",
+      "По опыту",
+      "По городу",
+      "По формату",
+      "По компании",
+      "По дате публикации",
+    ]);
+  });
+
+  test("английские подписи переведены, а не оставлены кириллицей", () => {
+    for (const row of [...sorts("en"), ...groups("en")]) {
+      expect(row.label.trim()).not.toBe("");
+      // Кириллица в английском `<option>` — забытый ключ или подстрочник.
+      expect(row.label).not.toMatch(/[А-Яа-яЁё]/);
+    }
+    expect(sorts("en")[0].label).toBe("Best match");
+    expect(groups("en")[0].label).toBe("No grouping");
+  });
+
+  test("SORTS и GROUPS — те же подписи, что sorts(\"ru\") и groups(\"ru\")", () => {
+    // Экспорт держит компилируемым `map.ts`, который ещё не передаёт язык.
+    expect(SORTS).toEqual(sorts("ru"));
+    expect(GROUPS).toEqual(groups("ru"));
+  });
+
+  test("ключи из подписей проходят проверку значений", () => {
+    expect(sortValues.every((value) => isSortKey(value))).toBe(true);
+    expect(groupValues.every((value) => isGroupKey(value))).toBe(true);
   });
 });
 

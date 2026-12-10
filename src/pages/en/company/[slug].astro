@@ -1,0 +1,17 @@
+---
+/**
+ * `/en/company/<slug>/` — английская версия. Русская живёт в
+ * `src/pages/company/[slug].astro`, текст — в
+ * `src/components/pages/CompanyPage.astro`.
+ *
+ * `getStaticPaths` — тот же `companyStaticPaths` из `src/lib/routes.ts`.
+ */
+import CompanyPage from "../../../components/pages/CompanyPage.astro";
+import { companyStaticPaths as getStaticPaths } from "../../../lib/routes";
+
+export { getStaticPaths };
+
+const { company, slug } = Astro.props;
+---
+
+<CompanyPage lang="en" company={company} slug={slug} />

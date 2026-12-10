@@ -1,0 +1,588 @@
+---
+/**
+ * Тело карты — `/` для русского и `/en/` для английского.
+ *
+ * Два маршрута (`src/pages/index.astro`, `src/pages/en/index.astro`) держат по
+ * одной строке, а вся разметка живёт здесь: у страницы 80+ подписей, и две
+ * копии разошлись бы на первой правке — одна получила бы новый снимок, другая
+ * осталась бы с прошлым.
+ *
+ * Разметку читает клиентский `src/scripts/map.ts`, поэтому id и классы здесь —
+ * контракт, а не оформление: `#map`, `#hex`, `#cities`, `#points`, `#rings`,
+ * `#labels`, `#focus-ring`, `#legend`, `#layer-note`, `#live`, `#search`,
+ * `#search-results`, `#search-results-list`. Меняются только подписи.
+ *
+ * Числа приходят из `stats()`, дата — из `snapshotDate(lang, …)`:
+ * `tests/test_claims_freshness.py` читает и этот файл, и число, вписанное в
+ * разметку, падает тестом.
+ *
+ * `<Base>` намеренно без `jsonLd`: карта и есть тот Dataset, который `Base`
+ * печатает по умолчанию (`tests/test_schema.py`). Английский маршрут — та же
+ * страница, поэтому `en/index.astro` должен стоять в `DATASET_PAGES` этого
+ * теста рядом с `index.astro`; без этого проверка «страница не проваливается в
+ * дефолтный Dataset» покраснеет на верной странице.
+ */
+import Base from "../../layouts/Base.astro";
+import { groups, sorts } from "../../lib/sort";
+import { salaryCoverage, snapshotDate, stats, topVacancies } from "../../lib/site";
+import { ROLES } from "../../lib/aggregates";
+import { MINI_HEIGHT, MINI_WIDTH } from "../../lib/mini-graph";
+import { SALARY_DOMAIN } from "../../lib/map-render";
+import { href, type Lang } from "../../i18n/lang";
+import { binder, plural } from "../../i18n/t";
+import { fmtNumber } from "../../i18n/format";
+import { map } from "../../i18n/dict/map";
+import { units } from "../../i18n/dict/units";
+import { chrome } from "../../i18n/dict/chrome";
+import { cityLabel, experienceLabel, roleLabel, workplaceLabel } from "../../i18n/vocabulary";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = binder(lang, map);
+// Подпись «Поиск по вакансиям» — та же, что у поиска в шапке: две копии одной
+// строки в двух словарях разошлись бы, а назначение у них одно.
+const chromeT = binder(lang, chrome);
+
+const snapshot = stats();
+const coverage = salaryCoverage();
+const snapshotLabel = snapshotDate(lang, snapshot.generated);
+const fallbackVacancies = topVacancies(20);
+
+const title =
+  lang === "en"
+    ? "Analyst job market map of Russia: where they hire and what they pay"
+    : "Карта вакансий аналитиков России — где ищут и сколько платят";
+const description = t("map.description", {
+  n: `${snapshot.total} ${plural(lang, snapshot.total, units, "unit.vacancies")}`,
+  date: snapshotLabel,
+});
+
+const sortRows = sorts(lang);
+const groupRows = groups(lang);
+
+const chips = {
+  exp: ["без опыта", "1–3 года", "3–6 лет", "6+ лет"],
+  role: [...ROLES],
+  // «разъездная» в данных не встречается ни разу — чип убран, чтобы не
+  // обещать фильтр, который всегда даёт пустой результат.
+  format: ["офис", "удалённо", "гибрид"],
+};
+---
+
+<Base title={title} description={description} path={lang === "en" ? "/en/" : "/"} {lang} app>
+  <main id="main" class="app" data-snapshot-label={snapshotLabel}>
+    <h1 class="visually-hidden">{t("map.heading")}</h1>
+
+    {/* Без JS карта — пустой холст: список рисует скрипт. Двадцать статических
+        ссылок дают читателю и краулеру вход в страницы вакансий снимка. */}
+    <noscript>
+      <section class="nojs-index">
+        <h2>{t("nojs.title")}</h2>
+        <ol>
+          {
+            fallbackVacancies.map((item) => (
+              <li>
+                <a href={href(lang, `vacancy/${item.id}/`)}>{item.title}</a>
+                <span>
+                  {item.company || t("nojs.company.none")} · {cityLabel(lang, item.city)}
+                </span>
+              </li>
+            ))
+          }
+        </ol>
+        <p>
+          {t("nojs.note.before")}<a href={href(lang, "graph/")}>{t("nojs.graph")}</a>{t("nojs.note.after")}
+        </p>
+      </section>
+    </noscript>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
+      </symbol>
+      <symbol id="i-panel" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path>
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"></path></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"></path></symbol>
+      <symbol id="i-fit" viewBox="0 0 24 24">
+        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path>
+      </symbol>
+      <symbol id="i-bookmark" viewBox="0 0 24 24">
+        <path d="M6 4h12v16l-6-4-6 4z"></path>
+      </symbol>
+      <symbol id="i-share" viewBox="0 0 24 24">
+        <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"></path>
+        <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"></path>
+      </symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <div class="search-wrap">
+      <label class="search">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <span class="visually-hidden">{chromeT("search.label")}</span>
+        <input
+          id="search"
+          type="search"
+          placeholder={t("search.placeholder")}
+          autocomplete="off"
+          spellcheck="false"
+          role="combobox"
+          aria-expanded="false"
+          aria-controls="search-results-list"
+          aria-autocomplete="list"
+        />
+        <kbd class="search-key" aria-hidden="true">/</kbd>
+      </label>
+      {/* Список совпадений: строится `refreshSuggestions` в `map.ts`. Пустой
+           список не показывается вовсе, поэтому `hidden` по умолчанию. Внутри —
+           сам `listbox` (в нём только строки-варианты) и подвал с числом
+           найденных: подвал вариантом не является и в `listbox` не входит. */}
+      <div class="search-results" id="search-results" hidden>
+        <div
+          class="suggest-list"
+          id="search-results-list"
+          role="listbox"
+          aria-label={t("search.list.label")}
+        >
+        </div>
+      </div>
+    </div>
+
+    <span class="counter" id="counter"></span>
+
+    <div class="topbar-actions">
+      <button
+        class="panel-toggle"
+        id="panel-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="catalog"
+      >
+        <svg class="icon" aria-hidden="true"><use href="#i-panel"></use></svg>
+        {t("filters.title")}
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="catalog" id="catalog">
+      <section class="block">
+        <div class="block-head">
+          <h2>{t("filters.title")}</h2>
+          <button class="text-button" id="reset" type="button" hidden>{t("filters.reset")}</button>
+        </div>
+
+        <p class="group-label">{t("filters.experience")}</p>
+        <div class="chips">
+          {
+            chips.exp.map((value, index) => (
+              <button class="chip" type="button" data-exp={index} aria-pressed="false">
+                {experienceLabel(lang, value)}
+              </button>
+            ))
+          }
+        </div>
+
+        <p class="group-label">{t("filters.role")}</p>
+        <div class="chips">
+          {
+            chips.role.map((value, index) => (
+              <button class="chip" type="button" data-role={index} aria-pressed="false">
+                {roleLabel(lang, value)}
+              </button>
+            ))
+          }
+        </div>
+
+        <p class="group-label">{t("filters.format")}</p>
+        {/* `data-format` — значение фильтра из данных («офис», «удалённо»), а не
+            подпись: по нему `map.ts` сверяет чип с состоянием и адресом. */}
+        <div class="chips">
+          {
+            chips.format.map((value) => (
+              <button class="chip" type="button" data-format={value} aria-pressed="false">
+                {workplaceLabel(lang, value)}
+              </button>
+            ))
+          }
+        </div>
+
+        <label class="check">
+          <input id="salary-only" type="checkbox" />
+          {t("filters.salaryOnly")}
+        </label>
+
+        <div class="field">
+          <span>{t("filters.salary")} <b id="salary-values">{t("filters.salaryAny")}</b></span>
+          <div class="range-pair">
+            <input
+              id="salary-min"
+              type="range"
+              min="0"
+              max="500000"
+              step="25000"
+              value="0"
+              aria-label={t("filters.salaryFrom")}
+            />
+            <input
+              id="salary-max"
+              type="range"
+              min="0"
+              max="500000"
+              step="25000"
+              value="500000"
+              aria-label={t("filters.salaryTo")}
+            />
+          </div>
+        </div>
+        <label class="check">
+          <input id="shortlist-only" type="checkbox" />
+          {t("filters.shortlistOnly")}
+          <span class="mini-count" id="shortlist-count">0</span>
+        </label>
+
+        <button class="secondary compare-button" id="compare-open" type="button" disabled>
+          {t("filters.compare")}
+          <span class="mini-count" id="compare-count">0</span>
+        </button>
+
+        <label class="field">
+          <span>{t("filters.city")}</span>
+          <select id="city">
+            <option value="">{t("filters.cityAll")}</option>
+          </select>
+        </label>
+        <button class="text-button" id="clear-city" type="button" hidden>{t("filters.cityReset")}</button>
+      </section>
+
+      <section class="block">
+        <div class="block-head"><h2>{t("market.title")}</h2></div>
+        <div class="stat-row"><span>{t("market.jobs")}</span><b id="s-total"></b></div>
+        <div class="stat-row"><span>{t("market.median")}</span><b id="s-median"></b></div>
+        <div class="stat-row"><span>{t("market.remote")}</span><b id="s-remote"></b></div>
+        <div class="stat-row"><span>{t("market.moscow")}</span><b id="s-moscow"></b></div>
+        <p class="note" id="s-note"></p>
+        <button class="secondary slice-button" id="slices-open" type="button">
+          {t("slices.title")}
+        </button>
+      </section>
+
+      <section class="block results">
+        <div class="block-head">
+          <h2>{t("results.title")}</h2>
+          <span class="count" id="result-count"></span>
+        </div>
+        <label class="field">
+          <span class="visually-hidden">{t("results.sort")}</span>
+          <select id="sort">
+            {sortRows.map((row) => <option value={row.value}>{row.label}</option>)}
+          </select>
+        </label>
+        <label class="field">
+          <span class="visually-hidden">{t("results.group")}</span>
+          <select id="group">
+            {groupRows.map((row) => <option value={row.value}>{row.label}</option>)}
+          </select>
+        </label>
+        <div class="list" id="list"></div>
+        <button class="secondary" id="more" type="button" hidden>{t("results.more")}</button>
+      </section>
+    </aside>
+
+    <div class="map-area" id="map-area">
+      <div class="basemap" id="basemap"></div>
+      {/* Холст прозрачный: море и суша — предрендеренный `#basemap` под ним.
+          Ни `viewBox`, ни `preserveAspectRatio`: единица координат равна
+          CSS-пикселю, иначе на 500-пиксельной карте кегль подписей сжимался бы
+          вместе с кадром. Группы `#hex`, `#cities`, `#points`, `#rings`,
+          `#labels`, `#focus-ring` собирает скрипт — в разметке пустой SVG. */}
+      <svg
+        id="map"
+        class="map-svg"
+        tabindex="0"
+        role="group"
+        data-layer="density"
+        aria-label={t("map.aria")}
+        aria-describedby="layer-note"></svg>
+
+      <div class="map-controls">
+        <div class="layers" role="group" aria-label={t("map.layers")}>
+          <button type="button" data-layer="density" aria-pressed="true">{t("map.layer.density")}</button>
+          <button type="button" data-layer="salary" aria-pressed="false">{t("map.layer.salary")}</button>
+        </div>
+        <button
+          class="map-exit"
+          id="map-exit"
+          type="button"
+          title={t("map.exit.title")}
+          hidden>{t("map.exit")}</button>
+      </div>
+
+      <p class="visually-hidden" id="layer-note">{t("map.note")}</p>
+
+      <div class="map-tip" id="map-tip" hidden aria-hidden="true">
+        <span class="map-tip-title" id="tip-title"></span>
+        <span class="map-tip-meta" id="tip-meta"></span>
+        <span class="map-tip-pay" id="tip-pay"></span>
+      </div>
+
+      <p class="status" id="status" role="status" aria-live="polite">{t("map.loading")}</p>
+
+      <div class="tools">
+        <button id="zoom-in" type="button" title={t("map.zoomIn")} aria-label={t("map.zoomIn")}>
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+        </button>
+        <button id="zoom-out" type="button" title={t("map.zoomOut")} aria-label={t("map.zoomOut")}>
+          <svg class="icon" aria-hidden="true"><use href="#i-minus"></use></svg>
+        </button>
+        <button id="fit" type="button" title={t("map.fit")} aria-label={t("map.fit")}>
+          <svg class="icon" aria-hidden="true"><use href="#i-fit"></use></svg>
+        </button>
+      </div>
+
+      <div class="legend" id="legend" data-layer="density">
+        <div class="legend-block" data-for="density">
+          <span class="legend-title">{t("legend.cityCount")}</span>
+          <span class="legend-sizes" id="legend-sizes"></span>
+          <span class="legend-note">{t("legend.sizeNote")}</span>
+          <span class="legend-row">
+            <span class="legend-title">{t("legend.cell")}</span>
+            <span class="legend-alpha" id="legend-alpha"></span>
+            <span class="legend-ticks"><span>1</span><span id="legend-max"></span></span>
+          </span>
+        </div>
+
+        <div class="legend-block" data-for="salary">
+          <span class="legend-title">{t("legend.salary")}</span>
+          <span class="legend-scale"><i></i></span>
+          {/* Опоры цветовой шкалы — `SALARY_DOMAIN` из `map-render.ts`, а не
+              числа в разметке: сдвинется домен, подпись соврёт вместе с цветом. */}
+          <span class="legend-ticks">
+            {
+              SALARY_DOMAIN.map((value) => (
+                <span>{t("legend.tick", { n: fmtNumber(lang, value / 1000) })}</span>
+              ))
+            }
+          </span>
+          <span class="legend-hollow"><i></i>{t("legend.hollow")}</span>
+        </div>
+      </div>
+
+      <p class="focus-line" id="focus-line" hidden></p>
+      <p class="visually-hidden" id="live" role="status" aria-live="polite"></p>
+
+      <details class="about">
+        <summary>{t("intro.summary")}</summary>
+        <p>
+          {
+            t("intro.scope", {
+              n: `${snapshot.total} ${plural(lang, snapshot.total, units, "unit.vacancies")}`,
+              date: snapshotLabel,
+            })
+          }
+          {
+            t("intro.salary", {
+              n: `${coverage.withSalary} ${plural(lang, coverage.withSalary, units, "unit.vacancies")}`,
+              share: coverage.share,
+            })
+          }
+          <a href={href(lang, "about/")}>{t("intro.method")}</a>.
+        </p>
+      </details>
+
+      {/* Панель выбора — bento-карточка: плитки разного размера, главная —
+          мини-граф. Не «простыня» с тенью: у каждой плитки своя работа
+          (кто это, где стоит, сколько платят, что делать), и глаз читает
+          их как сетку, а не как абзац. Рисует `renderMiniGraph` в `map.ts`. */}
+      <section
+        class="detail mini"
+        id="detail"
+        aria-live="polite"
+        aria-describedby="mini-graph-desc"
+      >
+        <button class="close" id="detail-close" type="button" aria-label={t("detail.close")}>
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+
+        <div class="bento">
+          <div class="bento-tile bento-head">
+            <div class="detail-top">
+              <span class="company" id="d-company"></span>
+              <span class="badge" id="d-grade"></span>
+            </div>
+            <h2 id="d-name"></h2>
+            <p class="detail-meta">
+              <span id="d-city"></span><span class="dot">·</span><span id="d-workplace"></span
+              ><span class="dot">·</span><span id="d-date"></span>
+            </p>
+          </div>
+
+          <div class="bento-tile bento-graph">
+            <p class="bento-label">{t("detail.links")}</p>
+            <svg
+              class="mini-graph"
+              id="mini-graph"
+              viewBox={`0 0 ${MINI_WIDTH} ${MINI_HEIGHT}`}
+              role="img"
+              aria-labelledby="mini-graph-title"
+            >
+              <title id="mini-graph-title">{t("detail.links.title")}</title>
+            </svg>
+            <p class="visually-hidden" id="mini-graph-desc"></p>
+          </div>
+
+          <div class="bento-tile bento-salary">
+            <p class="bento-label">{t("detail.salary")}</p>
+            <p class="salary" id="d-salary"></p>
+          </div>
+
+          <div class="bento-tile bento-median">
+            <p class="bento-label">{t("detail.cityMedian")}</p>
+            <p class="bento-value" id="d-city-median"></p>
+          </div>
+
+          <div class="bento-tile bento-actions">
+            <div class="detail-actions">
+          <a
+            class="button button-accent detail-primary"
+            id="d-link"
+            href="#"
+            target="_blank"
+            rel="noopener"
+            data-analytics="outbound-hh"
+            data-analytics-surface="map_panel"
+          >
+            {t("detail.open")}
+          </a>
+          <a class="secondary" id="d-note" href="#">{t("detail.page")}</a>
+          <button class="secondary" id="d-save" type="button" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg>
+            <span>{t("detail.save")}</span>
+          </button>
+          <button
+            class="secondary"
+            id="d-share"
+            type="button"
+            title={t("detail.share")}
+            aria-label={t("detail.share")}
+          >
+            <svg class="icon" aria-hidden="true"><use href="#i-share"></use></svg>
+          </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <button class="scrim" id="scrim" type="button" tabindex="-1" aria-label={t("map.scrim")}></button>
+  </div>
+
+  <dialog class="modal" id="slices" aria-labelledby="slices-title">
+    <div class="modal-card">
+      <button class="close" id="slices-close" type="button" aria-label={t("dialog.close")}>
+        <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+      </button>
+      <h2 id="slices-title">{t("slices.title")}</h2>
+      <p class="modal-sub" id="slices-sub"></p>
+      <p class="modal-sub"><a href={href(lang, "eda/")}>{t("slices.link")}</a></p>
+
+      <section class="slice">
+        <h3>{t("slices.age")}</h3>
+        <div class="bars" id="flow-chart"></div>
+        <p class="note" id="flow-note"></p>
+      </section>
+
+      <section class="slice">
+        <h3>{t("slices.role")}</h3>
+        <div class="bars" id="role-chart"></div>
+      </section>
+
+      <section class="slice">
+        <h3>{t("slices.experience")}</h3>
+        <div class="bars" id="exp-chart"></div>
+      </section>
+
+      <section class="slice" id="history-block" hidden>
+        <h3>{t("slices.history")}</h3>
+        <div class="bars" id="history-chart"></div>
+        <p class="note">{t("slices.history.note")}</p>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="compare" aria-labelledby="compare-title">
+    <div class="modal-card compare-card">
+      <button class="close" id="compare-close" type="button" aria-label={t("dialog.close")}>
+        <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+      </button>
+      <h2 id="compare-title">{t("compare.title")}</h2>
+      <p class="modal-sub">{t("compare.sub")}</p>
+
+      <div class="compare-pick" id="compare-pick"></div>
+      <div class="compare-table-wrap" id="compare-table-wrap"></div>
+
+      <div class="compare-actions">
+        <button class="secondary" id="compare-csv" type="button" disabled>{t("compare.csv")}</button>
+      </div>
+    </div>
+  </dialog>
+  </main>
+
+  <script>
+    import "../../scripts/map.ts";
+  </script>
+
+  <style is:global>
+  .nojs-index {
+    max-width: var(--prose-measure, 66ch);
+    margin: var(--space-6) auto;
+    padding: 0 var(--space-4);
+  }
+  .nojs-index h2 {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    margin-bottom: var(--space-3);
+  }
+  .nojs-index ol {
+    display: grid;
+    gap: var(--space-2);
+    padding-left: 1.2rem;
+  }
+  .nojs-index li span {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+  .nojs-index p {
+    margin-top: var(--space-4);
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+
+    .range-pair {
+      display: grid;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .range-pair input {
+      width: 100%;
+      accent-color: var(--data-mid);
+    }
+
+    .field b {
+      float: right;
+      font-weight: 600;
+      color: var(--text-normal);
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</Base>

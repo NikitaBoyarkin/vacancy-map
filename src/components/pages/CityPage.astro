@@ -1,0 +1,368 @@
+---
+/**
+ * Тело страницы города-хаба `/city/<slug>/` на обоих языках.
+ *
+ * Город был строкой в карточке вакансии и фильтром на карте — то есть
+ * тупиком. Теперь это заметка-хаб: сколько вакансий, медиана, роли, опыт,
+ * работодатели и свежие вакансии, каждая ссылка ведёт на существующую
+ * страницу.
+ *
+ * `getStaticPaths` живёт в `src/lib/routes.ts` (`cityStaticPaths`): тот же
+ * генератор зовут русский и английский маршруты, и слаг не может разойтись
+ * между версиями.
+ *
+ * Названия городов — данные: подпись считается `cityLabel()` (Москва →
+ * Moscow). Название работодателя не переводится вовсе — это то, как его
+ * написал работодатель. Значения роли и опыта — подписи снимка, поэтому идут
+ * через `roleLabel()` и `experienceLabel()`.
+ */
+import { getCollection } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import {
+  cityIndex,
+  companyIndex,
+  rubMids,
+  salaryStats,
+  type Experience,
+  ROLES,
+} from "../../lib/aggregates";
+import type { VacancyRow } from "../../lib/vacancy-graph";
+import { breadcrumbList, collectionPage } from "../../lib/schema";
+import { cityCrumbs } from "../../lib/crumbs";
+import { money, percent, snapshotDate, stats } from "../../lib/site";
+import { canonicalUrl, href, type Lang } from "../../i18n/lang";
+import { binder, plural } from "../../i18n/t";
+import { city as cityDict } from "../../i18n/dict/city";
+import { units } from "../../i18n/dict/units";
+import { cityLabel, experienceLabel, roleLabel } from "../../i18n/vocabulary";
+
+interface Props {
+  city: string;
+  slug: string;
+  lang: Lang;
+}
+
+const { city, slug, lang } = Astro.props;
+const t = binder(lang, cityDict);
+
+const path = lang === "en" ? `/en/city/${slug}/` : `/city/${slug}/`;
+
+const entries = await getCollection("vacancies");
+const rows: VacancyRow[] = entries.map((entry) => entry.data);
+const cityRows = rows.filter((row: VacancyRow) => row.city === city);
+
+const snapshot = stats();
+const snapshotLabel = snapshotDate(lang, snapshot.generated);
+
+/** Подпись города: экзоним или транслитерация; заглушка пустого поля — из словаря. */
+const cityName = city === "Без города" ? t("label.noCity") : cityLabel(lang, city);
+
+const n = cityRows.length;
+const mids = rubMids(cityRows);
+const quart = salaryStats(mids);
+const withSalary = mids.length;
+const sharePct = percent(n, rows.length);
+
+const EXP_ORDER: Experience[] = ["без опыта", "1–3 года", "3–6 лет", "6+ лет"];
+
+const roleRows = ROLES.map((role) => {
+  const subset = cityRows.filter((row) => row.role === role);
+  const agg = salaryStats(rubMids(subset));
+  return { role, n: subset.length, withSalary: agg?.n ?? 0, median: agg?.median ?? null };
+}).filter((row) => row.n > 0);
+
+const expRows = EXP_ORDER.map((experience) => {
+  const subset = cityRows.filter((row) => row.experience === experience);
+  const agg = salaryStats(rubMids(subset));
+  return {
+    experience,
+    n: subset.length,
+    withSalary: agg?.n ?? 0,
+    median: agg?.median ?? null,
+  };
+}).filter((row) => row.n > 0);
+
+// Работодатели города: только те, у кого есть страница (n >= 3 по всему
+// снимку). Ссылка на несуществующую страницу хуже, чем её отсутствие.
+const companySlugs = new Map(companyIndex(rows, 60).map((item) => [item.company, item.slug]));
+const byCompany = new Map<string, VacancyRow[]>();
+for (const row of cityRows) {
+  const name = row.company.trim() || "Без компании";
+  const bucket = byCompany.get(name);
+  if (bucket) bucket.push(row);
+  else byCompany.set(name, [row]);
+}
+const employers = [...byCompany]
+  .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "ru"))
+  .slice(0, 10)
+  .map(([name, list]) => ({ name, n: list.length, slug: companySlugs.get(name) ?? null }));
+
+const fresh = cityRows
+  .slice()
+  .sort((a, b) => b.published.localeCompare(a.published) || b.id - a.id)
+  .slice(0, 10);
+
+const similar = cityIndex(rows)
+  .filter((item) => item.city !== city)
+  .slice(0, 6);
+
+const title = t("page.title", { city: cityName });
+const description = quart
+  ? t("page.description", {
+      city: cityName,
+      count: n,
+      vacancies: plural(lang, n, units, "unit.vacancies"),
+      date: snapshotLabel,
+      median: money(lang, quart.median),
+      withSalary,
+    })
+  : t("page.description.noMedian", {
+      city: cityName,
+      count: n,
+      vacancies: plural(lang, n, units, "unit.vacancies"),
+      date: snapshotLabel,
+      withSalary,
+    });
+
+const crumbs = cityCrumbs(lang, cityName);
+const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
+/** Абсолютный адрес: путь без `base`, но с префиксом языка. */
+const absolute = (target: string) => canonicalUrl(site, `${lang === "en" ? "/en" : ""}${target}`);
+
+const jsonLd = [
+  collectionPage({
+    name: title,
+    description,
+    url: canonicalUrl(site, path),
+    items: fresh.map((row) => ({ name: row.title, url: absolute(`/vacancy/${row.id}/`) })),
+  }),
+  breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
+];
+---
+
+<Base title={title} description={description} path={path} ogType="article" {lang} {jsonLd}>
+  <main id="main" class="page">
+    <Breadcrumbs items={crumbs} {lang} />
+    <a class="page-back" href={href(lang, "city/")}>
+      <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
+      {t("page.back")}
+    </a>
+
+    <h1>{cityName}</h1>
+    <p class="page-lead">
+      {
+        t("page.lead", {
+          count: n,
+          vacancies: plural(lang, n, units, "unit.vacancies"),
+          date: snapshotLabel,
+          share: sharePct,
+          withSalary,
+        })
+      }
+    </p>
+
+    <p class="city-map-link">
+      <a href={href(lang, `?city=${encodeURIComponent(city)}`)}>
+        {t("page.mapLink", { city: cityName })}
+        <span aria-hidden="true">→</span>
+      </a>
+    </p>
+
+    <section>
+      <h2>{t("salary.title")}</h2>
+      <div class="card-grid">
+        <div class="card-cell">
+          <b>{quart ? money(lang, quart.p25) : t("label.few")}</b>
+          <span>{t("salary.p25", { n: quart?.n ?? withSalary })}</span>
+        </div>
+        <div class="card-cell">
+          <b>{quart ? money(lang, quart.median) : t("label.few")}</b>
+          <span>{t("salary.median", { n: quart?.n ?? withSalary })}</span>
+        </div>
+        <div class="card-cell">
+          <b>{quart ? money(lang, quart.p75) : t("label.few")}</b>
+          <span>{t("salary.p75", { n: quart?.n ?? withSalary })}</span>
+        </div>
+      </div>
+      {!quart && <p class="city-note">{t("salary.note")}</p>}
+    </section>
+
+    <section>
+      <h2>{t("roles.title")}</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t("table.role")}</th>
+              <th scope="col">{t("table.vacancies")}</th>
+              <th scope="col">{t("table.withSalary")}</th>
+              <th scope="col">{t("table.median")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              roleRows.map((row) => (
+                <tr>
+                  <td>{roleLabel(lang, row.role)}</td>
+                  <td>{row.n}</td>
+                  <td>{row.withSalary}</td>
+                  <td>{money(lang, row.median)}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>{t("experience.title")}</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t("table.experience")}</th>
+              <th scope="col">{t("table.vacancies")}</th>
+              <th scope="col">{t("table.withSalary")}</th>
+              <th scope="col">{t("table.median")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              expRows.map((row) => (
+                <tr>
+                  <td>{experienceLabel(lang, row.experience)}</td>
+                  <td>{row.n}</td>
+                  <td>{row.withSalary}</td>
+                  <td>{money(lang, row.median)}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>{t("employers.title")}</h2>
+      {
+        employers.length ? (
+          <ul class="city-list">
+            {employers.map((item) => (
+              <li>
+                {item.slug ? (
+                  <a href={href(lang, `company/${item.slug}/`)}>{item.name}</a>
+                ) : (
+                  <span>{item.name}</span>
+                )}
+                <b>{item.n}</b>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="city-note">{t("employers.empty")}</p>
+        )
+      }
+    </section>
+
+    <section>
+      <h2>{t("fresh.title")}</h2>
+      <ul class="city-vacancies">
+        {
+          fresh.map((row) => (
+            <li>
+              <a href={href(lang, `vacancy/${row.id}/`)}>{row.title}</a>
+              <span>
+                {row.company || t("fresh.noCompany")} · {roleLabel(lang, row.role)} ·{' '}
+                {experienceLabel(lang, row.experience)}
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section>
+      <h2>{t("similar.title")}</h2>
+      <ul class="city-links">
+        {
+          similar.map((item) => (
+            <li>
+              <a href={href(lang, `city/${item.slug}/`)}>{cityLabel(lang, item.city)}</a>
+              <span>{item.n} {plural(lang, item.n, units, "unit.vacancies")}</span>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="city-note">
+        {t("similar.note.before")}
+        <a href={href(lang, "graph/")}>{t("similar.note.link")}</a>{t("similar.note.after")}
+      </p>
+    </section>
+  </main>
+
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"></path></symbol>
+    </defs>
+  </svg>
+</Base>
+
+<style>
+  .city-map-link a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-accent);
+    text-decoration: none;
+    font-size: 0.9rem;
+  }
+
+  .city-map-link a:hover {
+    color: var(--text-accent-hover);
+  }
+
+  .city-note {
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .city-list,
+  .city-links {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 var(--space-4);
+  }
+
+  .city-list li,
+  .city-links li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: 1px dashed color-mix(in srgb, var(--border-color) 60%, transparent);
+    color: var(--text-muted);
+  }
+
+  .city-list li b,
+  .city-links li span {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .city-vacancies {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 var(--space-4);
+  }
+
+  .city-vacancies li {
+    margin-bottom: var(--space-3);
+  }
+
+  .city-vacancies span {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+</style>

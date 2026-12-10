@@ -28,6 +28,7 @@ import {
   type EdaRow,
   type RawPayload,
 } from "../src/lib/eda-model";
+import { renderCities, renderKpi, renderSalaryChart } from "../src/lib/eda-render";
 
 const root = path.join(import.meta.dir, "..");
 const payload = JSON.parse(
@@ -38,12 +39,14 @@ const eda = JSON.parse(
 );
 const rows = parseRows(payload);
 const context = {
+  lang: "ru" as const,
   roles: payload.roles,
   experience: payload.experience,
   skills: null,
 };
 
 const view = buildView(rows, DEFAULT_STATE, context);
+const english = buildView(rows, DEFAULT_STATE, { ...context, lang: "en" });
 
 const near = (actual: unknown, expected: unknown) => {
   if (expected === null) expect(actual).toBeNull();
@@ -224,6 +227,85 @@ describe("чистые функции", () => {
     for (let index = 1; index < paid.length; index += 1) {
       expect(paid[index - 1].p50 as number).toBeGreaterThanOrEqual(paid[index].p50 as number);
     }
+  });
+});
+
+describe("английские подписи", () => {
+  test("язык не меняет ни выборку, ни числа", () => {
+    expect(english.total).toBe(view.total);
+    expect(english.salary).toEqual(view.salary);
+    expect(english.histogram).toEqual(view.histogram);
+    expect(english.coverage).toEqual(view.coverage);
+    expect(english.companies).toEqual(view.companies);
+  });
+
+  test("роль, опыт и формат переводятся, компания — нет", () => {
+    const ROLE_EN: Record<string, string> = {
+      продуктовый: "Product",
+      данные: "Data",
+      "BI и веб": "BI & web",
+      системный: "Systems",
+      другое: "Other",
+    };
+    const EXP_EN: Record<string, string> = {
+      "без опыта": "No experience",
+      "1–3 года": "1–3 years",
+      "3–6 лет": "3–6 years",
+      "6+ лет": "6+ years",
+    };
+    const FORMAT_EN: Record<string, string> = {
+      офис: "On-site",
+      удалённо: "Remote",
+      гибрид: "Hybrid",
+      разъездная: "Field",
+      "не указан": "Not specified",
+    };
+
+    expect(english.byRole.length).toBe(view.byRole.length);
+    expect(english.byRole.length).toBeGreaterThan(3);
+    expect(english.byRole.map((row) => row.label)).toEqual(
+      view.byRole.map((row) => ROLE_EN[row.label] ?? row.label),
+    );
+    expect(english.byExp.map((row) => row.label)).toEqual(
+      view.byExp.map((row) => EXP_EN[row.label] ?? row.label),
+    );
+    expect(english.byFormat.map((row) => row.label)).toEqual(
+      view.byFormat.map((row) => FORMAT_EN[row.label] ?? row.label),
+    );
+    // Компания — не подпись, а текст работодателя: она одинакова на двух языках.
+    expect(english.companies.top.map((row) => row.name)).toEqual(
+      view.companies.top.map((row) => row.name),
+    );
+  });
+
+  test("подписи групп идут через словарь, а не через данные", () => {
+    const groups = groupRows(rows, "role", { ...context, lang: "en" });
+    expect(groups.map((row) => row.label)).toContain("Product");
+    expect(groups.every((row) => !/[а-яё]/i.test(row.label))).toBe(true);
+  });
+
+  test("панели печатают английский текст и формат", () => {
+    const kpi = renderKpi("en", english);
+    expect(kpi).toContain("median salary range");
+    expect(kpi).not.toContain("медиана");
+    // Английская вилка — знак перед числом: ₽212,000, а не 212 000 ₽.
+    expect(kpi).toMatch(/₽[\d,]+/);
+
+    const chart = renderSalaryChart("en", english);
+    expect(chart).toContain("Salary range histogram");
+    expect(chart).toContain("500k");
+
+    const cities = renderCities("en", english);
+    expect(cities).toContain("/en/?city=");
+    expect(cities).toContain("Moscow");
+
+    const russian = renderCities("ru", view);
+    expect(russian).toContain("?city=");
+    expect(russian).not.toContain("/en/?city=");
+    expect(russian).toContain("Москва");
+    // В адресе ссылки стоит значение снимка, а не подпись: фильтр карты ищет
+    // по «Москва», даже когда читатель видит «Moscow».
+    expect(cities).toContain(encodeURIComponent("Москва"));
   });
 });
 
