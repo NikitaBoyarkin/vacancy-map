@@ -1,0 +1,17 @@
+{
+  "unit": "src/lib/search.ts",
+  "files": 1,
+  "fingerprint": "d38b2a728d81734e",
+  "coverage": {
+    "lines": 968,
+    "reached": 892,
+    "files": [
+      {
+        "file": "src/lib/search.ts",
+        "lines": 968,
+        "reached": 892,
+        "missed": "717-718, 936-945, 955-964, 978-1031"
+      }
+    ]
+  }
+}

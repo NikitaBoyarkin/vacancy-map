@@ -1,0 +1,33 @@
+/* tslint:disable */
+/* eslint-disable */
+export const memory: WebAssembly.Memory;
+export const __wbg_searchengine_free: (a: number, b: number) => void;
+export const bestWordIn: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+export const distanceWithin: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+export const foldDashes: (a: number, b: number) => [number, number, number, number];
+export const latinFold: (a: number, b: number) => [number, number, number, number];
+export const layoutToRu: (a: number, b: number) => [number, number, number, number];
+export const normalize: (a: number, b: number) => [number, number, number, number];
+export const prepare: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+export const prepareWire: (a: number) => [number, number, number];
+export const rank: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+export const rankWire: (a: number) => [number, number, number];
+export const rustAnythingWireIn: (a: number) => number;
+export const rustAnythingWireMemory: () => any;
+export const rustAnythingWireOut: () => number;
+export const searchengine_new: (a: number, b: number) => [number, number, number];
+export const searchengine_run: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+export const searchengine_size: (a: number) => number;
+export const stemRu: (a: number, b: number) => [number, number, number, number];
+export const stemsOf: (a: number, b: number) => [number, number, number, number];
+export const translitRu: (a: number, b: number) => [number, number, number, number];
+export const typoBudget: (a: number, b: number) => [number, number, number];
+export const wordsOf: (a: number, b: number) => [number, number, number, number];
+export const __wbindgen_malloc: (a: number, b: number) => number;
+export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+export const __wbindgen_free: (a: number, b: number, c: number) => void;
+export const __wbindgen_externrefs: WebAssembly.Table;
+export const __externref_table_alloc: () => number;
+export const __externref_drop_slice: (a: number, b: number) => void;
+export const __externref_table_dealloc: (a: number) => void;
+export const __wbindgen_start: () => void;

@@ -10,7 +10,8 @@
     "check": "astro check",
     "test": "bun test tests && python3 -m unittest discover tests",
     "notes:generate": "bun run scripts/vacancy-notes.ts",
-    "notes:check": "bun run scripts/vacancy-notes.ts --check"
+    "notes:check": "bun run scripts/vacancy-notes.ts --check",
+    "search:build": "bash scripts/build-search-wasm.sh"
   },
   "dependencies": {
     "astro": "^7.4.13",

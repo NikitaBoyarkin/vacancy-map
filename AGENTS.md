@@ -52,3 +52,23 @@ bun run build                       # 818 страниц, пишет docs/
 
 Гейт собранной страницы живёт вне репозитория:
 `uv run python ~/.config/opencode/skills/d3-scripts/scripts/render_gate.py`.
+
+## Поиск: две реализации одного ранжирования
+
+Ядро поиска (`src/lib/search.ts`) существует дважды: TypeScript — эталон и фолбэк,
+Rust/wasm (`rust/search-rs`) — то, чем карта считает на самом деле. Правит их одна
+связка, а не внимательность:
+
+- `tests/search-engine.test.ts` сравнивает движок с `rank` на реальном снимке (порядок,
+  токены, подсказка «показали по запросу»), в том числе на подмножестве строк — это маска
+  фильтра карты. Поменяли правило в `search.ts` и не перенесли в Rust — тест красный.
+- `rust-anything diff rust/search-rs` сверяет порт с записанными кейсами
+  (`rust/search-rs/cases.jsonl`), `gate` — формат, clippy, unsafe и размер.
+- Кейсы `rank` с настоящего снимка пересобираются `node rust/bench/make-rank-inputs.ts`,
+  затем `rust-anything record rust/search-rs --count 40 --inputs rust/search-rs/inputs-real.jsonl`.
+- После правки `port.rs`: `bun run search:build` (обе сборки, `pkg/` и `pkg-web/`),
+  потом `rust-anything record rust/search-rs --from-tests -- bun test tests/search.test.ts`.
+  `pkg/` и `pkg-web/` лежат в репозитории, чтобы `bun run build` не требовал cargo.
+- Замеры: `node rust/bench/search-timings.ts` (JS по запросам), `node rust/bench/engine-bench.ts`
+  (JS против wasm на одном корпусе), `rust-anything bench rust/search-rs` (цена вызова через мост).
+

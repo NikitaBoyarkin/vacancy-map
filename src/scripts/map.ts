@@ -29,6 +29,7 @@ import {
 } from "../lib/filters";
 import { groupPoints, isGroupKey, isSortKey, sortPoints } from "../lib/sort";
 import { highlightRanges, prepare, rank } from "../lib/search";
+import { loadSearchEngine } from "../lib/search-engine";
 import {
   MAX_COMPARE,
   MIN_COMPARE,
@@ -130,6 +131,10 @@ const state = {
   /** Маркер под курсором на карте и вакансия, подсвеченная из списка. */
   hover: null,
   cardHover: null,
+  /** Подписи интерфейса из снимка: нужны ленивому `prepare`, когда wasm не поднялся. */
+  grades: [],
+  /** wasm-движок поиска; `null` — считаем на JS (`rank`). */
+  engine: null,
 };
 
 /* ---------- экран: SVG-сцена и камера ---------- */
@@ -404,7 +409,8 @@ async function boot() {
     // считается один раз на точку, — дальше только умножение на зум.
     const world = projectFrame(meta, { w: 1, h: 1 }).world;
     // `prepared` — поисковый индекс вакансии, собранный один раз: скоринг идёт
-    // на каждый keystroke и не должен стеммить поля заново.
+    // на каждый keystroke и не должен стеммить поля заново. Собирается лениво:
+    // если поднялся wasm-движок, индекс ему не нужен и загрузка не тратит 60 мс.
     state.points = data.vacancies.map((row) => {
       const [worldX, worldY] = world(row[4], row[3]);
       const point = {
@@ -426,23 +432,11 @@ async function boot() {
         published: row[12],
         world: { x: worldX, y: worldY },
       };
-      point.prepared = prepare(point, {
-        title: point.name,
-        company: point.company,
-        city: data.cities[point.city][0],
-        // Подписи интерфейса, а не сырые индексы: «senior», «данные», «удалённо»
-        // ищутся по тем словам, которые пользователь видит на чипах и в карточке.
-        tags: [
-          data.roles[point.role],
-          data.experience[point.exp],
-          point.workplace,
-          point.grade >= 0 ? data.grades[point.grade] : "",
-        ].filter(Boolean),
-      });
       return point;
     });
     state.experienceMeta = data.experience;
     state.roleNames = data.roles;
+    state.grades = data.grades;
     restore();
     buildCitySelect();
     bindUi();
@@ -461,6 +455,13 @@ async function boot() {
     $("status").hidden = true;
     restoreFromUrl();
     openFromHash();
+    // Движок поднимается после первого кадра: пока его нет, поиск считает `rank`,
+    // а когда он готов — тот же запрос пересчитывается уже в wasm.
+    loadSearchEngine(engineRows()).then((engine) => {
+      if (!engine) return;
+      state.engine = engine;
+      applyFilters();
+    });
   } catch (error) {
     console.error(error);
     document.documentElement.dataset.error = error?.message ?? String(error);
@@ -657,18 +658,54 @@ function resetFilters() {
   fitMap(true);
 }
 
+/** Подписи интерфейса, а не сырые индексы: «senior», «данные», «удалённо»
+ * ищутся по тем словам, которые пользователь видит на чипах и в карточке. */
+function pointTags(point) {
+  return [
+    state.roleNames[point.role],
+    state.experienceMeta[point.exp],
+    point.workplace,
+    point.grade >= 0 ? state.grades[point.grade] : "",
+  ].filter(Boolean);
+}
+
+/** Индекс вакансии для JS-пути. Строка та же, что уходит в wasm-движок. */
+function preparePoint(point) {
+  if (!point.prepared) {
+    point.prepared = prepare(point, {
+      title: point.name,
+      company: point.company,
+      city: state.cities[point.city][0],
+      tags: pointTags(point),
+    });
+  }
+  return point.prepared;
+}
+
+/** Строки индекса в порядке `state.points` — порядок движка и карты один. */
+function engineRows() {
+  return state.points.map((point) => {
+    return [point.name, point.company, state.cities[point.city][0], pointTags(point)];
+  });
+}
+
 function applyFilters() {
   const query = state.query.trim();
-  const pool = state.points.filter((point) => {
-    if (state.exp.size && !state.exp.has(point.exp)) return false;
-    if (state.roles.size && !state.roles.has(point.role)) return false;
+  // Маска для wasm-движка строится тем же проходом, что и `pool`: второй
+  // фильтрации по тем же правилам не нужно.
+  const mask = state.engine ? new Uint8Array(state.points.length) : null;
+  const pool = [];
+  state.points.forEach((point, index) => {
+    if (state.exp.size && !state.exp.has(point.exp)) return;
+    if (state.roles.size && !state.roles.has(point.role)) return;
     if (state.formats.size && ![...state.formats].some((word) => point.workplace.includes(word)))
-      return false;
-    if (state.salaryOnly && !point.mid) return false;
-    if (!salaryMatches(point.mid, state.salaryMin, state.salaryMax)) return false;
-    if (state.shortlistOnly && !state.saved.has(point.id)) return false;
-    if (state.city && state.cities[point.city][0] !== state.city) return false;
-    return true;
+      return;
+    if (state.salaryOnly && !point.mid) return;
+    if (!salaryMatches(point.mid, state.salaryMin, state.salaryMax)) return;
+    if (state.shortlistOnly && !state.saved.has(point.id)) return;
+    if (state.city && state.cities[point.city][0] !== state.city) return;
+    pool.push(point);
+    if (mask) mask[index] = 1;
   });
 
   // Поиск — часть фильтра: в список и на карту попадают только совпадения, и
@@ -676,13 +713,18 @@ function applyFilters() {
   state.tokens = [];
   state.corrected = "";
   if (query) {
-    const ranked = rank(
-      pool.map((point) => point.prepared),
-      query,
-    );
-    state.tokens = ranked.tokens;
-    state.corrected = ranked.corrected ?? "";
-    state.filtered = ranked.items;
+    if (state.engine && mask) {
+      // Движок отвечает индексами строк в порядке `state.points`.
+      const ranked = state.engine.run(query, mask);
+      state.tokens = ranked.tokens;
+      state.corrected = ranked.corrected ?? "";
+      state.filtered = ranked.order.map((index) => state.points[index]);
+    } else {
+      const ranked = rank(pool.map(preparePoint), query);
+      state.tokens = ranked.tokens;
+      state.corrected = ranked.corrected ?? "";
+      state.filtered = ranked.items;
+    }
   } else {
     state.filtered = pool;
   }

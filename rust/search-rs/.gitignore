@@ -1,0 +1,7 @@
+target/
+*.node
+# pkg/ и pkg-web/ лежат в репозитории: сайт собирается без Rust.
+.rust-anything/
+*.so
+*.pyd
+__pycache__/

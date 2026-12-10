@@ -1,0 +1,295 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/Users/nikitaboarkin/Desktop/00 ide/00 portfolio/vacancy-map",
+  "unit": "src/lib/search.ts",
+  "language": "ts",
+  "kind": "wasm",
+  "crate_name": "search-rs",
+  "exports": [
+    {
+      "name": "normalize",
+      "file": "src/lib/search.ts",
+      "line": 75,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "foldDashes",
+      "file": "src/lib/search.ts",
+      "line": 84,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "wordsOf",
+      "file": "src/lib/search.ts",
+      "line": 89,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "translitRu",
+      "file": "src/lib/search.ts",
+      "line": 137,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "latinFold",
+      "file": "src/lib/search.ts",
+      "line": 152,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "layoutToRu",
+      "file": "src/lib/search.ts",
+      "line": 197,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stemRu",
+      "file": "src/lib/search.ts",
+      "line": 331,
+      "params": [
+        {
+          "name": "word",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stemsOf",
+      "file": "src/lib/search.ts",
+      "line": 349,
+      "params": [
+        {
+          "name": "words",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "distanceWithin",
+      "file": "src/lib/search.ts",
+      "line": 359,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "max",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "typoBudget",
+      "file": "src/lib/search.ts",
+      "line": 386,
+      "params": [
+        {
+          "name": "token",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "bestWordIn",
+      "file": "src/lib/search.ts",
+      "line": 400,
+      "params": [
+        {
+          "name": "token",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "words",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "max",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "prepare",
+      "file": "src/lib/search.ts",
+      "line": 476,
+      "params": [
+        {
+          "name": "item",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fields",
+          "ts_type": "{\n  title: string;\n  company: string;\n  city: string;\n  /** Роль, опыт, формат, грейд — подписи, которые видит пользователь. */\n  tags: string[];\n}",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Prepared<unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "rank",
+      "file": "src/lib/search.ts",
+      "line": 857,
+      "params": [
+        {
+          "name": "entries",
+          "ts_type": "Prepared<unknown>[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "query",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Ranked<unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "tokenize",
+      "file": "src/lib/search.ts",
+      "line": 791,
+      "reason": "kept on request"
+    },
+    {
+      "name": "highlightRanges",
+      "file": "src/lib/search.ts",
+      "line": 977,
+      "reason": "kept on request"
+    }
+  ]
+}
