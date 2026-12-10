@@ -121,5 +121,57 @@ class BuiltEdaDashboard(unittest.TestCase):
         )
 
 
+@unittest.skipUnless(DOCS.exists(), "нет собранного docs/ — сначала bun run build")
+class BuiltCompanyGraph(unittest.TestCase):
+    """Мини-граф работодателя приходит собранным, а его точки — настоящие ссылки.
+
+    Граф без скрипта обязан оставаться графом, а не пустым `<svg>` под клиентскую
+    отрисовку: раскладка считается на сборке (`src/lib/company-graph.ts`). Вторая
+    половина обещания — каждая точка ведёт на собранную страницу вакансии, а не в
+    никуда: узел без адреса в этом проекте — ошибка, а не оформление.
+    """
+
+    DOT = re.compile(r'<a class="cg-node cg-node--vacancy" href="([^"]+)"')
+    HUB = re.compile(r'<a class="cg-node cg-node--role" href="([^"]+)"')
+
+    def pages(self) -> list[Path]:
+        return sorted((DOCS / "company").glob("*/index.html"))
+
+    def test_graph_is_rendered_on_the_server(self) -> None:
+        pages = self.pages()
+        self.assertGreater(
+            len(pages), 10, "страниц работодателей меньше, чем ожидалось"
+        )
+        for page in pages:
+            html = page.read_text(encoding="utf-8")
+            self.assertIn('class="cg"', html, f"{page}: нет мини-графа")
+            self.assertIn(
+                'data-rendered="1"', html, f"{page}: граф не сообщил о рендере"
+            )
+            self.assertRegex(
+                html, r'data-nodes="\d+"', f"{page}: граф без счётчика узлов"
+            )
+
+    def test_every_dot_and_hub_leads_to_a_built_page(self) -> None:
+        for page in self.pages():
+            html = page.read_text(encoding="utf-8")
+            dots = self.DOT.findall(html)
+            self.assertTrue(dots, f"{page}: в графе нет точек-вакансий")
+            for href in dots:
+                match = re.search(r"/vacancy/(\d+)/?$", href)
+                self.assertIsNotNone(
+                    match, f"{page}: точка не похожа на вакансию ({href})"
+                )
+                target = DOCS / "vacancy" / match.group(1) / "index.html"
+                self.assertTrue(
+                    target.exists(), f"{page}: точка ведёт в никуда ({href})"
+                )
+            for href in self.HUB.findall(html):
+                match = re.search(r"/role/([^/]+)/?$", href)
+                self.assertIsNotNone(match, f"{page}: хаб не похож на роль ({href})")
+                target = DOCS / "role" / match.group(1) / "index.html"
+                self.assertTrue(target.exists(), f"{page}: хаб ведёт в никуда ({href})")
+
+
 if __name__ == "__main__":
     unittest.main()

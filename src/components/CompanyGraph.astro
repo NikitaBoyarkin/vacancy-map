@@ -1,0 +1,275 @@
+---
+/**
+ * SVG мини-графа работодателя: компания → роли → вакансии.
+ *
+ * Рисуется на сборке (`buildCompanyGraph` в `src/lib/company-graph.ts`),
+ * поэтому SVG приходит готовым: без JS читатель видит граф, легенду рядом и
+ * список вакансий плиткой. Клиентского скрипта нет вовсе — наведение
+ * подсвечивает точку и её подпись на CSS, а переходы — обычные `<a>`.
+ *
+ * Каждая точка-вакансия и каждый хаб-роль — настоящая ссылка на собранную
+ * страницу. Центр — не ссылка: страница, на которой стоит граф, и есть его
+ * адрес.
+ *
+ * Подпись листа по наведению — не украшение: 30 безымянных точек читаются как
+ * шум, а 30 постоянных подписей перекрыли бы друг друга. Одна видимая за раз —
+ * тот же приём, что у графа `/graph/`.
+ */
+import {
+  roleInk as inkOf,
+  type CompanyGraph,
+  type CompanyGraphNode,
+} from "../lib/company-graph";
+import { href, type Lang } from "../i18n/lang";
+
+interface Props {
+  graph: CompanyGraph;
+  lang: Lang;
+  /** Идентификатор для `<title>` и `aria-describedby`. */
+  id: string;
+  title: string;
+  /** Текст для скринридера: что именно нарисовано и сколько. */
+  description: string;
+  /** Адрес страницы роли; `null` — хаб не кликается, а остаётся подписью. */
+  roleHref: (role: string) => string | null;
+}
+
+const { graph, lang, id, title, description, roleHref } = Astro.props;
+
+const vacancies = graph.nodes.filter(
+  (node): node is CompanyGraphNode & { vacancy: NonNullable<CompanyGraphNode["vacancy"]> } =>
+    node.kind === "vacancy" && node.vacancy !== null,
+);
+const roles = graph.nodes.filter((node) => node.kind === "role");
+const center = graph.nodes.find((node) => node.kind === "company");
+
+/** Подпись листа: заголовок и вилка словами. Оба — данные, не наш текст. */
+const leafLabel = (node: (typeof vacancies)[number]) =>
+  `${node.vacancy.title} — ${node.vacancy.pay}`;
+
+---
+
+<svg
+  class="cg"
+  viewBox={`0 0 ${graph.width} ${graph.height}`}
+  preserveAspectRatio="xMidYMid meet"
+  role="group"
+  aria-label={title}
+  aria-describedby={`${id}-desc`}
+  data-rendered="1"
+  data-nodes={graph.nodes.length}
+>
+  <g class="cg-sectors" aria-hidden="true">
+    {
+      graph.sectors.map((sector) => (
+        <path
+          class="cg-sector"
+          d={sector.path}
+          style={`fill:${inkOf(sector.roleIndex)}`}
+        />
+      ))
+    }
+  </g>
+
+  <g class="cg-links" aria-hidden="true">
+    {
+      graph.links.map((link) => {
+        const from = graph.nodes.find((node) => node.key === link.from);
+        const to = graph.nodes.find((node) => node.key === link.to);
+        if (!from || !to) return null;
+        return (
+          <line
+            class="cg-link"
+            x1={from.x}
+            y1={from.y}
+            x2={to.x}
+            y2={to.y}
+            style={`stroke:${inkOf(link.roleIndex)}`}
+          />
+        );
+      })
+    }
+  </g>
+
+  {
+    center && (
+      <g class="cg-node cg-node--company">
+        <title>{graph.company}</title>
+        <circle cx={center.x} cy={center.y} r={center.r} />
+        <text class="cg-center-label" x={center.labelX} y={center.labelY} text-anchor={center.labelAnchor}>
+          {center.label}
+        </text>
+      </g>
+    )
+  }
+
+  <g class="cg-roles">
+    {
+      roles.map((node) => {
+        const target = node.role ? roleHref(node.role) : null;
+        const ink = inkOf(node.roleIndex);
+        return (
+          <a
+            class="cg-node cg-node--role"
+            href={target ?? undefined}
+            aria-label={node.label ?? undefined}
+          >
+            <title>{node.label}</title>
+            <circle cx={node.x} cy={node.y} r={node.r} style={`fill:${ink}`} />
+            {node.label && (
+              <text
+                class="cg-label"
+                x={node.labelX}
+                y={node.labelY}
+                text-anchor={node.labelAnchor}
+              >
+                {node.label}
+              </text>
+            )}
+          </a>
+        );
+      })
+    }
+  </g>
+
+  <g class="cg-vacancies">
+    {
+      vacancies.map((node) => (
+        <a
+          class="cg-node cg-node--vacancy"
+          href={href(lang, `vacancy/${node.vacancy.id}/`)}
+          aria-label={leafLabel(node)}
+        >
+          <title>{leafLabel(node)}</title>
+          <circle class="cg-pad" cx={node.x} cy={node.y} r={Math.max(node.r + 3, 7)} />
+          <circle cx={node.x} cy={node.y} r={node.r} style={`fill:${inkOf(node.roleIndex)}`} />
+          <text class="cg-leaf-label" x={node.labelX} y={node.labelY} text-anchor={node.labelAnchor}>
+            {node.label}
+          </text>
+        </a>
+      ))
+    }
+  </g>
+</svg>
+
+<p class="visually-hidden" id={`${id}-desc`}>{description}</p>
+
+<style>
+  .cg {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  /* Сектор — подложка, а не слой: 8% от цвета роли хватает, чтобы прочитать
+     группу, и не хватает, чтобы спорить с точками. Кликов у подложки нет:
+     иначе она перехватывала наведение у точек. */
+  .cg-sector {
+    opacity: 0.08;
+  }
+
+  .cg-sectors,
+  .cg-links {
+    pointer-events: none;
+  }
+
+  .cg-link {
+    stroke-width: 1;
+    opacity: 0.28;
+  }
+
+  .cg-node circle {
+    transition:
+      stroke-width 120ms ease,
+      stroke 120ms ease,
+      filter 120ms ease;
+  }
+
+  .cg-node--company circle {
+    fill: var(--text-normal);
+  }
+
+  .cg-node--company .cg-center-label,
+  .cg-center-label {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    fill: var(--text-normal);
+  }
+
+  .cg-node--role circle {
+    stroke: var(--background-secondary);
+    stroke-width: 1.5;
+  }
+
+  .cg-node--role:hover circle,
+  .cg-node--role:focus-visible circle {
+    stroke: var(--text-accent);
+    stroke-width: 2.5;
+  }
+
+  .cg-node--role:focus-visible,
+  .cg-node--vacancy:focus-visible {
+    outline: none;
+  }
+
+  .cg-label {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    fill: var(--text-muted);
+    /* Подпись лежит поверх сектора и дуг: обводка цветом плитки держит её
+       читаемой, не рисуя плашку. */
+    paint-order: stroke;
+    stroke: var(--background-secondary);
+    stroke-width: 3;
+    pointer-events: none;
+  }
+
+  .cg-node--role:hover .cg-label,
+  .cg-node--role:focus-visible .cg-label {
+    fill: var(--text-normal);
+  }
+
+  /* Лист: точка 4 px без подписи. Подпись появляется по наведению и фокусу —
+     одна за раз, а не тридцать сразу. Невидимая подушка вокруг точки — цель
+     для мыши и пальца: 4 px попасть невозможно. */
+  .cg-pad {
+    fill: transparent;
+  }
+
+  .cg-node--vacancy circle:not(.cg-pad) {
+    opacity: 0.9;
+    transition:
+      opacity 120ms ease,
+      stroke 120ms ease;
+  }
+
+  .cg-node--vacancy:hover circle:not(.cg-pad),
+  .cg-node--vacancy:focus-visible circle:not(.cg-pad) {
+    stroke: var(--text-normal);
+    stroke-width: 1.6;
+    opacity: 1;
+    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--text-normal) 45%, transparent));
+  }
+
+  .cg-leaf-label {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    fill: var(--text-normal);
+    paint-order: stroke;
+    stroke: var(--background-secondary);
+    stroke-width: 3;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+  }
+
+  .cg-node--vacancy:hover .cg-leaf-label,
+  .cg-node--vacancy:focus-visible .cg-leaf-label {
+    opacity: 1;
+  }
+</style>

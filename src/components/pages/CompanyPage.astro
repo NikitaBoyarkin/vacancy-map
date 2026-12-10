@@ -15,6 +15,11 @@
 import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import CompanyGraph from "../../components/CompanyGraph.astro";
+import {
+  buildCompanyGraph,
+  roleInk,
+} from "../../lib/company-graph";
 import {
   companyIndex,
   groupBy,
@@ -39,8 +44,9 @@ import {
 } from "../../lib/benchmark";
 import { canonicalUrl, href, type Lang } from "../../i18n/lang";
 import { fmtNumber } from "../../i18n/format";
-import { binder } from "../../i18n/t";
+import { binder, plural } from "../../i18n/t";
 import { company as companyDict } from "../../i18n/dict/company";
+import { units } from "../../i18n/dict/units";
 import { cityLabel, experienceLabel, roleLabel } from "../../i18n/vocabulary";
 
 interface Props {
@@ -79,11 +85,35 @@ const snapshot = stats().generated;
 const snapshotLabel = snapshotDate(lang, snapshot);
 
 // «Свежее 7 дней» — окно из семи календарных дней, включая день снимка:
-// published >= snapshot - 6 дней. Даты в ISO, поэтому сравнение строковое.
+// разница в днях 0…6 (даты в ISO, обе нормализованы к UTC). Из тех же границ
+// собраны плитки «Когда опубликованы»: первый бакет и есть `freshCount`,
+// поэтому карточка сверху и плитка не могут разойтись.
+const daysSince = (iso: string) =>
+  Math.max(
+    0,
+    Math.round(
+      (Date.parse(`${snapshot}T00:00:00Z`) - Date.parse(`${iso}T00:00:00Z`)) / 86_400_000,
+    ),
+  );
+
+const whenBuckets = [
+  { label: "page.graph.when.d7" as const, count: 0, hit: (d: number) => d <= 6 },
+  { label: "page.graph.when.d14" as const, count: 0, hit: (d: number) => d >= 7 && d <= 13 },
+  { label: "page.graph.when.d30" as const, count: 0, hit: (d: number) => d >= 14 && d <= 29 },
+  { label: "page.graph.when.older" as const, count: 0, hit: (d: number) => d >= 30 },
+];
+for (const row of companyRows) {
+  const days = daysSince(row.published);
+  const bucket = whenBuckets.find((item) => item.hit(days)) ?? whenBuckets[whenBuckets.length - 1];
+  bucket.count += 1;
+}
+const whenMax = Math.max(1, ...whenBuckets.map((bucket) => bucket.count));
+const freshCount = whenBuckets[0].count;
+
+// Граница того же окна — для подписи «свежее 7 дней (с {date})» в карточке.
 const cutoffDate = new Date(`${snapshot}T00:00:00Z`);
 cutoffDate.setUTCDate(cutoffDate.getUTCDate() - 6);
 const cutoff = cutoffDate.toISOString().slice(0, 10);
-const freshCount = companyRows.filter((row) => row.published >= cutoff).length;
 
 // Внешний ориентир: Levels.fyi привязан к компании по точному алиасу, а не по
 // подстроке — «Газпром нефть» и «Газпром» разные юрлица, и чужая медиана на
@@ -210,6 +240,29 @@ const roleHref = (role: string) => {
   return roleSlug ? href(lang, `role/${roleSlug}/`) : null;
 };
 
+/**
+ * Мини-граф раздела «Вакансии»: компания в центре, роли — секторами, вакансии —
+ * точками внутри сектора своей роли. Порядок листьев — порядок списка (свежие
+ * сверху), чтобы граф и список не спорили о том, что первое.
+ */
+const graph = buildCompanyGraph({
+  company: companyName,
+  vacancies: companyEntries.map((entry) => ({
+    id: entry.data.id,
+    title: entry.data.title,
+    role: entry.data.role,
+    pay: forkLabel(entry.data),
+  })),
+  roleName: (role) => roleLabel(lang, role),
+});
+
+/** Текст для `aria-describedby`: граф — картинка, но связей в нём тридцать. */
+const graphSummary = t("page.graph.summary", {
+  company: companyName,
+  roles: `${graph.roles.length} ${plural(lang, graph.roles.length, units, "unit.roles")}`,
+  count: `${n} ${plural(lang, n, units, "unit.vacancies")}`,
+});
+
 const crumbs = companyCrumbs(lang, companyName);
 const site = Astro.site ?? new URL("https://nikitaboyarkin.github.io");
 /** Абсолютный адрес: путь без `base`, но с префиксом языка. */
@@ -268,6 +321,9 @@ const jsonLd = [
         <section>
           <h2>{t("bench.title")}</h2>
           <p class="company-note">{t("bench.note")}</p>
+          {/* Как на `/role/`: широкая таблица скроллится внутри своей рамки, а
+              не растягивает документ — на 390 px она выносила вьюпорт в 398. */}
+          <div class="table-scroll">
           <table>
             <thead>
               <tr>
@@ -300,6 +356,7 @@ const jsonLd = [
               ))}
             </tbody>
           </table>
+          </div>
           <p class="company-note">
             {t("bench.source.before")}
             <a href={bench.url}>{benchmarks.source}</a>{t("bench.source.after", {
@@ -310,31 +367,99 @@ const jsonLd = [
       )
     }
 
-    <section>
+    <section class="company-jobs">
       <h2>{t("page.jobs.title")}</h2>
       <p class="company-note">{t("page.jobs.note", { count: n })}</p>
-      <ol class="company-vac">
-        {
-          companyEntries.map((entry) => (
-            <li>
-              <a href={href(lang, `vacancy/${entry.data.id}/`)}>{entry.data.title}</a>
-              <span class="company-vac-meta">
-                <time datetime={entry.data.published}>{snapshotDate(lang, entry.data.published)}</time>
-                {' · '}
-                {cityLabel(lang, entry.data.city)}
-                {' · '}
-                {roleHref(entry.data.role) ? (
-                  <a href={roleHref(entry.data.role) as string}>{roleLabel(lang, entry.data.role)}</a>
-                ) : (
-                  roleLabel(lang, entry.data.role)
-                )}
-                {' · '}
-                {forkLabel(entry.data)}
-              </span>
-            </li>
-          ))
-        }
-      </ol>
+
+      {/*
+        Bento-карточка: у каждой плитки своя работа. Граф отвечает «как устроен
+        найм», легенда — «какие роли и сколько», свежесть — «нанимают сейчас или
+        это старые объявления», список — «что именно, словами». Список не
+        убран: тридцать точек — навигация, а не текст объявлений.
+      */}
+      <div class="company-bento">
+        <figure class="company-bento-tile company-bento-graph">
+          <figcaption class="company-bento-label">{t("page.graph.label")}</figcaption>
+          <CompanyGraph
+            graph={graph}
+            {lang}
+            id="company-graph"
+            title={t("page.graph.title", { company: companyName })}
+            description={graphSummary}
+            roleHref={roleHref}
+          />
+          <p class="company-bento-hint">{t("page.graph.hint")}</p>
+        </figure>
+
+        <div class="company-bento-tile company-bento-roles">
+          <p class="company-bento-label">{t("page.graph.roles")}</p>
+          <ul class="company-roles">
+            {
+              graph.roles.map((role) => {
+                const target = roleHref(role.role);
+                const row = (
+                  <span class="company-role-row">
+                    <span
+                      class="company-role-dot"
+                      style={`background:${roleInk(role.roleIndex)}`}
+                      aria-hidden="true"
+                    />
+                    <span class="company-role-name">{role.label}</span>
+                    <span class="company-role-n">{role.count}</span>
+                  </span>
+                );
+                return <li>{target ? <a href={target}>{row}</a> : row}</li>;
+              })
+            }
+          </ul>
+        </div>
+
+        <div class="company-bento-tile company-bento-when">
+          <p class="company-bento-label">{t("page.graph.when")}</p>
+          <ul class="company-when">
+            {
+              whenBuckets.map((bucket) => (
+                <li>
+                  <span class="company-when-label">{t(bucket.label)}</span>
+                  <span class="company-when-track" aria-hidden="true">
+                    <span
+                      class:list={["company-when-bar", { "is-empty": bucket.count === 0 }]}
+                      style={`width:${Math.round((bucket.count / whenMax) * 100)}%`}
+                    />
+                  </span>
+                  <span class="company-when-n">{bucket.count}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+
+        <div class="company-bento-tile company-bento-list">
+          <p class="company-bento-label">{t("page.graph.list")}</p>
+          <ol class="company-vac">
+            {
+              companyEntries.map((entry) => (
+                <li>
+                  <a href={href(lang, `vacancy/${entry.data.id}/`)}>{entry.data.title}</a>
+                  <span class="company-vac-meta">
+                    <time datetime={entry.data.published}>{snapshotDate(lang, entry.data.published)}</time>
+                    {' · '}
+                    {cityLabel(lang, entry.data.city)}
+                    {' · '}
+                    {roleHref(entry.data.role) ? (
+                      <a href={roleHref(entry.data.role) as string}>{roleLabel(lang, entry.data.role)}</a>
+                    ) : (
+                      roleLabel(lang, entry.data.role)
+                    )}
+                    {' · '}
+                    {forkLabel(entry.data)}
+                  </span>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+      </div>
     </section>
 
     {
@@ -342,6 +467,7 @@ const jsonLd = [
         <section>
           <h2>{t(mix.title)}</h2>
           {mix.groups.length ? (
+            <div class="table-scroll">
             <table>
               <thead>
                 <tr>
@@ -372,6 +498,7 @@ const jsonLd = [
                 ))}
               </tbody>
             </table>
+            </div>
           ) : (
             <p class="company-note">{t("page.mix.empty")}</p>
           )}
@@ -418,18 +545,176 @@ const jsonLd = [
   </svg>
 
   <style>
-    .company-vac {
+    /* Bento-карточка раздела «Вакансии»: граф слева во всю высоту, справа
+       легенда ролей и свежесть, снизу — список словами. Плитка лежит на
+       поверхности карточки, поэтому зазоры сетки не просвечивают страницу. */
+    .company-bento {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      grid-template-areas:
+        "graph roles"
+        "graph when"
+        "list list";
+      gap: var(--space-2);
+      margin: var(--space-4) 0 var(--space-6);
+      padding: var(--space-2);
+      background: var(--card-background);
+      border: 1px solid var(--border-color);
+      border-radius: var(--card-radius);
+    }
+
+    .company-bento-tile {
+      min-width: 0;
+      padding: 10px 12px;
+      background: var(--background-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+    }
+
+    .company-bento-graph {
+      grid-area: graph;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+    }
+
+    .company-bento-roles {
+      grid-area: roles;
+    }
+
+    .company-bento-when {
+      grid-area: when;
+    }
+
+    .company-bento-list {
+      grid-area: list;
+    }
+
+    .company-bento-label {
+      margin: 0 0 8px;
+      font-size: 0.62rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* Подсказка прижата к нижней кромке графа: она объясняет подпись, а не
+       спорит с ней за первое место. */
+    .company-bento-hint {
+      margin: auto 0 0;
+      padding-top: var(--space-2);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .company-roles {
       list-style: none;
-      margin: 0 0 var(--space-6);
+      margin: 0;
       padding: 0;
       display: grid;
-      gap: var(--space-3);
+      gap: 2px;
+    }
+
+    .company-roles a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .company-role-row {
+      display: grid;
+      grid-template-columns: 8px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--space-2);
+      padding: 4px 0;
+      font-size: 0.85rem;
+    }
+
+    .company-roles a:hover .company-role-name {
+      color: var(--text-accent);
+      text-decoration: underline;
+    }
+
+    .company-role-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .company-role-name {
+      overflow: hidden;
+      color: var(--text-normal);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .company-role-n {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .company-when {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 4px;
+    }
+
+    .company-when li {
+      display: grid;
+      /* Подпись «30 дней и старше» длиннее остальных: колонка шире под неё,
+         иначе текст заезжает на дорожку. */
+      grid-template-columns: minmax(0, 6.8rem) minmax(0, 1fr) 1.6rem;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .company-when-label {
+      white-space: nowrap;
+    }
+
+    .company-when-track {
+      height: 6px;
+      overflow: hidden;
+      border-radius: var(--radius-full, 999px);
+      background: color-mix(in srgb, var(--text-muted) 16%, transparent);
+    }
+
+    .company-when-bar {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--data-cool);
+    }
+
+    /* Ноль — это ноль: пустой бакет остаётся дорожкой и честным «0», а не
+       исчезает из списка. */
+    .company-when-bar.is-empty {
+      background: transparent;
+    }
+
+    .company-when-n {
+      color: var(--text-normal);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .company-vac {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      columns: 2;
+      column-gap: var(--space-5);
     }
 
     .company-vac li {
       display: grid;
-      gap: var(--space-1);
-      padding-bottom: var(--space-3);
+      gap: 2px;
+      break-inside: avoid;
+      padding: var(--space-2) 0;
       border-bottom: 1px solid color-mix(in srgb, var(--border-color) 40%, transparent);
     }
 
@@ -489,6 +774,25 @@ const jsonLd = [
       color: var(--text-muted);
       text-align: right;
       font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 720px) {
+      .company-bento {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          "graph"
+          "roles"
+          "when"
+          "list";
+      }
+
+      .company-vac {
+        columns: 1;
+      }
+
+      .company-role-name {
+        white-space: normal;
+      }
     }
 
     @media (max-width: 640px) {

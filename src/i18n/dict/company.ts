@@ -97,6 +97,22 @@ const ru = {
   "page.jobs.title": "Вакансии",
   "page.jobs.note":
     "Все {count} вакансий работодателя, свежие сверху. Ссылка ведёт на карточку с полным описанием.",
+
+  // Bento-карточка раздела «Вакансии»: мини-граф ролей, легенда, свежесть и
+  // список. Ключи разведены по плиткам, а не по разметке.
+  "page.graph.label": "Карта вакансий",
+  "page.graph.title": "{company}: роли и вакансии",
+  "page.graph.summary":
+    "В центре — {company}, вокруг — {roles} и {count}. Каждая точка — вакансия со ссылкой на карточку; сектор и цвет — роль.",
+  "page.graph.hint": "Сектор — роль, точка — вакансия: наведение читает название, клик открывает карточку.",
+  "page.graph.roles": "Роли",
+  "page.graph.when": "Когда опубликованы",
+  "page.graph.when.d7": "0–6 дней",
+  "page.graph.when.d14": "7–13 дней",
+  "page.graph.when.d30": "14–29 дней",
+  "page.graph.when.older": "30 дней и старше",
+  "page.graph.list": "Все вакансии",
+
   "page.mix.role": "Роли",
   "page.mix.experience": "Опыт",
   "page.mix.city": "Города",
@@ -218,6 +234,20 @@ const en: Record<keyof typeof ru, string> = {
   "page.jobs.title": "Jobs",
   "page.jobs.note":
     "All {count} postings of this employer, newest first. A link opens the card with the full description.",
+
+  "page.graph.label": "Job map",
+  "page.graph.title": "{company}: roles and jobs",
+  "page.graph.summary":
+    "At the centre is {company}; around it {roles} and {count}. Every dot is a job that opens its card; the sector and colour mark the role.",
+  "page.graph.hint": "A sector is a role, a dot is a job: hover reads the title, a click opens the card.",
+  "page.graph.roles": "Roles",
+  "page.graph.when": "When posted",
+  "page.graph.when.d7": "0–6 days",
+  "page.graph.when.d14": "7–13 days",
+  "page.graph.when.d30": "14–29 days",
+  "page.graph.when.older": "30 days or older",
+  "page.graph.list": "All postings",
+
   "page.mix.role": "Roles",
   "page.mix.experience": "Experience",
   "page.mix.city": "Cities",
