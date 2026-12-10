@@ -98,6 +98,13 @@ const ru = {
   "page.jobs.note":
     "Все {count} вакансий работодателя, свежие сверху. Ссылка ведёт на карточку с полным описанием.",
 
+  // Вкладки разделов: подпись навигации и короткие имена двух разделов, у
+  // которых длинный заголовок панели («Внешний ориентир…», «Похожие
+  // работодатели»). Остальные вкладки берут заголовок своей панели.
+  "tabs.label": "Разделы работодателя",
+  "tab.bench": "Ориентир",
+  "tab.peers": "Похожие",
+
   // Bento-карточка раздела «Вакансии»: мини-граф ролей, легенда, свежесть и
   // список. Ключи разведены по плиткам, а не по разметке.
   "page.graph.label": "Карта вакансий",
@@ -234,6 +241,10 @@ const en: Record<keyof typeof ru, string> = {
   "page.jobs.title": "Jobs",
   "page.jobs.note":
     "All {count} postings of this employer, newest first. A link opens the card with the full description.",
+
+  "tabs.label": "Employer sections",
+  "tab.bench": "Benchmark",
+  "tab.peers": "Similar",
 
   "page.graph.label": "Job map",
   "page.graph.title": "{company}: roles and jobs",

@@ -348,20 +348,31 @@ const TABS = [
 </script>
 
 <style>
-  /* `.page` в колоночном body схлопывается к min-content без `width`: боковой
-     рейл разделов (200px) иначе выпихнул бы страницу за экран. 980 − 200 −
-     2rem зазора дают те же ~700px текста, что были при `max-width: 760px`,
-     поэтому мера строки описания не меняется. Раскладка вкладок живёт в
-     `SectionTabs.astro`, ширина нужна именно здесь. */
+  /* Страница на всю ширину окна: рейл разделов и панель делят экран, как на
+     `/eda/`. `width` обязателен — в колоночном body `.page` иначе
+     схлопывается к min-content, и рейл (200px) выпихнул бы страницу за экран.
+     Шапку (`h1`, лид) держит отдельное правило ниже. */
   .page.vacancy {
     width: 100%;
-    max-width: 980px;
+    max-width: none;
+    padding-inline: clamp(var(--space-5), 3vw, var(--space-10));
   }
 
-  /* Шапка остаётся читаемой колонкой: строка на 940px читается хуже, чем на 46rem. */
+  /* Шапка остаётся читаемой колонкой: строка на 1500px читается хуже, чем на 46rem. */
   .page.vacancy h1,
   .page.vacancy .page-lead {
     max-width: 46rem;
+  }
+
+  /* Объявление — до 15 КБ дословного текста работодателя. На всю ширину окна
+     это 150+ символов в строке, поэтому проза раздела остаётся в читаемой мере;
+     широкими на странице становятся контакты и карточка соседей, а не текст.
+     `overflow-wrap: anywhere` — для голых URL в «Провенансе»: строка
+     `https://khabarovsk.hh.ru/vacancy/139695811` не переносится по словам и
+     выносила документ в 413px при вьюпорте 390. */
+  .vacancy-description {
+    max-width: 46rem;
+    overflow-wrap: anywhere;
   }
 
   .vacancy-company {
@@ -371,7 +382,11 @@ const TABS = [
   }
   .vacancy-facts {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    /* Девять фактов и три колонки: ровно 3×3, без пустых ячеек. `auto-fit`
+       на полной ширине давал семь колонок, и вторая строка из двух фактов
+       показывала пять пустых ячеек цветом рамки — блок на пол-экрана. */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 46rem;
     gap: 1px;
     margin: 1.6rem 0;
     background: var(--border-color);
@@ -495,5 +510,13 @@ const TABS = [
   .contact-evidence {
     color: var(--text-muted);
     font-size: 0.8rem;
+  }
+
+  /* На телефоне три колонки фактов — по 116px: подпись «Опубликована» ломается
+     на два-три слова. Одна колонка читается, как и до полной ширины. */
+  @media (max-width: 640px) {
+    .vacancy-facts {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>

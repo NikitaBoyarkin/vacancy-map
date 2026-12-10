@@ -77,7 +77,10 @@ const { label, items, sticky = true } = Astro.props;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
     min-width: 0;
-    align-self: start;
+    /* Не `start`: sticky-меню ездит только внутри высоты родителя, а колонка,
+       которую оно не перерастает, — это ноль хода. Тянуть колонку на высоту
+       панели обязательно, иначе `position: sticky` на меню не делает ничего. */
+    align-self: stretch;
   }
 
   .section-tabs {
@@ -133,9 +136,14 @@ const { label, items, sticky = true } = Astro.props;
     border-left-color: var(--text-accent);
   }
 
-  /* Панель уезжает под липкую шапку при переходе по хешу. */
+  /* Панель уезжает под липкую шапку при переходе по хешу. Свой
+     `scroll-margin-top` здесь не нужен: глобальный `scroll-padding-top`
+     (`chrome.css`, nav + space-4) уже отступает от шапки, а второй отступ
+     складывался с ним — раздел вставал на 148px вместо 62. На узком экране
+     добавляется высота липкой полосы разделов (44px): без него первая строка
+     панели уходит под полосу. */
   .section-panel {
-    scroll-margin-top: calc(var(--nav-h) + var(--space-10));
+    scroll-margin-top: 0;
   }
 
   .section-panel > section:first-child h2 {
@@ -186,6 +194,38 @@ const { label, items, sticky = true } = Astro.props;
 
     .section-tab[aria-selected="true"] {
       border-bottom-color: var(--text-accent);
+    }
+
+    /* Полоса разделов липнет под шапкой: её высота — тот отступ, который нужен
+       панели, чтобы заголовок не спрятался под полосой. */
+    .section-panel {
+      scroll-margin-top: 44px;
+    }
+
+    /* Компания и вакансия: в левой колонке только меню. На узком экране
+       `.section-side` — отдельная строка сетки, и вложенный sticky упирается в
+       её высоту (то есть не липнет вовсе). Поэтому прилипает сам ряд, а меню
+       внутри становится обычным. Страницы с фильтрами в колонке (`/eda/`,
+       `/graph/`, `/vacancy/`) держат прежнее поведение: там меню не
+       единственный житель колонки, и высокий фильтр не должен прилипать. */
+    .page.company .section-side,
+    .page.vacancy .section-side {
+      position: sticky;
+      top: var(--nav-h);
+      z-index: var(--z-sticky);
+      margin-inline: calc(-1 * var(--space-5));
+      padding-inline: var(--space-5);
+      background: var(--background-primary);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .page.company .section-tabs,
+    .page.vacancy .section-tabs {
+      position: static;
+      margin-inline: 0;
+      padding-inline: 0;
+      background: transparent;
+      border-bottom: 0;
     }
   }
 

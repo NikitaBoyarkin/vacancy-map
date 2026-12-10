@@ -83,14 +83,18 @@ groups.forEach((group, groupIndex) => {
     return tabs.some((tab) => keyOf(tab) === id) ? id : keyOf(tabs[0]);
   };
 
-  const show = (id: string, focus = false) => {
+  /**
+   * `jump` — только для действия читателя (клик, стрелки), не для загрузки:
+   * клик по разделу обязан поставить его начало под липкую шапку, даже если
+   * страница ещё не прокручена. Отступ задаёт `scroll-margin-top` панели, а
+   * `block: "start"` без `smooth` — это прыжок, а не анимация (смена вкладки
+   * не должна ехать секунду; её и не видно, пока панель меняется).
+   */
+  const show = (id: string, focus = false, jump = false) => {
     activate(id, focus);
+    if (!jump) return;
     const panel = panels.find((item) => item.dataset.tabPanel === id);
-    // Если читатель ушёл вниз по длинной панели, смена вкладки должна вернуть
-    // его к началу новой, иначе он окажется в середине чужого текста.
-    if (panel && panel.getBoundingClientRect().top < 0) {
-      panel.scrollIntoView({ block: "start" });
-    }
+    panel?.scrollIntoView({ block: "start" });
   };
 
   activate(fromHash());
@@ -103,7 +107,7 @@ groups.forEach((group, groupIndex) => {
   tabs.forEach((tab, index) => {
     tab.addEventListener("click", (event) => {
       event.preventDefault();
-      show(keyOf(tab), true);
+      show(keyOf(tab), true, true);
       setHash(keyOf(tab));
     });
 
@@ -121,7 +125,7 @@ groups.forEach((group, groupIndex) => {
       if (next < 0) return;
 
       event.preventDefault();
-      show(keyOf(tabs[next]), true);
+      show(keyOf(tabs[next]), true, true);
       setHash(keyOf(tabs[next]));
     });
   });

@@ -16,6 +16,7 @@ import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import CompanyGraph from "../../components/CompanyGraph.astro";
+import SectionTabs from "../../components/SectionTabs.astro";
 import {
   buildCompanyGraph,
   roleInk,
@@ -272,10 +273,31 @@ const jsonLd = [
   organization(companyName, canonicalUrl(site, path)),
   breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
 ];
+
+/**
+ * Разделы страницы — те же вкладки, что на `/eda/`, `/changes/` и `/vacancy/<id>/`.
+ *
+ * Список и панели считаются от одних значений: `section-tabs.ts` при
+ * расхождении числа вкладок и панелей молча выключается, и страница остаётся
+ * рабочей — но без навигации. Поэтому «Ориентир» попадает в список ровно тогда,
+ * когда панель реально рендерится (бенчмарк есть в файле Levels.fyi).
+ * «Похожие» стоит всегда: у панели есть честное пустое состояние («похожих не
+ * нашлось»), и скрыть вкладку значило бы скрыть, что расчёт был.
+ * Порядок = порядок панелей в DOM: первая — «Вакансии», это ответ на вопрос,
+ * за которым открывают страницу работодателя.
+ */
+const TABS = [
+  { id: "jobs", label: t("page.jobs.title") },
+  ...(bench && benchRows.length > 0 ? [{ id: "bench", label: t("tab.bench") }] : []),
+  { id: "role", label: t("page.mix.role") },
+  { id: "experience", label: t("page.mix.experience") },
+  { id: "city", label: t("page.mix.city") },
+  { id: "peers", label: t("tab.peers") },
+];
 ---
 
 <Base title={title} description={description} path={path} ogType="article" {lang} {jsonLd}>
-  <main id="main" class="page company">
+  <main id="main" class="page page--wide company">
     <Breadcrumbs items={crumbs} {lang} />
     <a class="page-back" href={href(lang, "")}>
       <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
@@ -316,221 +338,237 @@ const jsonLd = [
 
     {company === "Без компании" && <p class="company-note">{t("page.note.noCompany")}</p>}
 
-    {
-      bench && benchRows.length > 0 && (
-        <section>
-          <h2>{t("bench.title")}</h2>
-          <p class="company-note">{t("bench.note")}</p>
-          {/* Как на `/role/`: широкая таблица скроллится внутри своей рамки, а
-              не растягивает документ — на 390 px она выносила вьюпорт в 398. */}
-          <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t("bench.head.role")}</th>
-                <th scope="col">{t("bench.head.comp")}</th>
-                <th scope="col">{t("bench.head.levels")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {benchRows.map((row) => (
-                <tr>
-                  <td>
-                    {t(FAMILY_KEYS[row.key])}
-                    {row.family.location
-                      ? t("bench.location", {
-                          location:
-                            lang === "ru"
-                              ? locationLabel(row.family.location)
-                              : row.family.location,
-                        })
-                      : ''}
-                  </td>
-                  <td>{formatComp(row.family.median, row.family.currency)}</td>
-                  <td>
-                    {row.family.levels.length > 0
-                      ? levelsLine(row.family)
-                      : t("bench.noLevels")}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-          <p class="company-note">
-            {t("bench.source.before")}
-            <a href={bench.url}>{benchmarks.source}</a>{t("bench.source.after", {
-              date: snapshotDate(lang, benchmarks.collected),
-            })}
-          </p>
-        </section>
-      )
-    }
+    {/*
+      Разделы — вкладками, как на `/eda/`, `/changes/` и `/vacancy/<id>/`.
+      «Вакансии» — первая: это ответ, за которым открывают страницу работодателя,
+      а не внешний ориентир. `id` панели и `data-tab-panel` обязаны совпадать:
+      скрипт ищет панель по ним, а `aria-controls` вкладки называет id.
+    */}
+    <SectionTabs label={t("tabs.label")} items={TABS}>
+      <div class="section-panel" id="jobs" data-tab-panel="jobs">
+        <section class="company-jobs">
+          <h2>{t("page.jobs.title")}</h2>
+          <p class="company-note">{t("page.jobs.note", { count: n })}</p>
 
-    <section class="company-jobs">
-      <h2>{t("page.jobs.title")}</h2>
-      <p class="company-note">{t("page.jobs.note", { count: n })}</p>
+          {/*
+            Bento-карточка: у каждой плитки своя работа. Граф отвечает «как устроен
+            найм», легенда — «какие роли и сколько», свежесть — «нанимают сейчас или
+            это старые объявления», список — «что именно, словами». Список не
+            убран: тридцать точек — навигация, а не текст объявлений.
+          */}
+          <div class="company-bento">
+            <figure class="company-bento-tile company-bento-graph">
+              <figcaption class="company-bento-label">{t("page.graph.label")}</figcaption>
+              <CompanyGraph
+                graph={graph}
+                {lang}
+                id="company-graph"
+                title={t("page.graph.title", { company: companyName })}
+                description={graphSummary}
+                roleHref={roleHref}
+              />
+              <p class="company-bento-hint">{t("page.graph.hint")}</p>
+            </figure>
 
-      {/*
-        Bento-карточка: у каждой плитки своя работа. Граф отвечает «как устроен
-        найм», легенда — «какие роли и сколько», свежесть — «нанимают сейчас или
-        это старые объявления», список — «что именно, словами». Список не
-        убран: тридцать точек — навигация, а не текст объявлений.
-      */}
-      <div class="company-bento">
-        <figure class="company-bento-tile company-bento-graph">
-          <figcaption class="company-bento-label">{t("page.graph.label")}</figcaption>
-          <CompanyGraph
-            graph={graph}
-            {lang}
-            id="company-graph"
-            title={t("page.graph.title", { company: companyName })}
-            description={graphSummary}
-            roleHref={roleHref}
-          />
-          <p class="company-bento-hint">{t("page.graph.hint")}</p>
-        </figure>
-
-        <div class="company-bento-tile company-bento-roles">
-          <p class="company-bento-label">{t("page.graph.roles")}</p>
-          <ul class="company-roles">
-            {
-              graph.roles.map((role) => {
-                const target = roleHref(role.role);
-                const row = (
-                  <span class="company-role-row">
-                    <span
-                      class="company-role-dot"
-                      style={`background:${roleInk(role.roleIndex)}`}
-                      aria-hidden="true"
-                    />
-                    <span class="company-role-name">{role.label}</span>
-                    <span class="company-role-n">{role.count}</span>
-                  </span>
-                );
-                return <li>{target ? <a href={target}>{row}</a> : row}</li>;
-              })
-            }
-          </ul>
-        </div>
-
-        <div class="company-bento-tile company-bento-when">
-          <p class="company-bento-label">{t("page.graph.when")}</p>
-          <ul class="company-when">
-            {
-              whenBuckets.map((bucket) => (
-                <li>
-                  <span class="company-when-label">{t(bucket.label)}</span>
-                  <span class="company-when-track" aria-hidden="true">
-                    <span
-                      class:list={["company-when-bar", { "is-empty": bucket.count === 0 }]}
-                      style={`width:${Math.round((bucket.count / whenMax) * 100)}%`}
-                    />
-                  </span>
-                  <span class="company-when-n">{bucket.count}</span>
-                </li>
-              ))
-            }
-          </ul>
-        </div>
-
-        <div class="company-bento-tile company-bento-list">
-          <p class="company-bento-label">{t("page.graph.list")}</p>
-          <ol class="company-vac">
-            {
-              companyEntries.map((entry) => (
-                <li>
-                  <a href={href(lang, `vacancy/${entry.data.id}/`)}>{entry.data.title}</a>
-                  <span class="company-vac-meta">
-                    <time datetime={entry.data.published}>{snapshotDate(lang, entry.data.published)}</time>
-                    {' · '}
-                    {cityLabel(lang, entry.data.city)}
-                    {' · '}
-                    {roleHref(entry.data.role) ? (
-                      <a href={roleHref(entry.data.role) as string}>{roleLabel(lang, entry.data.role)}</a>
-                    ) : (
-                      roleLabel(lang, entry.data.role)
-                    )}
-                    {' · '}
-                    {forkLabel(entry.data)}
-                  </span>
-                </li>
-              ))
-            }
-          </ol>
-        </div>
-      </div>
-    </section>
-
-    {
-      mixes.map((mix) => (
-        <section>
-          <h2>{t(mix.title)}</h2>
-          {mix.groups.length ? (
-            <div class="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{t(mix.head)}</th>
-                  <th scope="col">{t("table.vacancies")}</th>
-                  <th scope="col">{t("table.withSalary")}</th>
-                  <th scope="col">{t("table.median")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mix.groups.map((group) => (
-                  <tr>
-                    <td>
-                      {mix.key === "role" && roleHref(group.key) ? (
-                        <a href={roleHref(group.key) as string}>{roleLabel(lang, group.key)}</a>
-                      ) : mix.key === "role" ? (
-                        roleLabel(lang, group.key)
-                      ) : mix.key === "experience" ? (
-                        experienceLabel(lang, group.key)
-                      ) : (
-                        cityLabel(lang, group.key)
-                      )}
-                    </td>
-                    <td>{group.n}</td>
-                    <td>{group.withSalary}</td>
-                    <td>{moneyLabel(group.median)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div class="company-bento-tile company-bento-roles">
+              <p class="company-bento-label">{t("page.graph.roles")}</p>
+              <ul class="company-roles">
+                {
+                  graph.roles.map((role) => {
+                    const target = roleHref(role.role);
+                    const row = (
+                      <span class="company-role-row">
+                        <span
+                          class="company-role-dot"
+                          style={`background:${roleInk(role.roleIndex)}`}
+                          aria-hidden="true"
+                        />
+                        <span class="company-role-name">{role.label}</span>
+                        <span class="company-role-n">{role.count}</span>
+                      </span>
+                    );
+                    return <li>{target ? <a href={target}>{row}</a> : row}</li>;
+                  })
+                }
+              </ul>
             </div>
-          ) : (
-            <p class="company-note">{t("page.mix.empty")}</p>
-          )}
-        </section>
-      ))
-    }
 
-    <section>
-      <h2>{t("page.peers.title")}</h2>
-      <p class="company-note">{t("page.peers.note")}</p>
+            <div class="company-bento-tile company-bento-when">
+              <p class="company-bento-label">{t("page.graph.when")}</p>
+              <ul class="company-when">
+                {
+                  whenBuckets.map((bucket) => (
+                    <li>
+                      <span class="company-when-label">{t(bucket.label)}</span>
+                      <span class="company-when-track" aria-hidden="true">
+                        <span
+                          class:list={["company-when-bar", { "is-empty": bucket.count === 0 }]}
+                          style={`width:${Math.round((bucket.count / whenMax) * 100)}%`}
+                        />
+                      </span>
+                      <span class="company-when-n">{bucket.count}</span>
+                    </li>
+                  ))
+                }
+              </ul>
+            </div>
+
+            <div class="company-bento-tile company-bento-list">
+              <p class="company-bento-label">{t("page.graph.list")}</p>
+              <ol class="company-vac">
+                {
+                  companyEntries.map((entry) => (
+                    <li>
+                      <a href={href(lang, `vacancy/${entry.data.id}/`)}>{entry.data.title}</a>
+                      <span class="company-vac-meta">
+                        <time datetime={entry.data.published}>{snapshotDate(lang, entry.data.published)}</time>
+                        {' · '}
+                        {cityLabel(lang, entry.data.city)}
+                        {' · '}
+                        {roleHref(entry.data.role) ? (
+                          <a href={roleHref(entry.data.role) as string}>{roleLabel(lang, entry.data.role)}</a>
+                        ) : (
+                          roleLabel(lang, entry.data.role)
+                        )}
+                        {' · '}
+                        {forkLabel(entry.data)}
+                      </span>
+                    </li>
+                  ))
+                }
+              </ol>
+            </div>
+          </div>
+        </section>
+      </div>
+
       {
-        peers.length ? (
-          <ul class="company-peers">
-            {peers.map((peer) => (
-              <li>
-                <a href={href(lang, `company/${peer.slug}/`)}>{peer.company}</a>
-                <span>
-                  {t("page.peers.meta", {
-                    n: peer.n,
-                    shared: peer.shared,
-                    median: moneyLabel(peer.median),
-                    withSalary: peer.withSalary,
-                  })}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p class="company-note">{t("page.peers.empty")}</p>
+        bench && benchRows.length > 0 && (
+          <div class="section-panel" id="bench" data-tab-panel="bench">
+            <section>
+              <h2>{t("bench.title")}</h2>
+              <p class="company-note">{t("bench.note")}</p>
+              {/* Как на `/role/`: широкая таблица скроллится внутри своей рамки, а
+                  не растягивает документ — на 390 px она выносила вьюпорт в 398. */}
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t("bench.head.role")}</th>
+                      <th scope="col">{t("bench.head.comp")}</th>
+                      <th scope="col">{t("bench.head.levels")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {benchRows.map((row) => (
+                      <tr>
+                        <td>
+                          {t(FAMILY_KEYS[row.key])}
+                          {row.family.location
+                            ? t("bench.location", {
+                                location:
+                                  lang === "ru"
+                                    ? locationLabel(row.family.location)
+                                    : row.family.location,
+                              })
+                            : ''}
+                        </td>
+                        <td>{formatComp(row.family.median, row.family.currency)}</td>
+                        <td>
+                          {row.family.levels.length > 0
+                            ? levelsLine(row.family)
+                            : t("bench.noLevels")}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p class="company-note">
+                {t("bench.source.before")}
+                <a href={bench.url}>{benchmarks.source}</a>{t("bench.source.after", {
+                  date: snapshotDate(lang, benchmarks.collected),
+                })}
+              </p>
+            </section>
+          </div>
         )
       }
-    </section>
+
+      {
+        mixes.map((mix) => (
+          <div class="section-panel" id={mix.key} data-tab-panel={mix.key}>
+            <section>
+              <h2>{t(mix.title)}</h2>
+              {mix.groups.length ? (
+                <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t(mix.head)}</th>
+                      <th scope="col">{t("table.vacancies")}</th>
+                      <th scope="col">{t("table.withSalary")}</th>
+                      <th scope="col">{t("table.median")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {mix.groups.map((group) => (
+                      <tr>
+                        <td>
+                          {mix.key === "role" && roleHref(group.key) ? (
+                            <a href={roleHref(group.key) as string}>{roleLabel(lang, group.key)}</a>
+                          ) : mix.key === "role" ? (
+                            roleLabel(lang, group.key)
+                          ) : mix.key === "experience" ? (
+                            experienceLabel(lang, group.key)
+                          ) : (
+                            cityLabel(lang, group.key)
+                          )}
+                        </td>
+                        <td>{group.n}</td>
+                        <td>{group.withSalary}</td>
+                        <td>{moneyLabel(group.median)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                </div>
+              ) : (
+                <p class="company-note">{t("page.mix.empty")}</p>
+              )}
+            </section>
+          </div>
+        ))
+      }
+
+      <div class="section-panel" id="peers" data-tab-panel="peers">
+        <section>
+          <h2>{t("page.peers.title")}</h2>
+          <p class="company-note">{t("page.peers.note")}</p>
+          {
+            peers.length ? (
+              <ul class="company-peers">
+                {peers.map((peer) => (
+                  <li>
+                    <a href={href(lang, `company/${peer.slug}/`)}>{peer.company}</a>
+                    <span>
+                      {t("page.peers.meta", {
+                        n: peer.n,
+                        shared: peer.shared,
+                        median: moneyLabel(peer.median),
+                        withSalary: peer.withSalary,
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="company-note">{t("page.peers.empty")}</p>
+            )
+          }
+        </section>
+      </div>
+    </SectionTabs>
 
     <p>
       <a href={href(lang, "eda/")}>{t("page.footer.eda")}</a> ·{' '}
