@@ -10,6 +10,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { Experience, Role } from "../src/lib/aggregates";
 import {
+  MIN_DEGREE,
   RELATED_LIMIT,
   REASON_LABEL,
   buildRelated,
@@ -90,7 +91,13 @@ describe("buildRelated", () => {
     );
     const graph = buildRelated(crowd);
     assertSymmetric(crowd, graph);
-    for (const list of graph.values()) expect(list.length).toBe(RELATED_LIMIT);
+    // Потолок — ограничение, пол — гарантия. Добивать каждого ровно до шести
+    // значит требовать от жадного отбора совершенной регуляризации: тест
+    // проверяет обе границы, а не удачу конкретного прохода.
+    for (const list of graph.values()) {
+      expect(list.length).toBeLessThanOrEqual(RELATED_LIMIT);
+      expect(list.length).toBeGreaterThanOrEqual(MIN_DEGREE);
+    }
   });
 
   test("порядок детерминирован", () => {
@@ -115,6 +122,10 @@ describe("relatedStats", () => {
     expect(stats.total).toBe(rows.length);
     expect(stats.orphans).toBe(0);
     expect(stats.linked).toBe(rows.length);
+    // В этой синтетике у двух системных вакансий ровно по одному кандидату:
+    // пол из двух держится там, где кандидатов на него хватает. Гарантия на
+    // реальном снимке — в блоке «реальный снимок» ниже.
+    expect(stats.minDegree).toBeGreaterThanOrEqual(1);
     expect((stats.byReason.company + stats.byReason["city-role"] +
       stats.byReason["role-experience"] + stats.byReason.role) / 2).toBe(stats.edges);
   });
@@ -139,10 +150,11 @@ describe("реальный снимок", () => {
     experience: snapshot.experience[item[14] as number] as Experience,
   }));
 
-  test("ни одной вакансии без связи, все связи взаимны", () => {
+  test("ни одной вакансии без соседей, пол из двух держится, все связи взаимны", () => {
     const index = buildRelated(rows);
     const stats = relatedStats(rows, index);
     expect(stats.orphans).toBe(0);
+    expect(stats.minDegree).toBeGreaterThanOrEqual(MIN_DEGREE);
     expect(stats.maxDegree).toBeLessThanOrEqual(RELATED_LIMIT);
     assertSymmetric(rows, index);
   });

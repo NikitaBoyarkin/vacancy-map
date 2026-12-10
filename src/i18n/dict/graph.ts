@@ -32,9 +32,10 @@ const ru = {
 
   "links.title": "Как связаны вакансии",
   "links.lead":
-    "Латеральная связь — блок «Похожие» на странице вакансии. Причина связи не угадывается, а берётся из данных снимка: та же компания, тот же город и роль, та же роль и опыт, та же роль. Связь двусторонняя по построению: если A показывает B, то B показывает A — иначе половина ссылок вела бы в одну сторону.",
+    "Латеральная связь — блок «Похожие» на странице вакансии. Причина связи не угадывается, а берётся из данных снимка: та же компания, тот же город и роль, та же роль и опыт, та же роль. Связь двусторонняя по построению: если A показывает B, то B показывает A — иначе половина ссылок вела бы в одну сторону. Два соседа — нижняя граница, а не украшение: вакансия, связанная только со своей ролью, — это лист без продолжения, а не заметка базы знаний.",
   "links.linked": "вакансий со связью",
   "links.orphans": "без латеральной связи",
+  "links.minDegree": "связей у вакансии, минимум",
   "links.medianDegree": "связей у вакансии, медиана",
   "links.withoutCompany": "без страницы компании",
   "links.note":
@@ -54,21 +55,22 @@ const ru = {
 
   "vacancies.title": "Все вакансии снимка",
   "vacancies.lead":
-    "{n} листьев в пяти секторах: площадь сектора пропорциональна числу вакансий, цвет — роли. Внутри сектора вакансии идут кольцами, от большей вилки к меньшей. Наведите на точку, чтобы увидеть название, компанию, город и вилку; клик открывает страницу вакансии. Поиск ищет и по названию, и по компании, а Enter переходит по совпадениям. Фильтр ролей гасит роль вместе со всеми её вакансиями — не только хаб.",
+    "{n} листьев в пяти секторах: площадь сектора пропорциональна числу вакансий, цвет — роли. Внутри сектора вакансии идут кольцами, от большей вилки к меньшей. Пунктир между листьями — та же связь, что в блоке «Похожие»: у каждой вакансии не меньше двух соседей внутри своей роли, поэтому лист связан не только с хабом роли. Наведите на точку, чтобы увидеть название, компанию, город и вилку; клик открывает страницу вакансии. Поиск ищет и по названию, и по компании, а Enter переходит по совпадениям. Фильтр ролей гасит роль вместе со всеми её вакансиями — не только хаб.",
   "vacancies.graphTitle": "Граф всех вакансий снимка",
-  "vacancies.graphDescription": "Вакансии снимка, сгруппированные по ролям: цвет и сектор — роль.",
+  "vacancies.graphDescription":
+    "Вакансии снимка, сгруппированные по ролям: цвет и сектор — роль, пунктир — связь с похожими вакансиями.",
   "vacancies.searchPlaceholder": "Найти вакансию, компанию или город…",
 
   "read.title": "Как читать граф",
   "read.node": "Узел — заметка: вакансия, роль, город или компания. Клик открывает её страницу.",
   "read.edge": "Рёбро — связь, а не сходство: оно либо иерархическое, либо посчитано по вакансиям.",
   "read.marketOnly":
-    "Рыночный граф не содержит вакансий: там вакансия — не узел, а голос за связь между компанией, городом и ролью. Связи самих вакансий — во вкладке «Вакансии» (роль) и в блоке «Похожие» на странице вакансии (причина и соседи).",
+    "Рыночный граф не содержит вакансий: там вакансия — не узел, а голос за связь между компанией, городом и ролью. Связи самих вакансий — во вкладке «Вакансии»: у каждой вакансии минимум два соседа-вакансии внутри её роли, а причина связи та же, что в блоке «Похожие» на странице вакансии.",
   "read.filters":
     "Фильтры стоят в левой колонке рядом с разделами и меняются вместе с вкладкой. Они сгруппированы по осям: галочка на «Городах» убирает все города, галочка на «Москве» — только Москву и её рёбра. Число рядом — вакансии хаба, а «скрыто N» на кнопке — сколько узлов погашено.",
   "read.focus":
     "«Фокус» подсвечивает узел и его соседей при наведении: на плотном секторе это отвечает, с чем именно связана компания или город.",
-  "read.signals": "«Связи по вакансиям» убирает латеральный пунктир и оставляет только иерархию.",
+  "read.signals": "«Связи по вакансиям» убирает латеральный пунктир и оставляет только иерархию: хаб роли и его листья.",
   "read.index": "Индекс под графом — те же ссылки без JavaScript и без зума.",
 
   "hubs.title": "Хабы рынка",
@@ -80,7 +82,7 @@ const ru = {
   "hubs.changes": "что пришло и ушло между снимками.",
 
   "page.note":
-    "Граф собирается на сборке из коллекции вакансий. Связи не выдуманы: латеральное ребро существует, только если у компании или города есть вакансия в этой роли. Метод и ограничения снимка — на странице ",
+    "Граф собирается на сборке из коллекции вакансий. Связи не выдуманы: на рынке латеральное ребро существует, только если у компании или города есть вакансия в этой роли, а у вакансии — только если у двух заметок совпал признак из блока «Похожие». Метод и ограничения снимка — на странице ",
   "page.noteLink": "«Метод»",
   "page.noteTail": ".",
 
@@ -147,9 +149,10 @@ const en: Record<keyof typeof ru, string> = {
 
   "links.title": "How jobs connect",
   "links.lead":
-    "A lateral link is the “Similar” block on a job page. The reason for a link is not guessed — it comes from the snapshot: the same company, the same city and role, the same role and experience, the same role. The link is reciprocal by construction: if A shows B, then B shows A, otherwise half the links would point one way.",
+    "A lateral link is the “Similar” block on a job page. The reason for a link is not guessed — it comes from the snapshot: the same company, the same city and role, the same role and experience, the same role. The link is reciprocal by construction: if A shows B, then B shows A, otherwise half the links would point one way. Two neighbours is a floor, not a decoration: a job linked only to its role is a leaf without a continuation, not a knowledge-base note.",
   "links.linked": "jobs with a link",
   "links.orphans": "without a lateral link",
+  "links.minDegree": "links per job, minimum",
   "links.medianDegree": "links per job, median",
   "links.withoutCompany": "without a company page",
   "links.note":
@@ -169,21 +172,22 @@ const en: Record<keyof typeof ru, string> = {
 
   "vacancies.title": "Every job in the snapshot",
   "vacancies.lead":
-    "{n} leaves in five sectors: the area of a sector is proportional to the number of jobs, the colour is the role. Inside a sector jobs go in rings, from the higher range to the lower. Hover a dot to see the title, the company, the city and the range; a click opens the job page. Search looks at the title and at the company, and Enter walks the matches. The role filter dims a role together with all its jobs — not just the hub.",
+    "{n} leaves in five sectors: the area of a sector is proportional to the number of jobs, the colour is the role. Inside a sector jobs go in rings, from the higher range to the lower. A dashed line between leaves is the same link as in the “Similar” block: every job has at least two neighbours inside its role, so a leaf is linked not only to the role hub. Hover a dot to see the title, the company, the city and the range; a click opens the job page. Search looks at the title and at the company, and Enter walks the matches. The role filter dims a role together with all its jobs — not just the hub.",
   "vacancies.graphTitle": "Graph of every job in the snapshot",
-  "vacancies.graphDescription": "The snapshot's jobs grouped by role: colour and sector are the role.",
+  "vacancies.graphDescription":
+    "The snapshot's jobs grouped by role: colour and sector are the role, the dashes link a job to similar ones.",
   "vacancies.searchPlaceholder": "Search a job, company or city…",
 
   "read.title": "How to read the graph",
   "read.node": "A node is a note: a job, a role, a city or a company. A click opens its page.",
   "read.edge": "An edge is a link, not a similarity: it is either hierarchical or counted from jobs.",
   "read.marketOnly":
-    "The market graph holds no jobs: there a job is not a node but a vote for a link between a company, a city and a role. The links of the jobs themselves are in the “Jobs” tab (role) and in the “Similar” block on a job page (reason and neighbours).",
+    "The market graph holds no jobs: there a job is not a node but a vote for a link between a company, a city and a role. The links of the jobs themselves are in the “Jobs” tab: every job has at least two job neighbours inside its role, and the reason is the same as in the “Similar” block on a job page.",
   "read.filters":
     "The filters sit in the left column next to the sections and switch with the tab. They are grouped by axis: a checkbox on “Cities” removes every city, a checkbox on “Moscow” only Moscow and its edges. The number next to a value is the hub's jobs, and “N hidden” on the button is how many nodes are dimmed.",
   "read.focus":
     "“Focus” highlights a node and its neighbours on hover: on a dense sector it answers what exactly a company or a city is linked to.",
-  "read.signals": "“Links from jobs” removes the lateral dashes and leaves only the hierarchy.",
+  "read.signals": "“Links from jobs” removes the lateral dashes and leaves only the hierarchy: the role hub and its leaves.",
   "read.index": "The index under the graph is the same links without JavaScript and without zoom.",
 
   "hubs.title": "Market hubs",
@@ -195,7 +199,7 @@ const en: Record<keyof typeof ru, string> = {
   "hubs.changes": "what came and what left between snapshots.",
 
   "page.note":
-    "The graph is built at build time from the vacancy collection. No link is invented: a lateral edge exists only when a company or a city has a job in that role. The method and the limitations of the snapshot are on the ",
+    "The graph is built at build time from the vacancy collection. No link is invented: on the market a lateral edge exists only when a company or a city has a job in that role, and on a job only when two notes share a feature from the “Similar” block. The method and the limitations of the snapshot are on the ",
   "page.noteLink": "“Method”",
   "page.noteTail": " page.",
 

@@ -6,6 +6,7 @@
  * дублей, а раскладка детерминирована и не выходит за мир.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { cityIndex, companyIndex, uniqueSlugs } from "../src/lib/aggregates";
 import { layoutMarket, layoutVacancies } from "../src/lib/graph-layout";
 import {
@@ -106,18 +107,79 @@ describe("buildVacancyGraph", () => {
     expect(roles.map((node) => node.group).sort()).toEqual([...new Set(rows.map((r) => r.role))].sort());
   });
 
-  test("каждая вакансия — узел с адресом и ровно одним ребром к своей роли", () => {
+  test("у вакансии есть хаб роли и соседи-вакансии, а не одно ребро", () => {
     const vacancies = graph.nodes.filter((node) => node.kind === "vacancy");
     expect(vacancies).toHaveLength(rows.length);
+    const rolePeers = (role: string) => rows.filter((item) => item.role === role).length - 1;
     for (const row of rows) {
       const node = graph.nodes.find((item) => item.id === `vacancy:${row.id}`);
       expect(node?.url).toBe(`vacancy/${row.id}/`);
       expect(node?.group).toBe(row.role);
-      const edges = graph.links.filter((link) => link.source === `vacancy:${row.id}`);
-      expect(edges).toHaveLength(1);
-      expect(edges[0].target).toBe(`role:${row.role}`);
+      const own = graph.links.filter(
+        (link) => link.source === `vacancy:${row.id}` || link.target === `vacancy:${row.id}`,
+      );
+      // Роль — иерархия, соседи — латеральные рёбра. Роль из одной вакансии
+      // соседей не имеет, поэтому обещанный пол — min(два, сколько есть).
+      const hub = own.filter((link) => link.type === "member");
+      expect(hub).toHaveLength(1);
+      expect(own.filter((link) => link.type === "signal")).toHaveLength(
+        Math.min(2, rolePeers(row.role)),
+      );
     }
     assertGraphHealth(graph.nodes, graph.links);
+  });
+});
+
+describe("соседи вакансий в графе", () => {
+  /** Пять вакансий одной роли — минимум, на котором пол из двух проверяем. */
+  const cluster = Array.from({ length: 5 }, (_, i) =>
+    row({
+      id: 300 + i,
+      role: "данные",
+      company: `К${i}`,
+      city: i % 2 ? "Москва" : "Казань",
+      mid: 100000 + i * 10000,
+    }),
+  );
+  const graph = buildVacancyGraph({ rows: cluster, roleSlugs });
+
+  test("у каждой вакансии ровно два соседа, и связь взаимна", () => {
+    const key = (link: { source: string; target: string }) =>
+      [link.source, link.target].sort().join("\u0000");
+    for (const item of cluster) {
+      const own = graph.links.filter(
+        (link) => link.source === `vacancy:${item.id}` || link.target === `vacancy:${item.id}`,
+      );
+      const siblings = own.filter((link) => link.type === "signal");
+      expect(siblings).toHaveLength(2);
+      for (const link of siblings) {
+        const other = link.source === `vacancy:${item.id}` ? link.target : link.source;
+        // Ребро одно и то же с обеих сторон: пара, а не две направленные
+        // ссылки. Поэтому сосед видит эту связь в своём списке.
+        const onOther = graph.links.filter(
+          (item) => item.source === other || item.target === other,
+        );
+        expect(onOther.some((back) => key(back) === key(link))).toBe(true);
+      }
+    }
+  });
+
+  test("сосед — вакансия той же роли: сектор графа не пересекается хордой", () => {
+    for (const link of graph.links.filter((item) => item.type === "signal")) {
+      const roleOf = (id: string) => graph.nodes.find((node) => node.id === id)?.group;
+      expect(roleOf(link.target)).toBe(roleOf(link.source));
+    }
+  });
+
+  test("латеральные рёбра не дублируются и не висят на хабе", () => {
+    const keys = new Set<string>();
+    for (const link of graph.links.filter((item) => item.type === "signal")) {
+      expect(link.source.startsWith("vacancy:")).toBe(true);
+      expect(link.target.startsWith("vacancy:")).toBe(true);
+      const key = [link.source, link.target].sort().join("\u0000");
+      expect(keys.has(key)).toBe(false);
+      keys.add(key);
+    }
   });
 });
 
@@ -173,5 +235,61 @@ describe("layoutMarket", () => {
     expect(laid.nodes.map((node) => [node.id, node.x, node.y])).toEqual(
       again.nodes.map((node) => [node.id, node.x, node.y]),
     );
+  });
+});
+
+describe("реальный снимок", () => {
+  const snapshot = JSON.parse(
+    readFileSync(new URL("../public/assets/vacancies.json", import.meta.url), "utf8"),
+  ) as {
+    roles: string[];
+    experience: string[];
+    cities: [string, ...unknown[]][];
+    vacancies: [number, string, number, number, number, string, ...unknown[]][];
+  };
+  const snapshotRows: VacancyRow[] = snapshot.vacancies.map((item) => ({
+    id: item[0],
+    title: item[1],
+    company: (item[5] ?? "").trim(),
+    city: snapshot.cities[item[2]][0],
+    role: snapshot.roles[item[13] as number] as VacancyRow["role"],
+    grade: null,
+    experience: snapshot.experience[item[14] as number] as VacancyRow["experience"],
+    workplace: "офис",
+    salaryFrom: null,
+    salaryTo: null,
+    mid: (item[8] as number | null) ?? null,
+    currency: "RUR",
+    gross: null,
+    published: "2026-11-20",
+  }));
+  const graph = buildVacancyGraph({ rows: snapshotRows, roleSlugs });
+
+  test("у каждой вакансии минимум два соседа-вакансии и хаб роли", () => {
+    for (const row of snapshotRows) {
+      const own = graph.links.filter(
+        (link) => link.source === `vacancy:${row.id}` || link.target === `vacancy:${row.id}`,
+      );
+      expect(own.filter((link) => link.type === "member")).toHaveLength(1);
+      expect(own.filter((link) => link.type === "signal").length).toBeGreaterThanOrEqual(2);
+    }
+    assertGraphHealth(graph.nodes, graph.links);
+  });
+
+  test("сосед всегда из своей роли, ребро одно на пару и общее для обоих", () => {
+    const roleOf = new Map(graph.nodes.map((node) => [node.id, node.group]));
+    const keys = new Set<string>();
+    for (const link of graph.links.filter((item) => item.type === "signal")) {
+      expect(roleOf.get(link.source)).toBe(roleOf.get(link.target));
+      const key = [link.source, link.target].sort().join("\u0000");
+      expect(keys.has(key)).toBe(false);
+      keys.add(key);
+      // Одно ребро на пару: оно и есть взаимность графа. Второй линии с
+      // обратными концами быть не должно — иначе дубль на картинке.
+      const reversed = graph.links.filter(
+        (item) => item.type === "signal" && item.source === link.target && item.target === link.source,
+      );
+      expect(reversed).toHaveLength(0);
+    }
   });
 });

@@ -23,6 +23,11 @@
   (сколько строк, куда уходит стрелка), разметка — `refreshSuggestions` в `map.ts`.
 - Числа снимка в прозе страниц, `jsonLd` в `<Base>`, ручная правка блока цифр README —
   их ловят `tests/test_claims_freshness.py`, `tests/test_schema.py`, `tests/test_readme_stats.py`.
+- Связи вакансий — инвариант, а не оформление: причина связи берётся из данных, ребро одно
+  на пару (взаимное по построению), у вакансии минимум `MIN_DEGREE` соседей, потолок
+  `RELATED_LIMIT`. Один индекс соседей (`src/lib/related.ts`) кормит и блок «Похожие»,
+  и граф `/graph/` (`buildVacancyGraph`), поэтому «упростить» один из них нельзя.
+  Держат `tests/related.test.ts` и `tests/vacancy-graph.test.ts` на реальном снимке.
 - Блок `<!-- description:start -->…<!-- description:end -->` в теле заметки — машинный:
   его пишет `scripts/vacancy-notes.ts` из `data/descriptions/<снимок>.json`, а `notes:check`
   сверяет. Правка текста объявления руками = переписанное объявление работодателя.

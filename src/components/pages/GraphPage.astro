@@ -93,6 +93,12 @@ function vacancyMetaOf(id: number): string | undefined {
   return parts.filter(Boolean).join(" · ");
 }
 
+/** Латеральные связи «Похожие»: те же данные, что на странице вакансии.
+ *  Считаются до графа: граф вакансий берёт из индекса соседей, а не
+ *  пересчитывает их своим способом — иначе картинка и блок разошлись бы. */
+const relatedIndex = buildRelated(rows);
+const relStats = relatedStats(rows, relatedIndex);
+
 const market = localizeGraph(
   layoutMarket(buildMarketGraph({ rows, companies, cities, roleSlugs }), {
     width: marketWorld.w,
@@ -102,7 +108,7 @@ const market = localizeGraph(
 );
 
 const vacancies = localizeGraph(
-  layoutVacancies(buildVacancyGraph({ rows, roleSlugs }), {
+  layoutVacancies(buildVacancyGraph({ rows, roleSlugs, related: relatedIndex }), {
     width: vacancyWorld.w,
     height: vacancyWorld.h,
   }),
@@ -113,9 +119,6 @@ const vacancies = localizeGraph(
 const roleCounts = new Map<string, number>();
 for (const row of rows) roleCounts.set(row.role, (roleCounts.get(row.role) ?? 0) + 1);
 
-/** Латеральные связи «Похожие»: те же данные, что на странице вакансии. */
-const relatedIndex = buildRelated(rows);
-const relStats = relatedStats(rows, relatedIndex);
 const companyHubs = new Set(companies.map((item) => item.company));
 // `"Без компании"` — не текст для читателя, а ключ группировки из
 // `companyIndex()`: пустое поле работодателя подписано этой заглушкой. На
@@ -203,6 +206,7 @@ const jsonLd = [
       <div class="card-grid">
         <div class="card-cell"><b>{relStats.linked}</b><span>{t("links.linked")}</span></div>
         <div class="card-cell"><b>{relStats.orphans}</b><span>{t("links.orphans")}</span></div>
+        <div class="card-cell"><b>{relStats.minDegree}</b><span>{t("links.minDegree")}</span></div>
         <div class="card-cell"><b>{relStats.medianDegree}</b><span>{t("links.medianDegree")}</span></div>
         <div class="card-cell"><b>{withoutCompanyHub}</b><span>{t("links.withoutCompany")}</span></div>
       </div>
@@ -330,6 +334,12 @@ const jsonLd = [
 
   .graph-links {
     margin-top: var(--space-8);
+  }
+
+  /* Пять карточек в ряд: общая сетка на 220px давала четыре и одинокую
+     пятую, которая читалась как сбой вёрстки. */
+  .graph-links .card-grid {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   }
 
   .graph-links h2 {
