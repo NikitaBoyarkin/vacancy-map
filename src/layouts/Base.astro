@@ -5,6 +5,7 @@ import "../styles/app.css";
 import "../styles/shell.css";
 import SiteNav from "../components/SiteNav.astro";
 import SiteSidebar from "../components/SiteSidebar.astro";
+import OutboundLinks from "../components/OutboundLinks.astro";
 import { snapshotDate, stats } from "../lib/site";
 import { dataset } from "../lib/schema";
 import { canonicalUrl, href, langFromPath, type Lang } from "../i18n/lang";
@@ -221,6 +222,11 @@ const blocks = Array.isArray(jsonLd)
             <span>
               <a href={href(lang, "about/")}>{t("footer.method")}</a>
             </span>
+            {/* Нижние кнопки — последняя строка подвала: сообщество, портфолио и
+                Telegram те же, что внизу бокового меню, и живут они в одном
+                компоненте. Строка о данных остаётся мелким шрифтом над ними:
+                уходить с сайта — действие, а не сноска. */}
+            <OutboundLinks lang={lang} variant="footer" />
           </div>
         </footer>
       )

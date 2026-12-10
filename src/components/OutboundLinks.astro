@@ -1,0 +1,186 @@
+---
+/**
+ * Ссылки автора за пределы карты: сообщество, портфолио и личный Telegram.
+ *
+ * Почему компонент, а не две копии разметки: те же три адреса стоят внизу
+ * бокового меню и в подвале страницы. Две копии разъехались бы на первой же
+ * правке — как разошлись бы и подписи, держи их в разметке вместо словаря.
+ *
+ * Правила:
+ *
+ * 1. **Адреса — литералы модуля.** `set:html` с иконками безопасен по той же
+ *    причине, что и в меню разделов: это фиксированный список путей, а не
+ *    пользовательский ввод.
+ * 2. **Новая вкладка объявлена словами.** `target="_blank"` без пояснения
+ *    оставляет человека без предупреждения; текст в `visually-hidden`
+ *    говорит об этом скринридеру и не отнимает места у подписи.
+ * 3. **Telegram — акцент, остальные — тихие.** Один адрес здесь действие
+ *    («написать»), два других — «посмотреть». Три одинаковые кнопки заставили
+ *    бы читать все три, чтобы найти ту, ради которой меню открыли.
+ * 4. **Один адрес на сайт, а не на страницу.** «Портфолио» ведёт на корень
+ *    сайта-портфолио: у него свой переключатель языка и своя навигация, и
+ *    угадывать за читателя, какую из его страниц открыть, незачем.
+ */
+import { binder } from "../i18n/t";
+import { chrome } from "../i18n/dict/chrome";
+import type { Lang } from "../i18n/lang";
+
+interface Props {
+  lang: Lang;
+  /** `drawer` — кнопки внизу бокового меню, `footer` — строка в подвале. */
+  variant?: "drawer" | "footer";
+}
+
+const { lang, variant = "drawer" } = Astro.props;
+const t = binder(lang, chrome);
+
+/** 24×24, штриховые, в духе `.icon` из `app.css` (stroke 1.8, round caps). */
+const ICONS = {
+  community:
+    '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
+  portfolio:
+    '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  telegram: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+} as const;
+
+const LINKS = [
+  { key: "community", href: "https://t.me/nbxplay", label: t("out.community") },
+  { key: "portfolio", href: "https://nikitaboyarkin.github.io/", label: t("out.portfolio") },
+  { key: "telegram", href: "https://t.me/lofinibo", label: t("out.telegram") },
+] as const;
+---
+
+<nav class:list={["outbound", `is-${variant}`]} aria-label={t("out.label")}>
+  {variant === "drawer" && <span class="outbound-title">{t("out.title")}</span>}
+  <ul>
+    {
+      LINKS.map((link) => (
+        <li>
+          <a
+            class:list={["outbound-link", `is-${link.key}`]}
+            href={link.href}
+            target="_blank"
+            rel="noopener"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" set:html={ICONS[link.key]} />
+            <span>{link.label}</span>
+            <span class="visually-hidden">{t("out.newTab")}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<style>
+  .outbound ul {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .outbound-title {
+    display: block;
+    margin-bottom: var(--space-2);
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* Панель: блок сам держит воздух над собой (`margin-top: auto`), поэтому
+     нижняя связка — ссылки автора, язык, подпись снимка — прижата к низу, а не
+     висит сразу под последним разделом. Тот же зазор, что был у подписи в
+     `shell.css` до этого блока. */
+  .is-drawer {
+    margin-top: auto;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border-color);
+  }
+
+  .is-drawer .outbound-link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    text-decoration: none;
+    background: var(--background-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    transition:
+      color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease,
+      background-color var(--dur-fast) ease,
+      transform var(--dur-fast) var(--ease-out);
+  }
+
+  .is-drawer .outbound-link:hover {
+    color: var(--text-normal);
+    border-color: var(--text-accent);
+  }
+
+  .is-drawer .outbound-link:hover .icon {
+    color: var(--text-accent);
+  }
+
+  .is-drawer .outbound-link:active {
+    transform: scale(0.99);
+  }
+
+  /* Акцент — тонировка, а не заливка: `--text-accent` (#ff8569) под белым
+     текстом даёт контраст ниже AA, а тонированный фон с обычным цветом текста
+     выделяет кнопку, ничего не нарушая. */
+  .is-drawer .is-telegram {
+    color: var(--text-normal);
+    background: color-mix(in srgb, var(--text-accent) 16%, var(--background-tertiary));
+    border-color: color-mix(in srgb, var(--text-accent) 40%, var(--border-color));
+  }
+
+  .is-drawer .is-telegram .icon {
+    color: var(--text-accent);
+  }
+
+  /* Подвал: строка ссылок над подписью правообладателя. `flex-basis: 100%`
+     уводит её на свою строку — `.site-footer-inner` раскладывает две подписи
+     `space-between`, и третьим элементом в той же строке ссылки прилипли бы к
+     середине. */
+  .is-footer {
+    flex-basis: 100%;
+  }
+
+  .is-footer ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .is-footer .outbound-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    text-decoration: none;
+    transition: color var(--dur-fast) ease;
+  }
+
+  .is-footer .outbound-link:hover {
+    color: var(--text-accent);
+  }
+
+  .is-footer .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  @media (forced-colors: active) {
+    .is-drawer .outbound-link {
+      border-color: CanvasText;
+    }
+  }
+</style>

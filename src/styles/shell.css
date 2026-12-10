@@ -247,12 +247,13 @@ html[data-sidebar="open"] .site-sidebar-scrim {
 }
 
 /* Снимок в подвале панели: панель называет, о каком рынке меню, а не только
-   куда идти. `margin-top: auto` прижимает подпись к низу, иначе она висит
-   сразу под последним пунктом и читается как ещё один пункт. */
+   куда идти. Прижимает нижнюю связку к низу теперь блок ссылок автора
+   (`margin-top: auto` в `OutboundLinks`), поэтому здесь только зазор: иначе
+   два `auto` поделили бы пустоту пополам и между кнопками и подписью выросла
+   бы дыра. */
 .site-sidebar-foot {
-  margin-top: auto;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border-color);
+  margin-top: var(--space-3);
+  border-top: 0;
   color: var(--text-muted);
   font-size: 0.75rem;
   line-height: 1.5;

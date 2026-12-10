@@ -46,6 +46,13 @@ const ru = {
   "lang.toRu": "Читать эту страницу по-русски",
   "lang.current": "Текущий язык",
 
+  "out.label": "Ссылки автора",
+  "out.title": "Автор",
+  "out.community": "Комьюнити",
+  "out.portfolio": "Портфолио",
+  "out.telegram": "Написать в Telegram",
+  "out.newTab": "(откроется в новой вкладке)",
+
   "crumbs.label": "Хлебные крошки",
 
   "skip.link": "К содержимому",
@@ -94,6 +101,13 @@ const en: Record<keyof typeof ru, string> = {
   "lang.toEn": "Read this page in English",
   "lang.toRu": "Read this page in Russian",
   "lang.current": "Current language",
+
+  "out.label": "Author links",
+  "out.title": "Author",
+  "out.community": "Community",
+  "out.portfolio": "Portfolio",
+  "out.telegram": "Message on Telegram",
+  "out.newTab": "(opens in a new tab)",
 
   "crumbs.label": "Breadcrumbs",
 

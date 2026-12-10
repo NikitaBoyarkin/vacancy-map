@@ -22,12 +22,16 @@
  *    работает, а поисковик видит связь двух версий страницы. Ведёт он на ту же
  *    страницу, а не на главную: читатель, стоящий на вакансии, после смены
  *    языка обязан остаться на ней.
+ * 5. **Ссылки автора — отдельным блоком внизу.** Сообщество, портфолио и
+ *    Telegram уводят с карты, поэтому они не смешаны с разделами: у блока своя
+ *    подпись, своя линия и своё место у нижней кромки панели.
  */
 import { isNavActive, navItems, snapshotDate, stats } from "../lib/site";
 import { counterpartHref, href, LANG_LABELS, LANGS, type Lang } from "../i18n/lang";
 import { binder, plural } from "../i18n/t";
 import { chrome } from "../i18n/dict/chrome";
 import { units } from "../i18n/dict/units";
+import OutboundLinks from "./OutboundLinks.astro";
 
 interface Props {
   lang: Lang;
@@ -90,6 +94,12 @@ const ICONS: Record<string, string> = {
       }
     </ul>
   </nav>
+
+  {/* Ссылки автора — те же три, что и в подвале страницы (`OutboundLinks`).
+      Внизу панели они стоят потому, что это не разделы карты: уходить с сайта
+      — другая цель, чем «Города» или «Граф», и одна колонка без разделителя
+      читалась бы как ещё девять ссылок на данные. */}
+  <OutboundLinks lang={lang} variant="drawer" />
 
   {/* Переключатель языка: два адреса одной и той же страницы. Активный язык —
       не ссылка, а `<span>`: ссылка «на саму себя» — ловушка для скринридера и
