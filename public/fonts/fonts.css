@@ -1,0 +1,66 @@
+/* Шрифты сайта: Rubik (интерфейс) и Cormorant (заголовки и цифры).
+ *
+ * Почему отдельный файл в `public/`, а не `@font-face` в `tokens.css`:
+ *
+ *  - сайт живёт под `base: "/vacancy-map"`, и URL внутри собранного CSS
+ *    Astro переписывает, а dev-сервер отдаёт CSS как есть. Абсолютный
+ *    `url("/fonts/…")` в dev уходил мимо базы, и роутер Astro отвечал 404.
+ *  - здесь URL относительный, а сам файл лежит рядом со шрифтами, поэтому
+ *    `url("rubik-…woff2")` превращается в `/vacancy-map/fonts/rubik-…woff2`
+ *    и в dev, и в сборке — без переписывания и без хардкода базы.
+ *  - имена файлов стабильные: адрес шрифта не меняется от сборки к сборке,
+ *    поэтому закэшированная страница не остаётся без шрифта.
+ *
+ * `Base.astro` подключает файл через `${baseSlash}fonts/fonts.css` и
+ * предзагружает кириллический Rubik тем же путём. Порядок объявлений не
+ * важен: `@font-face` не зависит от `:root`-токенов.
+ */
+
+@font-face {
+  font-family: "Rubik";
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url("rubik-cyrillic-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Rubik";
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url("rubik-latin-wght-normal.woff2?v=2") format("woff2-variations");
+  /* U+20BD — знак рубля. В исходном Rubik он есть, в старом сабсете Google
+     его не было: деньги набирались цифрами Rubik, а «₽» выпадал в STIX.
+     Стрелок у Rubik нет вовсе, поэтому U+2190-2193 в диапазон не входят. */
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+20BD, U+2122, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Cormorant — display serif из того же макета, что и Rubik. Файлы скопированы
+   из `NikitaBoyarkin.github.io/public/fonts/`, не линкуются: у репозиториев
+   нет общего билда. Вариативная ось 400–700, поэтому существующие
+   `font-weight: 600`/`700` работают без синтетического болда.
+
+   Два сабсета. В оригинале есть ещё `-cyrillic-ext` и `-latin-ext` (53 КБ) на
+   диапазоны, которые дисплейный шрифт здесь не набирает: каждый потребитель
+   `--font-display` — русский заголовок или цифра, и U+0400-045F плюс
+   пунктуация латинского сабсета покрывают всё. */
+@font-face {
+  font-family: "Cormorant";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("cormorant-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Cormorant";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("cormorant-latin.woff2?v=2") format("woff2");
+  /* U+20BD и стрелки U+2190-2193 — в исходном Cormorant они есть, а в старом
+     сабсете отсутствовали: «723 → 849» набиралось Cormorant'ом с «→» из
+     Lucida Grande, а «₽» — из STIX. */
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+20BD, U+2122, U+2190-2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}

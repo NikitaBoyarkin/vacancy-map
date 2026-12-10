@@ -3,10 +3,6 @@ import "../styles/tokens.css";
 import "../styles/chrome.css";
 import "../styles/app.css";
 import "../styles/shell.css";
-// Тот же файл, что `@font-face` в `tokens.css`, и тот же URL, что отдаст
-// бандлер: preload обязан совпасть с `src` шрифта, иначе браузер скачает
-// его дважды. `?url` даёт адрес с `base` и хэшем и в dev, и в сборке.
-import rubikCyrillicWoff2 from "../assets/fonts/rubik-cyrillic-wght-normal.woff2?url";
 import SiteNav from "../components/SiteNav.astro";
 import SiteSidebar from "../components/SiteSidebar.astro";
 import { snapshotDate, stats } from "../lib/site";
@@ -172,11 +168,17 @@ const blocks = Array.isArray(jsonLd)
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
 
+    <!-- Шрифты лежат рядом с этим файлом и подключены относительными URL.
+         Абсолютный `url("/fonts/…")` внутри собранного CSS Astro переписывает
+         под `base`, а в dev отдаёт как есть — и роутер отвечал 404. Ссылка
+         идёт с `baseSlash`, поэтому оба режима видят `/vacancy-map/fonts/…`. -->
+    <link rel="stylesheet" href={`${baseSlash}fonts/fonts.css`} />
+
     <!-- Cyrillic subset only: the Latin one is a rounding error and can wait a
          frame, but the first screen is all Cyrillic. -->
     <link
       rel="preload"
-      href={rubikCyrillicWoff2}
+      href={`${baseSlash}fonts/rubik-cyrillic-wght-normal.woff2`}
       as="font"
       type="font/woff2"
       crossorigin
