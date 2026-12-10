@@ -17,6 +17,7 @@ import type { VacancyDescription } from "../lib/description";
 import type { ContactType } from "../lib/contacts";
 import Breadcrumbs from "./Breadcrumbs.astro";
 import SectionTabs from "./SectionTabs.astro";
+import RelatedGraph from "./RelatedGraph.astro";
 import contactsFile from "../data/contacts.json";
 import { money, snapshotDate } from "../lib/site";
 import { fmtCurrency, fmtDate } from "../i18n/format";
@@ -32,14 +33,11 @@ import {
 } from "../i18n/vocabulary";
 import { companyContacts, sortContacts, type ContactsFile } from "../lib/contacts";
 
-/** Сосед по латеральной связи: причина приходит из данных (`src/lib/related.ts`). */
-export type Related = RelatedItem;
-
 interface Props {
   /** Язык страницы: подписи, адреса и форматы чисел зависят от него. */
   lang: Lang;
   data: CollectionEntry<"vacancies">["data"];
-  related: Related[];
+  related: RelatedItem[];
   backHref: string;
   /** Ячейка роль×опыт (или ступень fallback), посчитанная в `getStaticPaths`. */
   cell: Cell | null;
@@ -164,14 +162,6 @@ const CONTACT_LABEL: Record<ContactType, string> = {
   other: t("contact.other"),
 };
 
-/** Причина латеральной связи — из данных, подпись — из словаря раздела. */
-const REASON_LABEL: Record<Related["reason"], string> = {
-  company: t("reason.company"),
-  "city-role": t("reason.cityRole"),
-  "role-experience": t("reason.roleExperience"),
-  role: t("reason.role"),
-};
-
 /** Описание работодателя есть? Нет — страница называет состояние словами,
  *  а не молчит: «описание недоступно» честнее пустой панели. */
 const hasDescription = Boolean(vacancyDescription?.markdown?.trim());
@@ -181,7 +171,8 @@ const hasDescription = Boolean(vacancyDescription?.markdown?.trim());
  *  «Похожие» появляется только когда соседи есть: вкладка, ведущая в пустую
  *  панель, — это обещание, которое страница не держит. `section-tabs.ts`
  *  сверяет число вкладок с числом панелей и молча выходит при расхождении,
- *  поэтому список строится из того же `related`, что и панель.
+ *  поэтому панель строится из того же `related`, что и вкладка: граф
+ *  `RelatedGraph` показывает ровно эти пары.
  *
  *  Панель описания идёт первой: порядок панелей в DOM = порядок чтения без
  *  JS, и срез `test_description_is_not_executable` ищет контакты после якоря
@@ -334,21 +325,7 @@ const TABS = [
     {
       related.length > 0 && (
         <div class="section-panel" id="related" data-tab-panel="related">
-          <section>
-            <h2>{t("related.title")}</h2>
-            <p class="vacancy-related-note">{t("related.note")}</p>
-            <ul class="vacancy-related">
-              {related.map((item) => (
-                <li>
-                  <a href={link(`vacancy/${item.id}/`)}>{item.title}</a>
-                  <span>
-                    {item.company || t("related.company.none")} · {cityLabel(lang, item.city)}
-                  </span>
-                  <em class="vacancy-related-reason">{REASON_LABEL[item.reason]}</em>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <RelatedGraph {lang} {data} {related} />
         </div>
       )
     }
@@ -475,37 +452,6 @@ const TABS = [
     color: var(--text-muted);
     font-size: 0.88rem;
     max-width: 60ch;
-  }
-  .vacancy-related {
-    list-style: none;
-    padding: 0;
-    display: grid;
-    gap: 0.6rem;
-  }
-  .vacancy-related-note {
-    margin: 0 0 0.8rem;
-    color: var(--text-muted);
-    font-size: 0.88rem;
-    max-width: 60ch;
-  }
-  .vacancy-related-reason {
-    color: var(--text-muted);
-    font-size: 0.78rem;
-    font-style: normal;
-    opacity: 0.8;
-  }
-  .vacancy-related li {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    padding: 0.7rem 0.9rem;
-    background: var(--card-background);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-  }
-  .vacancy-related span {
-    color: var(--text-muted);
-    font-size: 0.82rem;
   }
   .vacancy-contacts {
     margin: 1.6rem 0 1.4rem;

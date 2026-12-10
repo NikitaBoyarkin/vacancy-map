@@ -105,10 +105,23 @@ const ru = {
   "related.note":
     "Связь объяснена и двусторонняя: причина взята из данных снимка, а если эта вакансия ссылается на соседнюю, то соседняя ссылается на неё.",
   "related.company.none": "компания не указана",
+  "related.count": "{n} {unit} в графе",
+  "related.leaf": "{title} — {company}, {city}. Связь: {reason}.",
   "reason.company": "та же компания",
   "reason.cityRole": "тот же город и роль",
   "reason.roleExperience": "та же роль и опыт",
   "reason.role": "та же роль",
+
+  // Мини-граф блока «Похожие»: центр — вакансия, кольцо — роль, город, компания.
+  "graph.title": "Граф связей вакансии",
+  "graph.hub.role": "роль: {name}",
+  "graph.hub.city": "город: {name}",
+  "graph.hub.company": "компания: {name}",
+  "graph.hub.none": "не указана",
+  "graph.summary":
+    "Граф связей вакансии «{name}»: в центре сама вакансия, вокруг три хаба — роль, город и компания. Соседей в графе: {count} {unit}.",
+  "graph.summary.reasons": "Связи объяснены: {reasons}.",
+  "graph.summary.alone": "Соседей по этим связям в снимке нет: у вакансии остались только хабы.",
 
   // Второй источник (career.avito.com): у него другая модель данных.
   "source.breadcrumb": "Другие источники",
@@ -224,10 +237,22 @@ const en: Record<keyof typeof ru, string> = {
   "related.note":
     "The link is explained and two-way: the reason comes from the snapshot itself, and if this job links to a neighbour, that neighbour links back to it.",
   "related.company.none": "company not specified",
+  "related.count": "{n} {unit} in the graph",
+  "related.leaf": "{title} — {company}, {city}. Link: {reason}.",
   "reason.company": "same company",
   "reason.cityRole": "same city and role",
   "reason.roleExperience": "same role and experience",
   "reason.role": "same role",
+
+  "graph.title": "Job link graph",
+  "graph.hub.role": "role: {name}",
+  "graph.hub.city": "city: {name}",
+  "graph.hub.company": "company: {name}",
+  "graph.hub.none": "not specified",
+  "graph.summary":
+    "Link graph of the job “{name}”: the job sits in the centre, three hubs around it — role, city and company. Neighbours in the graph: {count} {unit}.",
+  "graph.summary.reasons": "Links explained: {reasons}.",
+  "graph.summary.alone": "The snapshot has no neighbours by these links: only the hubs remain.",
 
   "source.breadcrumb": "Other sources",
   "source.meta.description":

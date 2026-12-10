@@ -1,0 +1,434 @@
+---
+/**
+ * Блок «Похожие вакансии» на странице вакансии — bento-карточка с мини-графом.
+ *
+ * Зачем граф вместо списка: список называл соседей, но не показывал, *по чему*
+ * они соседи. Граф отвечает на это раскладкой: сосед висит на том хабе, по
+ * которому совпал (роль, город, компания), и цвет точки — тот же, что у хаба.
+ * Текст при этом не потерян: под графом те же соседи лежат плитками с
+ * компанией, городом и причиной связи.
+ *
+ * Граф рендерится на сборке, а не скриптом: страница статическая, соседи
+ * известны заранее, и узел-сосед — настоящая ссылка `<a>` внутри SVG. Это
+ * отличие от панели на карте (`src/scripts/map.ts`), где клик по соседу
+ * переключает выбор, а не уводит со страницы.
+ *
+ * Раскладка — `src/lib/related-graph.ts` (чистая, проверена bun-тестом);
+ * здесь только разметка и цвета. Соседи приходят из `related.ts`, того же
+ * индекса, что кормит `/graph/`: граф и список обязаны показывать одни пары.
+ */
+import type { CollectionEntry } from "astro:content";
+import type { RelatedItem, RelatedReason } from "../lib/related";
+import { REASON_HUB, buildRelatedGraph, type RelatedGraphNode } from "../lib/related-graph";
+import { href, type Lang } from "../i18n/lang";
+import { binder, plural } from "../i18n/t";
+import { detail } from "../i18n/dict/detail";
+import { units } from "../i18n/dict/units";
+import { cityLabel, roleLabel } from "../i18n/vocabulary";
+
+interface Props {
+  lang: Lang;
+  data: CollectionEntry<"vacancies">["data"];
+  related: RelatedItem[];
+}
+
+const { lang, data, related } = Astro.props;
+const t = binder(lang, detail);
+
+/** Ссылки — теми же путями, что остальная страница: без `base` и без языка. */
+const link = (path: string) => href(lang, path);
+
+const graph = buildRelatedGraph({
+  seed: { id: data.id, name: data.title, company: data.company },
+  related,
+  roleName: roleLabel(lang, data.role),
+  cityName: cityLabel(lang, data.city),
+  lang,
+});
+
+const byKey = new Map(graph.nodes.map((node) => [node.key, node]));
+
+/** Причина связи — из словаря: она же подпись плитки, она же `aria-label`. */
+const REASON_LABEL: Record<RelatedReason, string> = {
+  company: t("reason.company"),
+  "city-role": t("reason.cityRole"),
+  "role-experience": t("reason.roleExperience"),
+  role: t("reason.role"),
+};
+
+/** Подпись хаба идёт наружу по его же лучу: сверху — над узлом, справа и
+ *  слева — сбоку. Общая «под узлом» ставила «город» на соседнюю точку. */
+function labelAt(node: RelatedGraphNode) {
+  const dx = Math.cos(node.angle);
+  const dy = Math.sin(node.angle);
+  return {
+    x: Math.round(dx * (node.r + 6) * 10) / 10,
+    y: Math.round((dy * (node.r + 6) + (dy < 0 ? -2 : 9)) * 10) / 10,
+    anchor: Math.abs(dx) < 0.2 ? "middle" : dx > 0 ? "start" : "end",
+  };
+}
+
+/** Подпись соседа — тоже наружу по лучу и всегда по центру: вбок она
+ *  вылезала за кадр на телефоне, а «над точкой» садилась на подпись хаба. */
+function leafLabelAt(node: RelatedGraphNode) {
+  const dx = Math.cos(node.angle);
+  const dy = Math.sin(node.angle);
+  const dist = node.r + 9;
+  return {
+    x: Math.round(dx * dist * 10) / 10,
+    y: Math.round((dy * dist + (dy > 0.2 ? 5 : dy < -0.2 ? -3 : 0)) * 10) / 10,
+  };
+}
+---
+
+<section class="related-bento" aria-labelledby="related-title">
+  <div class="related-tile related-head">
+    <h2 id="related-title">{t("related.title")}</h2>
+    <p class="related-note">{t("related.note")}</p>
+    <p class="related-count">
+      {t("related.count", {
+        n: related.length,
+        unit: plural(lang, related.length, units, "unit.vacancies"),
+      })}
+    </p>
+  </div>
+
+  {/* Главная плитка — граф. `role="group"`, а не `role="img"`: внутри
+      настоящие ссылки, а `role="img"` убрал бы их из дерева доступности, и
+      соседи перестали бы быть переходами для скринридера. */}
+  <figure class="related-tile related-graph">
+    <svg
+      class="related-graph-svg"
+      data-related-graph
+      data-rendered="1"
+      data-nodes={graph.nodes.length}
+      viewBox={`0 0 ${graph.width} ${graph.height}`}
+      role="group"
+      aria-label={t("graph.title")}
+      aria-describedby="related-graph-desc"
+    >
+      {
+        graph.links.map((edge) => {
+          const from = byKey.get(edge.from);
+          const to = byKey.get(edge.to);
+          if (!from || !to) return null;
+          return (
+            <line
+              class={`related-link is-${edge.hub}`}
+              x1={from.x}
+              y1={from.y}
+              x2={to.x}
+              y2={to.y}
+            />
+          );
+        })
+      }
+
+      {/* Соседи рисуются до хабов: подпись хаба — постоянная, подпись соседа
+          появляется по наведению, и хабы не должны оказываться под ней. */}
+      {
+        graph.nodes.filter((node) => node.peer !== null).map((node) => {
+          const peer = node.peer!;
+          const reason = REASON_LABEL[peer.reason];
+          const label = leafLabelAt(node);
+          return (
+            <a
+              class={`related-peer-node is-${node.hub}`}
+              href={link(`vacancy/${peer.id}/`)}
+              aria-label={t("related.leaf", {
+                title: peer.title,
+                company: peer.company || t("related.company.none"),
+                city: cityLabel(lang, peer.city),
+                reason,
+              })}
+            >
+              <g transform={`translate(${node.x} ${node.y})`}>
+                {/* Невидимый круг больше точки: в 6.5 px попасть курсором
+                    невозможно, а ссылка должна оставаться ссылкой. */}
+                <circle class="related-hit" r={node.r + 9} />
+                <circle class="related-dot" r={node.r} />
+                {/* Подпись листа — по наведению и фокусу, одна за раз: шесть
+                    постоянных подписей в этом кадре наезжают друг на друга.
+                    Идёт наружу по своему лучу, а не вверх: «над точкой»
+                    ставило её на подпись хаба. */}
+                <text
+                  class="related-leaf-label"
+                  x={label.x}
+                  y={label.y}
+                  text-anchor="middle"
+                >
+                  {node.label}
+                </text>
+              </g>
+              <title>{`${node.label} — ${reason}`}</title>
+            </a>
+          );
+        })
+      }
+
+      {
+        graph.nodes.filter((node) => node.peer === null).map((node) => {
+          const label = node.kind === "vacancy" ? null : labelAt(node);
+          return (
+            <g
+              class:list={["related-node", `is-${node.kind}`, { "is-center": node.key === "center" }]}
+              transform={`translate(${node.x} ${node.y})`}
+            >
+              <circle r={node.r} />
+              {node.key === "center" && <title>{data.title}</title>}
+              {label && (
+                <text
+                  class="related-hub-label"
+                  x={label.x}
+                  y={label.y}
+                  text-anchor={label.anchor}
+                >
+                  {node.label}
+                </text>
+              )}
+            </g>
+          );
+        })
+      }
+    </svg>
+    <figcaption class="visually-hidden" id="related-graph-desc">{graph.summary}</figcaption>
+  </figure>
+
+  {
+    related.map((peer) => (
+      <a class={`related-tile related-peer is-${REASON_HUB[peer.reason]}`} href={link(`vacancy/${peer.id}/`)}>
+        <span class="related-peer-title">{peer.title}</span>
+        <span class="related-peer-meta">
+          {peer.company || t("related.company.none")} · {cityLabel(lang, peer.city)}
+        </span>
+        <span class="related-peer-reason">
+          <i class="related-swatch" aria-hidden="true" />
+          {REASON_LABEL[peer.reason]}
+        </span>
+      </a>
+    ))
+  }
+</section>
+
+<style>
+  /* Bento: одна карточка на своей поверхности, внутри — плитки разного веса.
+     Фон у плитки свой, а не у карточки: зазоры сетки иначе просвечивали бы
+     страницей, и «плитки» читались бы как вырезанные куски текста. */
+  .related-bento {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
+    gap: 8px;
+    margin-top: var(--space-3);
+    padding: 8px;
+    background: var(--card-background);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+  }
+
+  /* Шапка и граф занимают всю ширину: это две главные плитки, соседи сеткой. */
+  .related-head,
+  .related-graph {
+    grid-column: 1 / -1;
+  }
+
+  .related-tile {
+    min-width: 0;
+    padding: 10px 12px;
+    background: var(--background-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+  }
+
+  .related-head h2 {
+    margin: 0;
+  }
+
+  .related-note {
+    margin: 0.35rem 0 0;
+    max-width: 60ch;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  /* Число соседей — чипом: это подпись к графу, а не абзац. */
+  .related-count {
+    display: inline-block;
+    margin: 0.6rem 0 0;
+    padding: 0.15rem 0.55rem;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-full);
+  }
+
+  /* Граф — без своей рамки внутри плитки: плитка уже рамка. */
+  .related-graph {
+    margin: 0;
+    padding: 6px 8px;
+  }
+
+  .related-graph-svg {
+    display: block;
+    width: 100%;
+    max-width: 560px;
+    height: auto;
+    margin-inline: auto;
+    overflow: visible;
+  }
+
+  .related-link {
+    stroke: var(--border-color);
+    stroke-width: 1;
+    opacity: 0.55;
+  }
+
+  .related-node circle {
+    stroke: var(--card-background);
+    stroke-width: 2;
+  }
+
+  .related-node.is-role circle,
+  .related-peer-node.is-role .related-dot {
+    fill: var(--data-cool);
+  }
+
+  .related-node.is-city circle,
+  .related-peer-node.is-city .related-dot {
+    fill: var(--data-mid);
+  }
+
+  .related-node.is-company circle,
+  .related-peer-node.is-company .related-dot {
+    fill: var(--data-warm);
+  }
+
+  .related-node.is-center circle {
+    fill: var(--text-accent);
+  }
+
+  .related-hit {
+    fill: transparent;
+  }
+
+  /* Сосед — ссылка: курсор и видимый фокус, иначе точка не читается как
+     переход, а фокус клавиатуры пропадает совсем. */
+  .related-peer-node {
+    cursor: pointer;
+  }
+
+  .related-peer-node .related-dot {
+    stroke: var(--card-background);
+    stroke-width: 2;
+    transition: stroke var(--dur-fast) var(--ease-out);
+  }
+
+  .related-peer-node:hover .related-dot,
+  .related-peer-node:focus-visible .related-dot {
+    stroke: var(--text-accent);
+    stroke-width: 3;
+  }
+
+  .related-peer-node:focus {
+    outline: none;
+  }
+
+  .related-hub-label {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    fill: var(--text-muted);
+    /* Обводка цветом плитки: подпись лежит поверх ребра, и без неё линия
+       проходит через буквы. */
+    paint-order: stroke;
+    stroke: var(--background-secondary);
+    stroke-width: 3;
+  }
+
+  /* Подпись соседа видна только у наведённой точки — тот же приём, что у
+     графа работодателя: одна видимая за раз. Обводка цветом плитки держит
+     текст читаемым поверх ребра, не рисуя плашку. */
+  .related-leaf-label {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    fill: var(--text-normal);
+    paint-order: stroke;
+    stroke: var(--background-secondary);
+    stroke-width: 3;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-fast) var(--ease-out);
+  }
+
+  .related-peer-node:hover .related-leaf-label,
+  .related-peer-node:focus-visible .related-leaf-label {
+    opacity: 1;
+  }
+
+  /* Плитка соседа — ссылка: те же поля, что у остальных плиток, и та же
+     рамка, поэтому сетка не рассыпается от того, что часть плиток — `<a>`. */
+  .related-peer {
+    display: grid;
+    gap: 0.2rem;
+    align-content: start;
+    color: inherit;
+    text-decoration: none;
+    transition: border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .related-peer:hover,
+  .related-peer:focus-visible {
+    border-color: var(--border-active);
+  }
+
+  .related-peer:focus-visible {
+    outline: 2px solid var(--text-accent);
+    outline-offset: -2px;
+  }
+
+  .related-peer:hover .related-peer-title {
+    color: var(--text-accent-hover);
+  }
+
+  .related-peer-title {
+    font-weight: 500;
+    font-size: 0.95rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .related-peer-meta {
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+
+  .related-peer-reason {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-style: normal;
+  }
+
+  /* Точка причины — тот же цвет, что у хаба в графе: плитка и узел связаны
+     не только словами, но и цветом. */
+  .related-swatch {
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 50%;
+  }
+
+  .related-peer.is-role .related-swatch {
+    background: var(--data-cool);
+  }
+
+  .related-peer.is-city .related-swatch {
+    background: var(--data-mid);
+  }
+
+  .related-peer.is-company .related-swatch {
+    background: var(--data-warm);
+  }
+</style>

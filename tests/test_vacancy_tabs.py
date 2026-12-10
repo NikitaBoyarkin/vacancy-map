@@ -91,17 +91,22 @@ class VacancyTabsTest(unittest.TestCase):
         self.assertEqual([], broken[:10], "контакты не после описания")
 
     def test_related_tab_exists_only_with_neighbours(self):
-        """Вкладка «Похожие» — обещание списка, а не пустая панель."""
+        """Вкладка «Похожие» — обещание карточки, а не пустой панели.
+
+        Соседей рисует bento-карточка с мини-графом (`RelatedGraph.astro`),
+        а список ушёл внутрь неё плитками. Якорь проверки — тот же по смыслу:
+        карточка и вкладка появляются вместе, иначе вкладка ведёт в пустоту.
+        """
         broken = []
         for page in self.pages:
             raw = page.read_text(encoding="utf-8")
-            has_list = 'class="vacancy-related"' in raw
+            has_card = 'class="related-bento"' in raw
             has_tab = 'data-tab="related"' in raw
-            if has_list != has_tab:
+            if has_card != has_tab:
                 broken.append(
-                    f"{page.parent.name}: список {has_list}, вкладка {has_tab}"
+                    f"{page.parent.name}: карточка {has_card}, вкладка {has_tab}"
                 )
-        self.assertEqual([], broken[:10], "вкладка «Похожие» расходится со списком")
+        self.assertEqual([], broken[:10], "вкладка «Похожие» расходится с карточкой")
 
 
 if __name__ == "__main__":
