@@ -1,11 +1,14 @@
-/* Design tokens — ported from `NikitaBoyarkin.github.io/src/styles/global.css`.
+/* Design tokens — palettes ported from `interview-prep/src/styles/tokens.css`.
  *
- * Same 60-30-10 discipline: 60% dominant indigo surfaces, 30% neutral ink and
- * hairlines, 10% coral reserved for *interactive* semantics. Colour that
+ * Same 60-30-10 discipline: 60% dominant surfaces, 30% neutral ink and
+ * hairlines, 10% accent reserved for *interactive* semantics. Colour that
  * describes data is a separate token family (`--map-*`), so the map never reads
  * as a call to action.
  *
- * Three themes re-map the same names: dark (default), light, cyberpunk.
+ * Three themes re-map the same names: dark (default, One Dark Pro), light
+ * (cream paper), cyberpunk (TokyoNight Moon). Grounds: `#23272e`, `#f4efca`,
+ * `#222436`. `--data-*` is deliberately NOT re-mapped to the palettes — the
+ * salary ramp is data ink and has to stay readable on every ground.
  *
  * `@font-face` здесь нет намеренно: шрифты объявлены в `public/fonts/fonts.css`,
  * рядом с файлами. URL внутри собранного CSS Astro переписывает под `base`, а
@@ -15,37 +18,44 @@
  */
 
 :root {
-  /* 60% — dominant surfaces. The page ground is a filled colour field, not a
-     neutral canvas: L* ≈ 24, so the elevation ladder runs DOWNWARD and the
-     hairline is what carries a card's edge. */
-  --background-primary: #1400c3;
-  --background-secondary: #16009f;
-  --card-background: #0d0068;
-  --background-tertiary: #120093;
-  --interactive-normal: #120093;
-  --interactive-hover: #0d0068;
+  /* 60% — dominant surfaces (One Dark Pro). `--background-primary` is the
+     editor canvas, `--background-secondary` the panel / tab-bar tone, the
+     tertiary the active line. Cards take the panel tone, so a card is a panel
+     on the buffer and not a lighter sheet. */
+  --background-primary: #23272e;
+  --background-secondary: #1e2227;
+  --card-background: #1e2227;
+  --background-tertiary: #2c313a;
+  --interactive-normal: #2c313a;
+  --interactive-hover: #3e4452;
 
-  /* 30% — cream ink + hairlines */
-  --text-normal: #f8f2da;
-  --text-muted: #b3b3ba;
-  --border-color: #8076d7;
-  --surface-secondary: #120093;
+  /* 30% — ink and hairlines. `--text-normal` is One Dark's editor foreground
+     #abb2bf: 7.03:1 on the page. `--text-muted` is the theme's comment grey
+     lifted to #949aa5, because the raw value measures 3.94:1 on the page and
+     4.21 on a card — under the 4.5 floor this app binds. The `#3e4452` hairline
+     is a 1.54:1 seam by design: panels are separated by tone, not by a rule. */
+  --text-normal: #abb2bf;
+  --text-muted: #949aa5;
+  --border-color: #3e4452;
+  --surface-secondary: #2c313a;
 
-  /* 10% — coral, interactive only */
-  --text-accent: #ff8569;
-  --text-accent-hover: #ffa68a;
-  --accent-ink: #1a1a1a;
-  --border-active: #ff8569;
+  /* 10% — accent (One Dark blue), interactive only. #61afef is the theme's
+     function/link blue: 6.34:1 on the page, 6.77 on a card, 5.53 on the well;
+     hover takes the cursor blue #74ade8. */
+  --text-accent: #61afef;
+  --text-accent-hover: #74ade8;
+  --accent-ink: #23272e;
+  --border-active: #61afef;
 
-  /* Primary control fill — the near-black neutral pair the reference uses, so
-     the coral stays a *signal* (link, hairline, focus ring) instead of becoming
-     a button colour. `--button-ink` is cream on the dark fill: 15.7:1.
-     Deliberately literals rather than per-theme tokens: in cyberpunk the
-     reference paints `--button-bg` magenta, and a control that has to stay
-     neutral cannot inherit that. */
-  --button-bg: #171717;
-  --button-bg-hover: #2e2e2e;
-  --button-ink: #f8f2da;
+  /* Primary control fill — a neutral pair in dark and light, so the accent stays
+     a *signal* (link, hairline, focus ring) instead of becoming a button colour.
+     Dark takes the seam tone: Zed's own `element.background` #404754 misses AA
+     by 0.12 with this ink (4.38:1), so the fill uses #3e4452 (4.57:1) and
+     darkens on hover rather than lightening. Cyberpunk does re-map this pair:
+     the filled action there is the theme's magenta, as in `interview-prep`. */
+  --button-bg: #3e4452;
+  --button-bg-hover: #363c48;
+  --button-ink: #abb2bf;
 
   /* Data ink. Deliberately NOT the accent: a salary gradient is information,
      not an affordance. Same family the reference site ships as
@@ -58,17 +68,20 @@
      дорого» без зелёной середины читались бы как один цвет. */
   --map-ramp-mid: #a8d94f;
 
-  /* Map surface — sea, land, region hairline, marker outlines, label halo. */
-  --map-sea: #0a0070;
-  --map-land: #16009f;
-  --map-border: #8076d7;
-  --map-stroke: rgba(10, 0, 112, 0.78);
-  --map-label: #f8f2da;
-  --map-label-halo: rgba(20, 0, 195, 0.9);
-  --map-ring: rgba(179, 179, 186, 0.34);
-  --map-ring-label: rgba(179, 179, 186, 0.62);
+  /* Map surface — sea, land, region hairline, marker outlines, label halo.
+     Re-mapped per theme: a map that kept the old indigo sea inside a One Dark
+     page would read as a second, unrelated surface. Dark: the sea is a well
+     below the panel tone, land takes the tertiary, labels the body ink. */
+  --map-sea: #1a1d23;
+  --map-land: #2c313a;
+  --map-border: #3e4452;
+  --map-stroke: rgba(26, 29, 35, 0.78);
+  --map-label: #abb2bf;
+  --map-label-halo: rgba(35, 39, 46, 0.9);
+  --map-ring: rgba(148, 154, 165, 0.34);
+  --map-ring-label: rgba(148, 154, 165, 0.62);
 
-  --shadow-color: rgba(0, 0, 0, 0.4);
+  --shadow-color: rgba(0, 0, 0, 0.45);
 
   /* Gradients — composed from tokens, never literal hex, so each theme re-inks
      them through its own values. Base definitions live here and resolve in all
@@ -88,7 +101,7 @@
   --gradient-button: linear-gradient(135deg, var(--button-bg), var(--button-bg-hover));
   /* Page ground — the only surface here that is not decoration: it *is* the
      page. Three stops down the dominant-surface ladder on a 135° diagonal, so
-     the ground reads as a direction instead of a flat indigo. Composed from
+     the ground reads as a direction instead of a flat field. Composed from
      tokens, so all three themes re-ink it with no override; the third stop is
      what makes the direction visible, because primary and secondary are one
      near-identical step apart in the dark theme. */
@@ -104,7 +117,7 @@
      dot is a single `radial-gradient` stop rather than a background image.
      Composed from `--text-normal`, so each theme re-inks it through its own
      ink; the alpha is restated per theme only where the ground asks for it. */
-  --wallpaper-line: color-mix(in srgb, var(--text-normal) 7%, transparent);
+  --wallpaper-line: color-mix(in srgb, var(--text-normal) 10%, transparent);
 
   /* Elevation — geometry stated once, colour read from `--shadow-color`, so a
      theme re-inks the shadow without redefining three recipes. */
@@ -113,10 +126,11 @@
   --shadow-lg: 0 10px 30px var(--shadow-color);
 
   /* Semantic state colours. Declared per theme below: "mastered" has to stay
-     legible on cream as well as on indigo, so one raw hex cannot serve both. */
-  --state-good: #52d3a4;
-  --state-warn: #ffb454;
-  --state-bad: #ff7d90;
+     legible on cream as well as on the dark grounds, so one raw hex cannot
+     serve both. */
+  --state-good: #86b465;
+  --state-warn: #d19a66;
+  --state-bad: #e06c75;
 
   --font-sans: "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   /* The editorial face, not a second UI face. Only where the reference site
@@ -205,14 +219,24 @@
   --text-normal: #18181b;
   --text-muted: #52525b;
   /* Warm hairlines and secondary surface: cool zinc greys read as a seam
-     wedged into the cream paper rather than as a rule drawn on it. */
-  --border-color: #b3a76b;
+     wedged into the cream paper rather than as a rule drawn on it. The value is
+     a step deeper than `interview-prep`'s `#d8cf9f` (1.35:1 on cream): this app
+     puts more cards on the page and the cream card sits ~1.0:1 from the ground,
+     so the rule is the only thing that carries a card's edge — at 1.81:1 it
+     still reads as a hairline, not as a box. */
+  --border-color: #bfb37c;
   --surface-secondary: #ece4bb;
 
   --text-accent: #a8331a;
   --text-accent-hover: #8a2a16;
   --accent-ink: #ffffff;
   --border-active: #a8331a;
+
+  /* Same neutral fill as the dark theme, so the primary action does not change
+     weight when the theme flips. Cream ink on it is 15.97:1. */
+  --button-bg: #171717;
+  --button-bg-hover: #2e2e2e;
+  --button-ink: #f8f2da;
 
   --data-cool: #0d7377;
   --data-mid: #127d72;
@@ -222,7 +246,7 @@
 
   --map-sea: #e8e2ba;
   --map-land: #f8f2da;
-  --map-border: #84848b;
+  --map-border: #9c9060;
   --map-stroke: rgba(0, 0, 0, 0.28);
   --map-label: #18181b;
   --map-label-halo: rgba(248, 242, 218, 0.92);
@@ -242,50 +266,59 @@
     color-mix(in srgb, var(--card-background) 94%, var(--background-primary))
   );
 
-  /* На кремовой бумаге та же доля чернил читается плотнее, чем кремовые точки
-     на индиго: шаг держим 8%, иначе сетка начинает спорить с прозой. */
+  /* На кремовой бумаге та же доля чернил читается плотнее, чем светлые точки
+     на тёмной подложке: шаг держим 8%, иначе сетка начинает спорить с прозой. */
   --wallpaper-line: color-mix(in srgb, var(--text-normal) 8%, transparent);
 
   color-scheme: light;
 }
 
 [data-theme="cyberpunk"] {
-  --background-primary: #171717;
-  --background-secondary: #232327;
-  --card-background: #232327;
-  --background-tertiary: #2a2a30;
-  --interactive-normal: #2a2a30;
-  --interactive-hover: #33333b;
+  /* TokyoNight **Moon** — the same palette `interview-prep` uses: page #222436,
+     panels and cards #1e2030, well #2f334d, gutter seam #3b4261, ink #c8d3f5,
+     faint ink #828bb8, blue accent #82aaff, magenta action #c099ff. Measured on
+     the page: normal 10.26:1, muted 4.61:1, accent 6.66:1. */
+  --background-primary: #222436;
+  --background-secondary: #1e2030;
+  --card-background: #1e2030;
+  --background-tertiary: #2f334d;
+  --interactive-normal: #2f334d;
+  --interactive-hover: #3b4261;
 
-  --text-normal: #f8f2da;
-  --text-muted: #9a9ab4;
-  --border-color: #4a4a57;
-  --surface-secondary: #1e1e22;
+  --text-normal: #c8d3f5;
+  --text-muted: #828bb8;
+  --border-color: #3b4261;
+  --surface-secondary: #2f334d;
 
-  --text-accent: #ff8569;
-  --text-accent-hover: #ffbe99;
-  --accent-ink: #1a1a1a;
-  --border-active: #ff8569;
+  --text-accent: #82aaff;
+  --text-accent-hover: #65bcff;
+  /* The filled action keeps the theme's magenta (#c099ff), now pastel: page ink
+     on it is 6.73:1, and 8.63:1 on the `purple` hover. */
+  --button-bg: #c099ff;
+  --button-bg-hover: #fca7ea;
+  --button-ink: #222436;
+  --accent-ink: #222436;
+  --border-active: #82aaff;
 
   --data-cool: #4ecdc4;
   --data-mid: #6ee7d8;
   --data-warm: #ffb84d;
   --map-ramp-mid: #a8d94f;
 
-  --map-sea: #0f0f12;
-  --map-land: #232327;
-  --map-border: #4a4a57;
-  --map-stroke: rgba(15, 15, 18, 0.85);
-  --map-label: #f8f2da;
-  --map-label-halo: rgba(23, 23, 23, 0.92);
-  --map-ring: rgba(154, 154, 180, 0.3);
-  --map-ring-label: rgba(154, 154, 180, 0.7);
+  --map-sea: #1a1b26;
+  --map-land: #1e2030;
+  --map-border: #3b4261;
+  --map-stroke: rgba(26, 27, 38, 0.85);
+  --map-label: #c8d3f5;
+  --map-label-halo: rgba(34, 36, 54, 0.92);
+  --map-ring: rgba(130, 139, 184, 0.3);
+  --map-ring-label: rgba(130, 139, 184, 0.7);
 
-  --shadow-color: rgba(255, 133, 105, 0.15);
+  --shadow-color: rgba(0, 0, 0, 0.45);
 
-  --state-good: #4ecdc4;
-  --state-warn: #ffd166;
-  --state-bad: #ff5c8a;
+  --state-good: #c3e88d;
+  --state-warn: #ffc777;
+  --state-bad: #ff757f;
 
   /* The hero glow needs a stronger tint on the near-black ground. */
   --gradient-hero: radial-gradient(
@@ -294,9 +327,9 @@
     transparent 70%
   );
 
-  /* Точки на почти чёрной подложке: коралловым, а не кремовым — кремовая сетка
-     на #171717 читается как шум матрицы, акцентный оттенок — как подсветка. */
-  --wallpaper-line: color-mix(in srgb, var(--text-accent) 10%, transparent);
+  /* Точки на почти чёрной подложке — той же долей, что в `interview-prep`:
+     8% чернил читается как текстура, а не как второй слой. */
+  --wallpaper-line: color-mix(in srgb, var(--text-normal) 8%, transparent);
 
   color-scheme: dark;
 }

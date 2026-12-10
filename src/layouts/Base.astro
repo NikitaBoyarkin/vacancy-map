@@ -150,7 +150,7 @@ const blocks = Array.isArray(jsonLd)
     }
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="icon" href={`${baseSlash}favicon.svg`} type="image/svg+xml" />
-    <meta name="theme-color" content="#1400c3" />
+    <meta name="theme-color" content="#23272e" />
     <meta name="color-scheme" content="dark light" />
 
     <meta property="og:type" content={ogType} />
@@ -190,7 +190,7 @@ const blocks = Array.isArray(jsonLd)
         Keep this list in step with `THEMES` in `src/scripts/theme.ts`. */}
     <script is:inline>
       (() => {
-        const chrome = { dark: "#1400c3", light: "#f4efca", cyberpunk: "#171717" };
+        const chrome = { dark: "#23272e", light: "#f4efca", cyberpunk: "#222436" };
         try {
           const saved = localStorage.getItem("vacancy-map.theme");
           if (saved in chrome) {

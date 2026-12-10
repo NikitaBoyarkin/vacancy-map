@@ -93,7 +93,7 @@ function signalWeight(count: number): number {
   return Math.min(1, 0.35 + 0.12 * count);
 }
 
-/** Цвета ролей. Средняя светлота: читаются и на индиго, и на кремовой теме. */
+/** Цвета ролей. Средняя светлота: читаются и на тёмной, и на кремовой теме. */
 export const ROLE_COLORS: Record<string, string> = {
   продуктовый: "#e06c6c",
   данные: "#5b9bd5",

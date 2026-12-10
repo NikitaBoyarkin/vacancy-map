@@ -146,11 +146,13 @@ a {
 }
 
 .button-accent {
-  /* The reference's *primary* control: a near-black gradient fill with cream
-     ink, not a coral fill. Coral is this system's signal colour — links,
-     hairlines, focus rings — and a page whose main button is coral spends the
-     10% budget on the one element that least needs it. Both stops are gated
-     button tokens, so `--button-ink` holds 15.7:1 anywhere on the ramp. */
+  /* The reference's *primary* control: a neutral gradient fill with body ink,
+     not an accent fill. The accent is this system's signal colour — links,
+     hairlines, focus rings — and a page whose main button is the accent spends
+     the 10% budget on the one element that least needs it. Both stops are gated
+     button tokens, so `--button-ink` holds its contrast anywhere on the ramp.
+     (Cyberpunk is the one theme whose filled action is the theme's own magenta,
+     exactly as in `interview-prep`.) */
   border-color: transparent;
   background: var(--gradient-button);
   color: var(--button-ink);
@@ -871,15 +873,13 @@ mark {
 
 /* Слои переключаются атрибутом `data-layer` на самом SVG: ни один слой не
    удаляется из DOM, иначе d3 пересобирал бы data-join на каждый клик. */
-.layer,
-.inset {
+.layer {
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-base) ease;
 }
 
 #map[data-layer="density"] .layer-density,
-#map[data-layer="density"] .inset,
 #map[data-layer="salary"] .layer-salary {
   opacity: 1;
   pointer-events: auto;
@@ -947,39 +947,6 @@ mark {
   stroke: var(--data-warm);
   stroke-width: 2;
   opacity: 0.9;
-  pointer-events: none;
-}
-
-/* ---------- врезка Москвы ---------- */
-
-.map-svg .inset-card {
-  fill: var(--card-background);
-  stroke: var(--border-color);
-  stroke-width: 1;
-}
-
-.map-svg .inset-title {
-  fill: var(--text-normal);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.map-svg .inset-sub {
-  fill: var(--text-muted);
-  font-size: 9px;
-}
-
-.map-svg .inset-outline {
-  fill: none;
-  stroke: var(--border-color);
-  stroke-width: 1;
-}
-
-.map-svg .leader {
-  stroke: var(--data-cool);
-  stroke-width: 0.8;
-  stroke-dasharray: 3 3;
-  opacity: 0.55;
   pointer-events: none;
 }
 
@@ -1121,9 +1088,16 @@ mark {
   color: var(--text-muted);
 }
 
-/* Оба блока живут в DOM всегда — видимость решает `data-layer` на `#legend`.
-   Так переключение не пересоздаёт разметку и не теряет содержимое, которое
-   заполняет скрипт. */
+/* Легенда осталась у одного слоя — вилки. В плотности её блок убран с главной
+   (размеры кружков и шкала точек в ячейке), и пустая карточка в правом нижнем
+   углу была бы рамкой ни о чём. */
+#legend[data-layer="density"] {
+  display: none;
+}
+
+/* Блок один — шкала вилки; плотностная легенда снята с главной. Видимость
+   по-прежнему решает `data-layer`: слой — один факт, и он не должен
+   разъезжаться между холстом и легендой. */
 .legend-block {
   display: none;
   flex-direction: column;
@@ -1131,11 +1105,8 @@ mark {
   min-width: 0;
 }
 
-#legend[data-layer="density"] .legend-block[data-for="density"],
 #legend[data-layer="salary"] .legend-block[data-for="salary"],
-/* Дублирующий вход от `#map`: слой — один факт, и он не должен разъезжаться
-   между холстом и легендой, если скрипт обновит только один атрибут. */
-#map[data-layer="density"] ~ .legend .legend-block[data-for="density"],
+/* Дублирующий вход от `#map`: если скрипт обновит только один атрибут. */
 #map[data-layer="salary"] ~ .legend .legend-block[data-for="salary"] {
   display: flex;
 }
@@ -1145,51 +1116,6 @@ mark {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-muted);
-}
-
-.legend-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px var(--space-2);
-}
-
-.legend-note {
-  line-height: 1.4;
-}
-
-.legend-sizes {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.legend-sizes .size-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-}
-
-.legend-sizes .size-item i {
-  display: block;
-  border: 1.2px solid var(--map-label);
-  border-radius: 50%;
-  opacity: 0.72;
-}
-
-.legend-alpha {
-  display: flex;
-  gap: 1px;
-}
-
-.legend-alpha i {
-  display: block;
-  width: 10px;
-  height: 10px;
-  background: var(--data-cool);
 }
 
 .legend-scale {
@@ -1213,12 +1139,6 @@ mark {
   justify-content: space-between;
   gap: var(--space-2);
   font-variant-numeric: tabular-nums;
-}
-
-/* В плотности тики стоят в общем ряду с образцами прозрачности: без `flex`
-   они схлопнулись бы в ширину текста и перестали читаться как шкала. */
-.legend-row > .legend-ticks {
-  flex: 1 1 88px;
 }
 
 /* «Нет медианы» — состояние, а не дешёвый город: полый кружок, а не цвет. */
@@ -1766,12 +1686,6 @@ mark {
     /* Поднята над строкой фокуса: та занимает нижнюю кромку целиком. */
     bottom: calc(var(--space-2) + 3.25rem + env(safe-area-inset-bottom));
     max-width: min(232px, calc(100vw - 2 * var(--space-2)));
-  }
-
-  /* Врезка — привилегия широкого кадра: на 500 px она съела бы четверть
-     карты, а зум даёт тот же город крупно. */
-  .inset {
-    display: none;
   }
 
   .map-controls {

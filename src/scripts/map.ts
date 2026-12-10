@@ -9,7 +9,7 @@
  *   - кадр: `frame` (стартовый кадр из `projectFrame`) + `view` (текущий
  *     `d3.zoomTransform`). Экран = `view.apply(frame.world(lon, lat))`;
  *   - сцена: группы `#hex`, `#cities`, `#points`, `#rings`, `#labels`,
- *     `#focus-ring` и врезка `.inset` — создаются один раз в `ensureScene()`;
+ *     `#focus-ring` — создаются один раз в `ensureScene()`;
  *   - слой — атрибут `#map[data-layer]`: CSS гасит `.layer-density` /
  *     `.layer-salary`, скрипт не пересобирает разметку на клик.
  *
@@ -209,8 +209,6 @@ function minScale() {
  * как в контракте разметки: сетка, города, вакансии, кольца, подписи, фокус. */
 function ensureScene() {
   if (scene) return scene;
-  const defs = svg.append("defs");
-  defs.append("clipPath").attr("id", "inset-clip").append("rect").attr("id", "inset-clip-rect");
   const hex = svg.append("g").attr("id", "hex").attr("class", "layer layer-density");
   const cities = svg.append("g").attr("id", "cities");
   const density = cities.append("g").attr("class", "layer layer-density");
@@ -220,8 +218,7 @@ function ensureScene() {
   const labels = svg.append("g").attr("id", "labels");
   const focus = svg.append("g").attr("id", "focus-ring");
   focus.append("circle").attr("class", "focus-ring").attr("cx", -20).attr("cy", -20).attr("r", 0);
-  const inset = svg.append("g").attr("id", "inset").attr("class", "inset");
-  scene = { hex, cities, density, salary, points, rings, labels, focus, inset };
+  scene = { hex, cities, density, salary, points, rings, labels, focus };
   return scene;
 }
 
@@ -1155,10 +1152,7 @@ function renderList() {
 // Жест панорамы идёт без подсказки: иначе она «прилипает» к пальцу.
 let isPanning = false;
 let hoverKey = "";
-/** Город, который врезка показывает последним: без «прилипания» врезка
- *  мигала соседним городом, пока камера ещё летела обратно в «Всю Россию». */
-let insetIndex = -1;
-/** Камера летит: врезка не пересчитывает город по пути, иначе мигает. */
+/** Камера летит: подписи и кольца не пересчитываются по пути. */
 let flying = false;
 let hotCard = null;
 
@@ -1937,243 +1931,6 @@ function drawFocusRing(cities) {
   circle.attr("cx", city.screen.x).attr("cy", city.screen.y).attr("r", ring);
 }
 
-/* ---------- врезка Москвы ---------- */
-
-/* Врезка — второй кадр Москвы: 468 вакансий на 264 разные точки в общем кадре
- * выглядят одним кружком. Широта/долгота врезки — из плана, не из данных. */
-const MOSCOW_BOX = { lonMin: 36.0, lonMax: 38.8, latMin: 55.15, latMax: 56.1 };
-// Городок из одной-двух точек не должен схлопнуться в пиксель: у врезки есть
-// минимальный охват, иначе лупа показывала бы пустую карточку.
-const INSET_MIN_SPAN = { lon: 0.06, lat: 0.04 };
-const INSET_PAD = 1.25;
-
-/** Рамка врезки по точкам города: bbox с запасом и минимальным охватом. */
-function cityBox(points) {
-  let lonMin = Infinity;
-  let lonMax = -Infinity;
-  let latMin = Infinity;
-  let latMax = -Infinity;
-  for (const point of points) {
-    lonMin = Math.min(lonMin, point.lng);
-    lonMax = Math.max(lonMax, point.lng);
-    latMin = Math.min(latMin, point.lat);
-    latMax = Math.max(latMax, point.lat);
-  }
-  const lonSpan = Math.max(lonMax - lonMin, INSET_MIN_SPAN.lon) * INSET_PAD;
-  const latSpan = Math.max(latMax - latMin, INSET_MIN_SPAN.lat) * INSET_PAD;
-  const lonMid = (lonMin + lonMax) / 2;
-  const latMid = (latMin + latMax) / 2;
-  return {
-    lonMin: lonMid - lonSpan / 2,
-    lonMax: lonMid + lonSpan / 2,
-    latMin: latMid - latSpan / 2,
-    latMax: latMid + latSpan / 2,
-  };
-}
-
-function drawInset(cities) {
-  const group = scene.inset;
-  group.selectAll("*").remove();
-  // Врезка — привилегия широкого кадра (CSS тоже её гасит на ≤ 860): на узком
-  // она съела бы четверть карты, а зум даёт тот же город крупно.
-  if (width <= NARROW_WIDTH) return;
-  const moscowIndex = state.cities.findIndex((city) => city[0] === "Москва");
-  // Лупа следует за городом под курсором. На близком зуме кружков городов
-  // нет — берём город наведённой вакансии или кластера, иначе врезка
-  // «замерзала» на Москве, куда бы человек ни приблизился.
-  let hovered = null;
-  const hover = state.hover;
-  if (hover?.type === "city") {
-    hovered = hover.city;
-  } else {
-    const point = hover?.type === "point" ? hover.point : hover?.points?.[0] ?? null;
-    if (point) hovered = cities.find((city) => city.index === point.city) ?? null;
-  }
-  // Без наведения близкий кадр показывает город, в который приблизились:
-  // центр кадра и есть ответ на вопрос «что я сейчас рассматриваю». Город
-  // «прилипает»: пока камера летит обратно, врезка не мигает соседним
-  // городом — она меняется, только когда новый город заметно ближе.
-  let viewed = null;
-  if (!hovered && view && view.k >= CITY_ZOOM) {
-    const current = cities.find((city) => city.index === insetIndex) ?? null;
-    if (flying) {
-      // Пока камера летит, город врезки не меняется: перелёт «Вся Россия»
-      // иначе успевал мигнуть случайным городком под центром кадра.
-      viewed = current;
-    } else {
-      const at = (city) => Math.hypot(city.screen.x - width / 2, city.screen.y - height / 2);
-      let nearest = null;
-      let nearestDistance = Infinity;
-      for (const city of cities) {
-        const distance = at(city);
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          nearest = city;
-        }
-      }
-      if (!current) viewed = nearest;
-      else if (nearest && nearest.index !== current.index && nearestDistance < at(current) * 0.6) viewed = nearest;
-      else viewed = current;
-      if (nearestDistance > Math.min(width, height) / 2 && viewed === nearest) viewed = null;
-    }
-  }
-  // Выбранный город важнее «города в центре»: клик по городу ставит фильтр,
-  // и лупа обязана остаться на нём, а не перескочить на соседний.
-  const selectedIndex = state.city ? state.cities.findIndex((city) => city[0] === state.city) : -1;
-  const selected = selectedIndex >= 0 ? cities.find((city) => city.index === selectedIndex) ?? null : null;
-  const target = hovered ?? selected ?? viewed ?? cities.find((city) => city.index === moscowIndex) ?? null;
-  if (!target) return;
-  insetIndex = target.index;
-  const points = state.filtered.filter((point) => point.city === target.index);
-  if (!points.length) return;
-  const bbox = target.index === moscowIndex ? MOSCOW_BOX : cityBox(points);
-
-  // Правый борт, между колонкой инструментов сверху и легендой снизу: углы
-  // заняты управлением, а море восточнее Камчатки — нет.
-  const box = {
-    x: Math.max(16, width - 264),
-    y: Math.min(
-      Math.max(146, Math.round(height * 0.32)),
-      Math.max(146, height - 216 - 150)
-    ),
-    w: 200,
-    h: 150,
-  };
-  const plot = { x: box.x + 8, y: box.y + 42, w: box.w - 16, h: box.h - 50 };
-  const project = (lng, lat) => [
-    plot.x + ((lng - bbox.lonMin) / (bbox.lonMax - bbox.lonMin)) * plot.w,
-    plot.y + ((bbox.latMax - lat) / (bbox.latMax - bbox.latMin)) * plot.h,
-  ];
-  const bins = hexbins(
-    points.map((point) => project(point.lng, point.lat)),
-    13
-  );
-  const peak = bins.reduce((max, bin) => Math.max(max, bin.n), 1);
-
-  svg
-    .select("#inset-clip-rect")
-    .attr("x", plot.x)
-    .attr("y", plot.y)
-    .attr("width", plot.w)
-    .attr("height", plot.h)
-    .attr("rx", 4);
-
-  group
-    .append("rect")
-    .attr("class", "inset-card")
-    .attr("x", box.x)
-    .attr("y", box.y)
-    .attr("width", box.w)
-    .attr("height", box.h)
-    .attr("rx", 8);
-  group
-    .append("text")
-    .attr("class", "inset-title")
-    .attr("x", box.x + 10)
-    .attr("y", box.y + 20)
-    .text(t("label.count", { name: placeName(target.name), count: num(target.count) }));
-  group
-    .append("text")
-    .attr("class", "inset-sub")
-    .attr("x", box.x + 10)
-    .attr("y", box.y + 33)
-    .text(t("inset.note"));
-  group
-    .append("rect")
-    .attr("class", "inset-outline")
-    .attr("x", plot.x)
-    .attr("y", plot.y)
-    .attr("width", plot.w)
-    .attr("height", plot.h)
-    .attr("rx", 4);
-
-  group
-    .append("g")
-    .attr("clip-path", "url(#inset-clip)")
-    .selectAll("path")
-    .data(bins)
-    .join("path")
-    .attr("d", (bin) => hexPath(bin.x, bin.y, 13 / Math.sqrt(3) + 0.3))
-    .attr("fill", "var(--data-cool)")
-    .attr("fill-opacity", (bin) => (0.2 + 0.62 * (Math.log1p(bin.n) / Math.log1p(peak))).toFixed(3));
-
-  // Выноска: без неё непонятно, что это за лупа в море и к чему она.
-  // Город за кадром (панорама увели) — выноску не рисуем, иначе она уходит
-  // в отрицательные координаты и торчит из угла.
-  const onScreen =
-    target.screen.x >= 0 &&
-    target.screen.y >= 0 &&
-    target.screen.x <= width &&
-    target.screen.y <= height;
-  if (!onScreen) return;
-  const anchorX = box.x + box.w;
-  const anchorY = box.y + box.h;
-  const dx = anchorX - target.screen.x;
-  const dy = anchorY - target.screen.y;
-  const length = Math.hypot(dx, dy) || 1;
-  const start = radius(target.count) + 6;
-  group
-    .insert("line", ":first-child")
-    .attr("class", "leader")
-    .attr("x1", target.screen.x + (dx / length) * start)
-    .attr("y1", target.screen.y + (dy / length) * start)
-    .attr("x2", anchorX)
-    .attr("y2", anchorY);
-}
-
-/* ---------- легенда ---------- */
-
-let legendSignature = "";
-
-/* Легенда считается из тех же данных, что и слой: размеры — по городам,
- * максимум ячейки — фактический пик сетки, а не обещание «320 тыс.». */
-function fillLegend(cities, peak) {
-  const counts = cities
-    .map((city) => city.count)
-    .filter((count) => count > 0)
-    .sort((a, b) => a - b);
-  // Три опоры шкалы: самый маленький город, самый крупный из тех, кто ещё не
-  // упёрся в предел радиуса, и максимум. Медиана по городам дала бы «1 и 1»:
-  // в снимке больше половины городов — одна вакансия.
-  const smallest = counts[0] ?? 1;
-  const largest = counts.length ? counts[counts.length - 1] : 1;
-  const uncapped = counts.filter((count) => !isOverflow(count)).pop() ?? smallest;
-  const picks = [...new Set([smallest, uncapped, largest])].sort((a, b) => a - b);
-  const signature = `${picks.join(",")}|${peak}`;
-  if (signature === legendSignature) return;
-  legendSignature = signature;
-
-  const sizes = $("legend-sizes");
-  if (sizes) {
-    sizes.textContent = "";
-    for (const count of picks) {
-      const item = document.createElement("span");
-      item.className = "size-item";
-      const dot = document.createElement("i");
-      const size = Math.round(2 * radius(count));
-      dot.style.width = `${size}px`;
-      dot.style.height = `${size}px`;
-      const label = document.createElement("b");
-      label.textContent = String(count);
-      item.append(dot, label);
-      sizes.append(item);
-    }
-  }
-
-  const max = $("legend-max");
-  if (max) max.textContent = num(peak);
-
-  const alpha = $("legend-alpha");
-  if (alpha) {
-    alpha.textContent = "";
-    for (let i = 0; i < 12; i += 1) {
-      const step = document.createElement("i");
-      step.style.opacity = hexAlpha(1 + (i * (peak - 1)) / 11, peak).toFixed(3);
-      alpha.append(step);
-    }
-  }
-}
-
 /* ---------- кадр ---------- */
 
 function draw() {
@@ -2187,7 +1944,7 @@ function draw() {
     width <= NARROW_WIDTH ? HEX_SIDE_NARROW : HEX_SIDE
   );
 
-  const peak = drawHex(bins);
+  drawHex(bins);
   scene.cities.style("display", showCities ? null : "none");
   if (showCities) {
     drawCityDensity(cities, named);
@@ -2197,8 +1954,6 @@ function draw() {
   drawDistanceRings(showCities);
   drawLabels(cities, showCities);
   drawFocusRing(cities);
-  drawInset(cities);
-  fillLegend(cities, peak);
 
   // Карточка списка подсвечивает точку на карте; после зума её подсказка
   // должна стоять по новым координатам, а не там, где была до жеста.
@@ -3073,7 +2828,7 @@ function bindUi() {
     // canvas-хит-тест до переноса брал `r + 4`. Марки глушат клик сами
     // (`stopPropagation`), поэтому сюда доходит только фон, сетка и кольца;
     // врезка — отдельная карточка, из неё город не выбираем.
-    if (!view || view.k >= CITY_ZOOM || event.target.closest?.("#inset")) return;
+    if (!view || view.k >= CITY_ZOOM) return;
     const rect = mapEl.getBoundingClientRect();
     const hit = nearestCity(event.clientX - rect.left, event.clientY - rect.top);
     if (hit) chooseCity(hit.name);

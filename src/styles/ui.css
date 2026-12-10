@@ -39,7 +39,7 @@
 
 /* The reference's row-card hover: a 3px lift, not the 6px the main project
    grid uses — the surface is smaller here, so the same travel would read as a
-   jump. The border goes coral-mixed rather than full accent so the card does
+   jump. The border goes accent-mixed rather than full accent so the card does
    not look selected. */
 .card-link:hover,
 .card-link:focus-within {

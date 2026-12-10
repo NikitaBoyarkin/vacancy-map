@@ -17,9 +17,9 @@ const THEMES = ["dark", "light", "cyberpunk"] as const;
 
 /** `theme-color` per theme: the browser chrome should match the page ground. */
 const CHROME_COLOR: Record<string, string> = {
-  dark: "#1400c3",
+  dark: "#23272e",
   light: "#f4efca",
-  cyberpunk: "#171717",
+  cyberpunk: "#222436",
 };
 
 function applyTheme(theme: string): void {

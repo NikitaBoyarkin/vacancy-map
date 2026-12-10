@@ -112,9 +112,6 @@ const ru = {
   "map.scrim": "Закрыть фильтры",
 
   // Легенда: две раскладки, переключаются `data-layer` на контейнере.
-  "legend.cityCount": "Вакансий в городе",
-  "legend.sizeNote": "Размер кружка — число вакансий; пунктир — город упёрся в предел.",
-  "legend.cell": "Точек в ячейке",
   "legend.salary": "Медианная вилка",
   "legend.tick": "{n} тыс. ₽",
   "legend.hollow": "Полый кружок — вилку назвали меньше трёх раз, медианы нет",
@@ -238,9 +235,6 @@ const en: Record<keyof typeof ru, string> = {
   "map.fit": "All Russia",
   "map.scrim": "Close filters",
 
-  "legend.cityCount": "Jobs in a city",
-  "legend.sizeNote": "Dot size is the number of jobs; a dashed ring means the city hit the cap.",
-  "legend.cell": "Dots in a cell",
   "legend.salary": "Median range",
   "legend.tick": "₽{n}k",
   "legend.hollow": "A hollow dot means fewer than three postings named a range, so there is no median",

@@ -53,7 +53,6 @@ const ru = {
   /* ---------- подсказки над марками ---------- */
   "tip.clickToZoom": "{place} · клик приблизит",
   "ring.km": "{km} км",
-  "inset.note": "точки — вакансии hh, не офисы",
   "city.title": "{place} · {count} · {note}",
   "city.salaryTitle": "{place} · {note}",
   "focus.note": " · {count} · {note}",
@@ -181,7 +180,6 @@ const en: Record<keyof typeof ru, string> = {
   /* ---------- markers ---------- */
   "tip.clickToZoom": "{place} · click to zoom in",
   "ring.km": "{km} km",
-  "inset.note": "dots are hh vacancies, not offices",
   "city.title": "{place} · {count} · {note}",
   "city.salaryTitle": "{place} · {note}",
   "focus.note": " · {count} · {note}",
