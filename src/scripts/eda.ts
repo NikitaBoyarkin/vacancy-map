@@ -29,6 +29,7 @@ import {
   type EdaRow,
   type EdaState,
   type EdaView,
+  type Ranker,
   type RawPayload,
   type SkillsCache,
 } from "../lib/eda-model";
@@ -51,6 +52,7 @@ import {
   renderSkillsTop,
 } from "../lib/eda-render";
 import { compareTableCells } from "../lib/sort";
+import { loadSearchEngine, orderOf } from "../lib/search-engine";
 import { captureFiltersApplied } from "./analytics";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
@@ -101,6 +103,8 @@ let skills: SkillsCache | null = null;
 let skillsLoaded = false;
 let roles: readonly string[] = [];
 let experience: readonly string[] = [];
+/** Запрос считает wasm-движок, когда он поднялся; до этого — `rank` в `eda-model`. */
+let ranker: Ranker | undefined;
 
 function setPart(name: string, html: string): void {
   const node = part(name);
@@ -145,7 +149,7 @@ function filtered(): boolean {
 /* ---------- рендер ---------- */
 
 function draw(): EdaView {
-  const view = buildView(rows, state, { roles, experience, skills });
+  const view = buildView(rows, state, { roles, experience, skills, ranker });
 
   setPart("kpi", renderKpi(view));
   setPart("salary", renderSalaryChart(view));
@@ -417,6 +421,23 @@ async function start(): Promise<void> {
   }
 
   syncControls();
+  draw();
+
+  // Движок поднимается после первого отчёта: пока его нет, запрос считает `rank`
+  // (сборка индекса на каждый keystroke — 18 мс), после — тот же порядок из wasm.
+  const engine = await loadSearchEngine(
+    rows.map((row) => [
+      row.name,
+      row.company,
+      row.city,
+      [roles[row.role] ?? "", experience[row.exp] ?? "", row.format],
+    ]),
+  );
+  if (!engine) return;
+  ranker = (allRows, keep, query) =>
+    orderOf(engine, allRows.length, (index) => keep(allRows[index], index), query).order.map(
+      (index) => allRows[index],
+    );
   draw();
 }
 

@@ -17,6 +17,10 @@
   переносится только отрисовка и жесты.
 - Контракт разметки карты (`#map`, `#hex`, `#cities`, `#points`, `#rings`, `#labels`,
   `#focus-ring`, `#legend`, `#layer-note`, `#live`) — менять только вместе с планом.
+- Подсказки поиска (`#search`, `#search-results`, `#search-results-list`, `.suggest`) —
+  комбобокс: `listbox` содержит только варианты, подвал и «ничего не нашлось» лежат рядом
+  с ним, связь идёт через `aria-activedescendant`. Правила списка — в `search-suggest.ts`
+  (сколько строк, куда уходит стрелка), разметка — `refreshSuggestions` в `map.ts`.
 - Числа снимка в прозе страниц, `jsonLd` в `<Base>`, ручная правка блока цифр README —
   их ловят `tests/test_claims_freshness.py`, `tests/test_schema.py`, `tests/test_readme_stats.py`.
 - Блок `<!-- description:start -->…<!-- description:end -->` в теле заметки — машинный:
@@ -70,5 +74,12 @@ Rust/wasm (`rust/search-rs`) — то, чем карта считает на с�
   потом `rust-anything record rust/search-rs --from-tests -- bun test tests/search.test.ts`.
   `pkg/` и `pkg-web/` лежат в репозитории, чтобы `bun run build` не требовал cargo.
 - Замеры: `node rust/bench/search-timings.ts` (JS по запросам), `node rust/bench/engine-bench.ts`
-  (JS против wasm на одном корпусе), `rust-anything bench rust/search-rs` (цена вызова через мост).
+  (JS против wasm на одном корпусе), `rust-anything bench rust/search-rs` (цена вызова через мост),
+  `node --experimental-strip-types --import /tmp/ts-register.mjs rust/bench/eda-bench.ts [--engine]`
+  (панель `/eda/`).
+
+Тот же движок считает запрос на `/eda/`: `applyFilters` в `eda-model.ts` принимает ранкер
+(`Ranker`), серверная сборка оставляет `rank`, браузер передаёт индекс из wasm и маску строк
+от чипов. Без этого каждый keystroke в поиске `/eda/` собирал индекс заново — 18 мс против 1.9.
+Порядок на обоих путях сверяет `tests/eda-query.test.ts` на реальном снимке.
 

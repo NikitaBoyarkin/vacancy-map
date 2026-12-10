@@ -144,7 +144,7 @@ export function captureVacancyCardOpened(
     role?: string;
     workplace?: string;
   },
-  source: "list" | "marker",
+  source: "list" | "marker" | "suggest",
 ): void {
   capture("vacancy_card_opened", {
     vacancy_id: String(point.id),

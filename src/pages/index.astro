@@ -80,18 +80,37 @@ const chips = {
   </svg>
 
   <header class="topbar">
-    <label class="search">
-      <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
-      <span class="visually-hidden">Поиск по вакансиям</span>
-      <input
-        id="search"
-        type="search"
-        placeholder="Вакансия, компания, город, роль"
-        autocomplete="off"
-        spellcheck="false"
-      />
-      <kbd class="search-key" aria-hidden="true">/</kbd>
-    </label>
+    <div class="search-wrap">
+      <label class="search">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <span class="visually-hidden">Поиск по вакансиям</span>
+        <input
+          id="search"
+          type="search"
+          placeholder="Вакансия, компания, город, роль"
+          autocomplete="off"
+          spellcheck="false"
+          role="combobox"
+          aria-expanded="false"
+          aria-controls="search-results-list"
+          aria-autocomplete="list"
+        />
+        <kbd class="search-key" aria-hidden="true">/</kbd>
+      </label>
+      <!-- Список совпадений: строится `refreshSuggestions` в `map.ts`. Пустой
+           список не показывается вовсе, поэтому `hidden` по умолчанию. Внутри —
+           сам `listbox` (в нём только строки-варианты) и подвал с числом
+           найденных: подвал вариантом не является и в `listbox` не входит. -->
+      <div class="search-results" id="search-results" hidden>
+        <div
+          class="suggest-list"
+          id="search-results-list"
+          role="listbox"
+          aria-label="Совпадения по запросу"
+        >
+        </div>
+      </div>
+    </div>
 
     <span class="counter" id="counter"></span>
 

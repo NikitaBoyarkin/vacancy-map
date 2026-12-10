@@ -11,20 +11,10 @@
  */
 import init, { SearchEngine } from "../../rust/search-rs/pkg-web/search_rs.js";
 import wasmUrl from "../../rust/search-rs/pkg-web/search_rs_bg.wasm?url";
+import type { Engine, EngineResult, EngineRow } from "./search-order";
 
-/** Строка индекса: заголовок, компания, город и подписи интерфейса. */
-export type EngineRow = [title: string, company: string, city: string, tags: string[]];
-
-export type EngineResult = {
-  /** Индексы строк в исходном порядке — их и показывает карта. */
-  order: number[];
-  tokens: string[];
-  corrected?: string;
-};
-
-export type Engine = {
-  run(query: string, allowed?: Uint8Array): EngineResult;
-};
+export { orderOf } from "./search-order";
+export type { Engine, EngineResult, EngineRow } from "./search-order";
 
 let loading: Promise<Engine | null> | null = null;
 

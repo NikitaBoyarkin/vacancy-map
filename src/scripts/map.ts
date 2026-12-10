@@ -29,6 +29,7 @@ import {
 } from "../lib/filters";
 import { groupPoints, isGroupKey, isSortKey, sortPoints } from "../lib/sort";
 import { highlightRanges, prepare, rank } from "../lib/search";
+import { nextIndex, optionId, suggestions } from "../lib/search-suggest";
 import { loadSearchEngine } from "../lib/search-engine";
 import {
   MAX_COMPARE,
@@ -741,7 +742,149 @@ function applyFilters() {
   $("counter").textContent = `${fmt.format(state.filtered.length)} из ${fmt.format(state.points.length)} вакансий`;
   state.listLimit = 20;
   renderList();
+  refreshSuggestions();
   requestDraw();
+}
+
+/* ---------- выпадающий список поиска ---------- */
+
+/** Префикс `id` строк: по нему `aria-activedescendant` связывает поле и строку. */
+const SUGGEST_ID = "search-result";
+let suggestItems = [];
+let suggestActive = -1;
+
+function closeSuggestions() {
+  $("search-results").hidden = true;
+  $("search").setAttribute("aria-expanded", "false");
+  $("search").removeAttribute("aria-activedescendant");
+  suggestActive = -1;
+}
+
+function openSuggestions() {
+  if ($("search-results").hidden === false) return;
+  $("search-results").hidden = false;
+  $("search").setAttribute("aria-expanded", "true");
+}
+
+/** Подсветка активной строки: мышью и стрелками выбирается одно и то же. */
+function setSuggestActive(index) {
+  const rows = [...$("search-results-list").querySelectorAll(".suggest")];
+  rows.forEach((row, at) => row.setAttribute("aria-selected", String(at === index)));
+  suggestActive = index;
+  if (index >= 0 && rows[index]) {
+    $("search").setAttribute("aria-activedescendant", rows[index].id);
+    rows[index].scrollIntoView({ block: "nearest" });
+  } else {
+    $("search").removeAttribute("aria-activedescendant");
+  }
+}
+
+function suggestRow(point, index) {
+  const row = document.createElement("div");
+  row.className = "suggest";
+  row.id = optionId(SUGGEST_ID, index);
+  row.setAttribute("role", "option");
+  row.setAttribute("aria-selected", "false");
+  row.dataset.id = String(point.id);
+
+  const title = document.createElement("span");
+  title.className = "suggest-title";
+  appendMarked(title, point.name, state.tokens);
+
+  const sub = document.createElement("span");
+  sub.className = "suggest-sub";
+  appendMarked(sub, point.company || "—", state.tokens);
+  sub.append(" · ");
+  appendMarked(sub, state.cities[point.city][0], state.tokens);
+
+  const pay = document.createElement("span");
+  pay.className = "suggest-pay" + (point.mid ? "" : " muted");
+  pay.textContent = point.mid ? moneyIn(point.mid, point.cur) : "—";
+
+  row.append(title, sub, pay);
+  // `pointerdown` гасим: иначе фокус уходит из поля и список закрывается
+  // раньше, чем срабатывает выбор.
+  row.addEventListener("pointerdown", (event) => event.preventDefault());
+  row.addEventListener("click", () => pickSuggestion(point));
+  row.addEventListener("pointerenter", () => setSuggestActive(index));
+  return row;
+}
+
+function pickSuggestion(point) {
+  captureVacancyCardOpened(
+    {
+      id: point.id,
+      name: point.name,
+      company: point.company,
+      city: state.cities[point.city]?.[0],
+      role: state.roleNames[point.role],
+      workplace: point.workplace,
+    },
+    "suggest",
+  );
+  closeSuggestions();
+  select(point, true);
+  // Поле остаётся в фокусе: после выбора обычно продолжают уточнять запрос.
+  $("search").focus();
+}
+
+/**
+ * Пересобирает список совпадений. Открывает его только там, где поиск идёт
+ * прямо сейчас, — фокус в поле. Клик по чипу не должен раскрывать список,
+ * который читатель закрыл.
+ */
+function refreshSuggestions() {
+  const box = $("search-results");
+  const query = state.query.trim();
+  suggestActive = -1;
+  // Чистим строки и подвал по отдельности: `textContent` контейнера снёс бы и
+  // сам `listbox`, в который ниже кладутся варианты.
+  const list = $("search-results-list");
+  list.textContent = "";
+  box.querySelectorAll(".suggest-foot, .suggest-empty").forEach((node) => node.remove());
+  suggestItems = [];
+  $("search").removeAttribute("aria-activedescendant");
+  if (!query) {
+    closeSuggestions();
+    return;
+  }
+
+  const { shown, more } = suggestions(state.filtered);
+  suggestItems = shown;
+  if (!shown.length) {
+    const empty = document.createElement("p");
+    empty.className = "suggest-empty";
+    empty.textContent = state.corrected
+      ? `По запросу «${state.corrected}» ничего не нашлось.`
+      : "Ничего не нашлось. Попробуйте другое слово, город или роль.";
+    box.append(empty);
+  } else {
+    shown.forEach((point, index) => list.append(suggestRow(point, index)));
+    const foot = document.createElement("div");
+    foot.className = "suggest-foot";
+    const left = document.createElement("span");
+    // Подсказка о запросе и остаток живут в одной строке: «правили запрос» и
+    // «сколько ещё» — разные ответы на разные вопросы, и оба нужны сразу.
+    const parts = [];
+    if (state.corrected) parts.push(`Показали по запросу «${state.corrected}»`);
+    else parts.push(`Найдено ${fmt.format(state.filtered.length)}`);
+    if (more > 0) parts.push(`ещё ${fmt.format(more)}`);
+    left.textContent = parts.join(" · ");
+    const right = document.createElement("span");
+    right.className = "suggest-keys";
+    const up = document.createElement("kbd");
+    up.textContent = "↑";
+    const down = document.createElement("kbd");
+    down.textContent = "↓";
+    const enter = document.createElement("kbd");
+    enter.textContent = "↵";
+    right.append(up, down, " выбрать · ", enter, " открыть");
+    foot.append(left, right);
+    box.append(foot);
+  }
+
+  if (document.activeElement === $("search")) openSuggestions();
+  else closeSuggestions();
 }
 
 /* Совпадение подсвечивается узлами текста, а не HTML: наружу из
@@ -2561,22 +2704,59 @@ function bindUi() {
     }, 90);
   });
 
-  // Enter открывает лучший результат, стрелка уводит фокус в список, Escape
-  // сначала чистит запрос и только потом отпускает поле.
+  // Стрелки ходят по выпадающему списку, Enter открывает выбранное (или
+  // лучшее), Escape закрывает список, не трогая запрос: первое нажатие — одно
+  // дело, и запрос ещё нужен. Пустой запрос возвращает прежнее поведение —
+  // фокус уходит в первую карточку панели.
   $("search").addEventListener("keydown", (event) => {
+    const open = !$("search-results").hidden;
+    if (event.key === "ArrowDown" && state.query.trim()) {
+      event.preventDefault();
+      if (!open) refreshSuggestions();
+      if (!suggestItems.length) return;
+      setSuggestActive(nextIndex(suggestActive, 1, suggestItems.length));
+      return;
+    }
+    if (event.key === "ArrowUp" && open) {
+      event.preventDefault();
+      setSuggestActive(nextIndex(suggestActive, -1, suggestItems.length));
+      return;
+    }
     if (event.key === "ArrowDown") {
       const first = $("list").querySelector(".card");
       if (!first) return;
       event.preventDefault();
       first.focus();
     } else if (event.key === "Enter") {
+      if (open && suggestItems.length) {
+        event.preventDefault();
+        pickSuggestion(suggestItems[Math.max(0, suggestActive)]);
+        return;
+      }
       $("list").querySelector(".card")?.click();
     } else if (event.key === "Escape") {
+      if (open) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeSuggestions();
+        return;
+      }
       event.preventDefault();
       if (state.query) clearQuery();
       else event.target.blur();
       // Esc в поиске гасит поиск, а не заодно город: одно нажатие — одно дело.
       event.stopPropagation();
+    }
+  });
+
+  // Список живёт, пока поиск идёт: фокус вернулся в поле — он снова виден.
+  $("search").addEventListener("focus", () => {
+    if (state.query.trim()) refreshSuggestions();
+  });
+  $("search").addEventListener("blur", () => closeSuggestions());
+  document.addEventListener("pointerdown", (event) => {
+    if (!$("search-results").hidden && !event.target.closest(".search-wrap")) {
+      closeSuggestions();
     }
   });
 

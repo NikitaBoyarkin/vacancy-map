@@ -170,25 +170,21 @@ export type FilterLabels = {
   experience?: readonly string[];
 };
 
-export function applyFilters(
+/**
+ * Кто считает запрос по суженному набору. По умолчанию — `rank` из `search.ts`:
+ * так считает сборка страницы, где wasm нет. В браузере `/eda/` подставляет
+ * wasm-движок, чтобы не собирать поисковый индекс заново на каждый keystroke.
+ */
+export type Ranker = (
   rows: readonly EdaRow[],
-  filters: EdaFilters,
-  labels: FilterLabels = {},
-): EdaRow[] {
-  const query = filters.query.trim();
-  // Отбор без запроса — чистое сужение по чипам и ползунку.
-  const narrowed = rows.filter((row) => {
-    if (filters.roles.length && !filters.roles.includes(row.role)) return false;
-    if (filters.exp.length && !filters.exp.includes(row.exp)) return false;
-    if (filters.formats.length && !filters.formats.includes(row.format)) return false;
-    if (filters.city && row.city !== filters.city) return false;
-    if (filters.company && row.company !== filters.company) return false;
-    if (filters.salaryOnly && row.mid === null) return false;
-    if (!salaryMatches(row.mid, filters.min, filters.max)) return false;
-    return true;
-  });
-  if (!query) return [...narrowed];
+  keep: (row: EdaRow, index: number) => boolean,
+  query: string,
+  labels: FilterLabels,
+) => readonly EdaRow[];
 
+/** Пресет ранкера по умолчанию: индекс на суженный набор + `rank`. */
+const rankRows: Ranker = (rows, keep, query, labels) => {
+  const narrowed = rows.filter(keep);
   // Запрос идёт тем же ранкером, что и на карте: подстрока по «название +
   // компания» не находила ни город («москва» — ноль), ни несколько слов
   // («аналитик удалённо»), ни опечатку.
@@ -205,6 +201,33 @@ export function applyFilters(
     }),
   );
   return rank(index, query).items;
+};
+
+/** Предикат сужения: чипы, город, компания, вилка. Запрос сюда не входит. */
+function matcher(filters: EdaFilters): (row: EdaRow, index: number) => boolean {
+  return (row) => {
+    if (filters.roles.length && !filters.roles.includes(row.role)) return false;
+    if (filters.exp.length && !filters.exp.includes(row.exp)) return false;
+    if (filters.formats.length && !filters.formats.includes(row.format)) return false;
+    if (filters.city && row.city !== filters.city) return false;
+    if (filters.company && row.company !== filters.company) return false;
+    if (filters.salaryOnly && row.mid === null) return false;
+    if (!salaryMatches(row.mid, filters.min, filters.max)) return false;
+    return true;
+  };
+}
+
+export function applyFilters(
+  rows: readonly EdaRow[],
+  filters: EdaFilters,
+  labels: FilterLabels = {},
+  ranker: Ranker = rankRows,
+): readonly EdaRow[] {
+  const keep = matcher(filters);
+  const query = filters.query.trim();
+  // Отбор без запроса — чистое сужение по чипам и ползунку.
+  if (!query) return rows.filter(keep);
+  return ranker(rows, keep, query, labels);
 }
 
 /* ------------------------------------------------------------------ */
@@ -910,6 +933,8 @@ export interface BuildContext {
   roles: readonly string[];
   experience: readonly string[];
   skills: SkillsCache | null;
+  /** Не задан — запрос считает `rank`; в браузере приходит wasm-движок. */
+  ranker?: Ranker;
 }
 
 export function buildView(
@@ -917,10 +942,12 @@ export function buildView(
   state: EdaState,
   ctx: BuildContext,
 ): EdaView {
-  const filtered = applyFilters(rows, state.filters, {
-    roles: ctx.roles,
-    experience: ctx.experience,
-  });
+  const filtered = applyFilters(
+    rows,
+    state.filters,
+    { roles: ctx.roles, experience: ctx.experience },
+    ctx.ranker,
+  );
   const salaries = filtered
     .filter((row) => row.mid !== null)
     .map((row) => row.mid as number);
