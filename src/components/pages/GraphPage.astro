@@ -33,11 +33,15 @@ import {
   KIND_COLORS,
   ROLE_COLORS,
   ROLE_ORDER,
+  buildAxisGraph,
   buildMarketGraph,
+  buildRoleMarketGraph,
   buildVacancyGraph,
+  featuredRoles,
+  type GraphData,
   type VacancyRow,
 } from "../../lib/vacancy-graph";
-import { layoutMarket, layoutVacancies } from "../../lib/graph-layout";
+import { layoutAxis, layoutMarket, layoutRoleMarket, layoutVacancies } from "../../lib/graph-layout";
 import { localizeGraph, type LegendItem } from "../../lib/graph-filters";
 import { breadcrumbList, webPage } from "../../lib/schema";
 import { sectionCrumbs } from "../../lib/crumbs";
@@ -131,26 +135,83 @@ const reasonPairs = {
   "city-role": relStats.byReason["city-role"] / 2,
 };
 
-const marketLegend: LegendItem[] = [
-  {
-    key: "role",
-    label: t("axis.role"),
-    color: KIND_COLORS.role,
-    count: market.nodes.filter((node) => node.group === "role").length,
-  },
-  {
-    key: "city",
-    label: t("axis.city"),
-    color: KIND_COLORS.city,
-    count: cities.length,
-  },
-  {
-    key: "company",
-    label: t("axis.company"),
-    color: KIND_COLORS.company,
-    count: companies.length,
-  },
-];
+const roleLegendItem = { key: "role", label: t("axis.role"), color: KIND_COLORS.role };
+const cityLegendItem = { key: "city", label: t("axis.city"), color: KIND_COLORS.city };
+const companyLegendItem = { key: "company", label: t("axis.company"), color: KIND_COLORS.company };
+
+/**
+ * Легенда среза: какие группы узлов в нём есть, в каком порядке и с каким
+ * цветом. Число — сколько узлов группы, а не вакансий: так же считает легенда
+ * рынка, и индекс под графом подписывает группы тем же числом.
+ */
+const legendFor = (
+  graph: GraphData,
+  specs: { key: string; label: string; color: string }[],
+): LegendItem[] =>
+  specs.map((spec) => ({
+    ...spec,
+    count: graph.nodes.filter((node) => node.group === spec.key).length,
+  }));
+
+const marketLegend = legendFor(market, [roleLegendItem, cityLegendItem, companyLegendItem]);
+
+/** Срезы рынка: крупные роли, компании, города. У каждого свой мир и своя
+ *  раскладка, но данные — один снимок и один набор хабов со страницами. */
+const featured = featuredRoles(rows);
+const roleWorld = { w: 900, h: 760 };
+const axisWorld = { w: 1000, h: 760 };
+
+const rolePanels = featured
+  .map((role) => {
+    const graph = localizeGraph(
+      layoutRoleMarket(buildRoleMarketGraph({ rows, role, companies, cities, roleSlugs }), {
+        width: roleWorld.w,
+        height: roleWorld.h,
+      }),
+      lang,
+    );
+    return {
+      role,
+      id: `role-${roleSlugs.get(role) ?? role}`,
+      graph,
+      jobs: roleCounts.get(role) ?? 0,
+      cityHubs: graph.nodes.filter((node) => node.kind === "city").length,
+      companyHubs: graph.nodes.filter((node) => node.kind === "company").length,
+      legend: legendFor(graph, [
+        { key: role, label: roleLabel(lang, role), color: ROLE_COLORS[role] },
+        cityLegendItem,
+        companyLegendItem,
+      ]),
+    };
+  })
+  // Срез без единого хаба — это роль в пустом круге, а не срез: вкладку не
+  // рисуем. На реальном снимке такого не бывает (у роли от 100 вакансий есть
+  // Москва), но порог — данные, и панель не должна обещать пустоту.
+  .filter((panel) => panel.cityHubs > 0 || panel.companyHubs > 0);
+
+const companiesGraph = localizeGraph(
+  layoutAxis(buildAxisGraph({ rows, axis: "company", companies, cities, roleSlugs }), {
+    axis: "company",
+    width: axisWorld.w,
+    height: axisWorld.h,
+  }),
+  lang,
+);
+const companiesLegend = legendFor(companiesGraph, [
+  companyLegendItem,
+  roleLegendItem,
+  cityLegendItem,
+]);
+
+const citiesGraph = localizeGraph(
+  layoutAxis(buildAxisGraph({ rows, axis: "city", companies, cities, roleSlugs }), {
+    axis: "city",
+    width: axisWorld.w,
+    height: axisWorld.h,
+  }),
+  lang,
+);
+const citiesLegend = legendFor(citiesGraph, [cityLegendItem, roleLegendItem]);
 
 const vacancyLegend: LegendItem[] = ROLE_ORDER.filter((role) => (roleCounts.get(role) ?? 0) > 0).map(
   (role) => ({
@@ -163,9 +224,14 @@ const vacancyLegend: LegendItem[] = ROLE_ORDER.filter((role) => (roleCounts.get(
 
 const crumbs = sectionCrumbs(lang, chromeT("nav.graph"));
 
-/** Разделы графа: `id` совпадает с id панели, порядок — порядок чтения. */
+/** Разделы графа: `id` совпадает с id панели, порядок — порядок чтения.
+ *  Срезы ролей стоят между обзором и осями: сначала рынок целиком, потом одна
+ *  роль, потом компания и город, и только затем листья-вакансии. */
 const TABS = [
   { id: "market", label: t("tabs.market") },
+  ...rolePanels.map((panel) => ({ id: panel.id, label: roleLabel(lang, panel.role) })),
+  { id: "companies", label: t("axis.company") },
+  { id: "cities", label: t("axis.city") },
   { id: "vacancies", label: t("tabs.vacancies") },
   { id: "read", label: t("tabs.read") },
 ];
@@ -231,6 +297,13 @@ const jsonLd = [
         вкладки. `data-tab-extra` связывает панель с разделом. */}
     <Fragment slot="side">
       <GraphFilters id="market" graph={market} legend={marketLegend} {lang} />
+      {
+        rolePanels.map((panel) => (
+          <GraphFilters id={panel.id} graph={panel.graph} legend={panel.legend} {lang} />
+        ))
+      }
+      <GraphFilters id="companies" graph={companiesGraph} legend={companiesLegend} {lang} />
+      <GraphFilters id="cities" graph={citiesGraph} legend={citiesLegend} {lang} />
       <GraphFilters id="vacancies" graph={vacancies} legend={vacancyLegend} {lang} />
     </Fragment>
     <div class="section-panel" id="market" data-tab-panel="market">
@@ -245,6 +318,67 @@ const jsonLd = [
         description={t("market.graphDescription")}
         legend={marketLegend}
         searchPlaceholder={t("market.searchPlaceholder")}
+        {lang}
+      />
+    </section>
+    </div>
+
+    {
+      rolePanels.map((panel) => (
+        <div class="section-panel" id={panel.id} data-tab-panel={panel.id}>
+          <section>
+            <h2>{t("panel.role.title", { role: roleLabel(lang, panel.role) })}</h2>
+            <p>
+              {t("panel.role.lead", {
+                n: panel.jobs,
+                cities: panel.cityHubs,
+                companies: panel.companyHubs,
+              })}
+            </p>
+            <VacancyGraph
+              id={panel.id}
+              graph={panel.graph}
+              world={roleWorld}
+              title={t("panel.role.graphTitle", { role: roleLabel(lang, panel.role) })}
+              description={t("panel.role.graphDescription")}
+              legend={panel.legend}
+              searchPlaceholder={t("panel.role.search")}
+              {lang}
+            />
+          </section>
+        </div>
+      ))
+    }
+
+    <div class="section-panel" id="companies" data-tab-panel="companies">
+    <section>
+      <h2>{t("panel.companies.title")}</h2>
+      <p>{t("panel.companies.lead", { n: companies.length })}</p>
+      <VacancyGraph
+        id="companies"
+        graph={companiesGraph}
+        world={axisWorld}
+        title={t("panel.companies.graphTitle")}
+        description={t("panel.companies.graphDescription")}
+        legend={companiesLegend}
+        searchPlaceholder={t("panel.companies.search")}
+        {lang}
+      />
+    </section>
+    </div>
+
+    <div class="section-panel" id="cities" data-tab-panel="cities">
+    <section>
+      <h2>{t("panel.cities.title")}</h2>
+      <p>{t("panel.cities.lead", { n: cities.length })}</p>
+      <VacancyGraph
+        id="cities"
+        graph={citiesGraph}
+        world={axisWorld}
+        title={t("panel.cities.graphTitle")}
+        description={t("panel.cities.graphDescription")}
+        legend={citiesLegend}
+        searchPlaceholder={t("panel.cities.search")}
         {lang}
       />
     </section>
@@ -275,6 +409,7 @@ const jsonLd = [
         <li>{t("read.node")}</li>
         <li>{t("read.edge")}</li>
         <li>{t("read.marketOnly")}</li>
+        <li>{t("read.panels")}</li>
         <li>{t("read.filters")}</li>
         <li>{t("read.focus")}</li>
         <li>{t("read.signals")}</li>

@@ -19,7 +19,7 @@
 const ru = {
   "page.title": "Граф рынка — как связаны вакансии, роли, города и компании",
   "page.description":
-    "Карта связей рынка аналитиков: роли, города и компании как хабы, вакансии как листья. Каждый узел ведёт на страницу снимка hh.ru.",
+    "Карта связей рынка аналитиков: роли, города и компании как хабы, вакансии как листья, отдельные срезы по крупным ролям, компаниям и городам. Каждый узел ведёт на страницу снимка hh.ru.",
   "page.heading": "Граф рынка",
   "page.back": "К карте",
   "page.lead":
@@ -48,10 +48,35 @@ const ru = {
 
   "market.title": "Как связан рынок",
   "market.lead":
-    "Три оси вокруг рынка: роли, города и компании. Сплошные линии — иерархия «рынок → ось → хаб», пунктир — латеральная связь, посчитанная по вакансиям: компания связана с ролью и городом, город — с ролью. Толщина пунктира — сколько вакансий эту связь подтверждают. Компании подписаны при наведении: все подписи на дуге перекрыли бы друг друга. Фильтры собраны по тем же трём осям: галочка на оси прячет её целиком, галочка на значении — один город или компанию, а число рядом — сколько вакансий за ним стоит.",
+    "Три оси вокруг рынка: роли, города и компании. Сплошные линии — иерархия «рынок → ось → хаб», пунктир — латеральная связь, посчитанная по вакансиям: компания связана с ролью и городом, город — с ролью. Толщина пунктира — сколько вакансий эту связь подтверждают. Компании подписаны при наведении: все подписи на дуге перекрыли бы друг друга. Фильтры собраны по тем же трём осям: галочка на оси прячет её целиком, галочка на значении — один город или компанию, а число рядом — сколько вакансий за ним стоит. Крупные роли вынесены отдельными вкладками: там та же связь посчитана внутри одной роли, а ниже по списку — срезы по компаниям и городам.",
   "market.graphTitle": "Граф рынка: роли, города и компании",
   "market.graphDescription": "Хабы рынка и латеральные связи, посчитанные по вакансиям снимка.",
   "market.searchPlaceholder": "Найти компанию, город или роль…",
+
+  "panel.role.title": "Как связана роль «{role}»",
+  "panel.role.lead":
+    "{n} вакансий роли в {cities} городах и {companies} компаниях. Сплошные лучи идут от роли к городу и компании, пунктир — сколько вакансий роли связывают компанию с городом. Число у узла — вакансии этой роли, а не всего рынка, поэтому вкладка отвечает на один вопрос: кто и где нанимает на роль.",
+  "panel.role.graphTitle": "Граф роли: {role}",
+  "panel.role.graphDescription":
+    "Роль в центре, её города и компании вокруг; пунктир — связь компании с городом по вакансиям роли.",
+  "panel.role.search": "Найти город или компанию…",
+
+  "panel.companies.title": "Как связаны компании",
+  "panel.companies.lead":
+    "{n} компаний с открытыми вакансиями и их роли и города: пунктир от компании ведёт в роль, которую она закрывает, и в город, где нанимает. Сплошные лучи идут от оси «Компании» к самим компаниям — это оглавление, а не связь. Порог тот же, что у страниц компаний: три вакансии и больше.",
+  "panel.companies.graphTitle": "Граф компаний рынка",
+  "panel.companies.graphDescription":
+    "Компании рынка и их связи: роль, которую компания закрывает, и город, где она нанимает.",
+  "panel.companies.search": "Найти компанию, роль или город…",
+
+  "panel.cities.title": "Как связаны города",
+  "panel.cities.lead":
+    "{n} городов с тремя и более вакансиями и их роли: пунктир — сколько вакансий города приходится на роль. Работодатели города живут на его странице: от города данные считают только связь с ролью, поэтому в этом срезе нет компаний.",
+  "panel.cities.graphTitle": "Граф городов рынка",
+  "panel.cities.graphDescription":
+    "Города рынка и их роли: сколько вакансий каждого города приходится на каждую роль.",
+  "panel.cities.search": "Найти город или роль…",
+
 
   "vacancies.title": "Все вакансии снимка",
   "vacancies.lead":
@@ -72,6 +97,8 @@ const ru = {
     "«Фокус» подсвечивает узел и его соседей при наведении: на плотном секторе это отвечает, с чем именно связана компания или город.",
   "read.signals": "«Связи по вакансиям» убирает латеральный пунктир и оставляет только иерархию: хаб роли и его листья.",
   "read.index": "Индекс под графом — те же ссылки без JavaScript и без зума.",
+  "read.panels":
+    "Рынок разделён на срезы: у каждой крупной роли своя вкладка — роль в центре, её города и компании вокруг; отдельно идут срезы по компаниям и городам. Срез отвечает на один вопрос и не смешивает оси, а «Рынок» остаётся обзором всех трёх.",
 
   "hubs.title": "Хабы рынка",
   "hubs.lead":
@@ -136,7 +163,7 @@ const ru = {
 const en: Record<keyof typeof ru, string> = {
   "page.title": "Market graph — how jobs, roles, cities and companies connect",
   "page.description":
-    "A link map of the analyst market: roles, cities and companies as hubs, jobs as leaves. Every node leads to a page built from the hh.ru snapshot.",
+    "A link map of the analyst market: roles, cities and companies as hubs, jobs as leaves, plus separate slices for the large roles, companies and cities. Every node leads to a page built from the hh.ru snapshot.",
   "page.heading": "Market graph",
   "page.back": "To the map",
   "page.lead":
@@ -165,10 +192,35 @@ const en: Record<keyof typeof ru, string> = {
 
   "market.title": "How the market connects",
   "market.lead":
-    "Three axes around the market: roles, cities and companies. Solid lines are the hierarchy “market → axis → hub”, the dashed line is a lateral link counted from jobs: a company is linked to a role and a city, a city to a role. The thickness of the dash is how many jobs confirm that link. Companies are labelled on hover: every label on the arc would overlap. The filters follow the same three axes: a checkbox on an axis hides it whole, a checkbox on a value hides one city or one company, and the number next to it is how many jobs stand behind it.",
+    "Three axes around the market: roles, cities and companies. Solid lines are the hierarchy “market → axis → hub”, the dashed line is a lateral link counted from jobs: a company is linked to a role and a city, a city to a role. The thickness of the dash is how many jobs confirm that link. Companies are labelled on hover: every label on the arc would overlap. The filters follow the same three axes: a checkbox on an axis hides it whole, a checkbox on a value hides one city or one company, and the number next to it is how many jobs stand behind it. The large roles have tabs of their own: there the same link is counted inside one role, and below are the company and city slices.",
   "market.graphTitle": "Market graph: roles, cities and companies",
   "market.graphDescription": "Market hubs and the lateral links counted from the snapshot's jobs.",
   "market.searchPlaceholder": "Search a company, city or role…",
+
+  "panel.role.title": "How the {role} role connects",
+  "panel.role.lead":
+    "{n} jobs of the role across {cities} cities and {companies} companies. Solid spokes run from the role to a city and a company, the dashes are how many jobs of the role tie a company to a city. The number on a node is this role's jobs, not the whole market, so the tab answers one question: who hires for the role, and where.",
+  "panel.role.graphTitle": "Role graph: {role}",
+  "panel.role.graphDescription":
+    "The role in the centre, its cities and companies around; dashes link a company to a city through the role's jobs.",
+  "panel.role.search": "Search a city or a company…",
+
+  "panel.companies.title": "How companies connect",
+  "panel.companies.lead":
+    "{n} companies with open jobs, their roles and cities: a dash from a company leads to a role it fills and to a city where it hires. Solid spokes run from the “Companies” axis to the companies themselves — that is a table of contents, not a link. The threshold is the same as on company pages: three jobs or more.",
+  "panel.companies.graphTitle": "Graph of the market's companies",
+  "panel.companies.graphDescription":
+    "The market's companies and their links: the role a company fills and the city where it hires.",
+  "panel.companies.search": "Search a company, role or city…",
+
+  "panel.cities.title": "How cities connect",
+  "panel.cities.lead":
+    "{n} cities with three or more jobs and their roles: a dash is how many of a city's jobs fall on a role. A city's employers live on its page: from a city the data counts only the link to a role, so this slice has no companies.",
+  "panel.cities.graphTitle": "Graph of the market's cities",
+  "panel.cities.graphDescription":
+    "The market's cities and their roles: how many of each city's jobs fall on each role.",
+  "panel.cities.search": "Search a city or a role…",
+
 
   "vacancies.title": "Every job in the snapshot",
   "vacancies.lead":
@@ -189,6 +241,8 @@ const en: Record<keyof typeof ru, string> = {
     "“Focus” highlights a node and its neighbours on hover: on a dense sector it answers what exactly a company or a city is linked to.",
   "read.signals": "“Links from jobs” removes the lateral dashes and leaves only the hierarchy: the role hub and its leaves.",
   "read.index": "The index under the graph is the same links without JavaScript and without zoom.",
+  "read.panels":
+    "The market is split into slices: every large role has a tab of its own — the role in the centre, its cities and companies around — and the company and city slices stand apart. A slice answers one question and does not mix axes, while “Market” stays the overview of all three.",
 
   "hubs.title": "Market hubs",
   "hubs.lead":

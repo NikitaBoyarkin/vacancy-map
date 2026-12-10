@@ -9,7 +9,7 @@
  *   - `layoutVacancies` — сектор на роль: хаб в вершине сектора, вакансии
  *     кольцами вокруг него. Кольца не пересекают границы сектора.
  */
-import { ROLE_ORDER, type GraphData, type GraphNode } from "./vacancy-graph";
+import { ROLE_ORDER, type AxisKind, type GraphData, type GraphNode } from "./vacancy-graph";
 
 const TAU = Math.PI * 2;
 
@@ -110,6 +110,74 @@ export function layoutMarket(graph: GraphData, opts: LayoutOptions = {}): GraphD
   }
 
   fitToRadius(graph.nodes, cx, cy, Math.min(width, height) / 2 - 24);
+  return graph;
+}
+
+/** Кольцо вокруг центра: точки через равный угол, первая сверху, дальше по
+ *  часовой. Порядок входа — порядок данных (сначала крупные хабы). */
+function ring(nodes: GraphNode[], cx: number, cy: number, radius: number) {
+  const count = nodes.length;
+  for (let index = 0; index < count; index += 1) {
+    const t = count === 1 ? 0.5 : index / count;
+    const angle = -Math.PI / 2 + t * TAU;
+    place(nodes[index], cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+  }
+}
+
+/**
+ * Срез роли: роль в центре, города внутренним кольцом, компании внешним.
+ *
+ * Два кольца, а не три сектора: в срезе одна роль, и делить круг на секторы
+ * значило бы рисовать оси там, где осталась одна. Города ближе к центру —
+ * их подписи видны всегда, а компании подписаны наведением, и внешнее кольцо
+ * даёт хордам «компания → город» место, не задевая подписи городов.
+ */
+export function layoutRoleMarket(graph: GraphData, opts: LayoutOptions = {}): GraphData {
+  const width = opts.width ?? 900;
+  const height = opts.height ?? 760;
+  const cx = width / 2;
+  const cy = height / 2;
+  const minSide = Math.min(width, height);
+
+  const hub = graph.nodes.find((node) => node.kind === "role");
+  if (hub) place(hub, cx, cy);
+  ring(graph.nodes.filter((node) => node.kind === "city"), cx, cy, minSide * 0.2);
+  ring(graph.nodes.filter((node) => node.kind === "company"), cx, cy, minSide * 0.38);
+
+  fitToRadius(graph.nodes, cx, cy, minSide / 2 - 20);
+  return graph;
+}
+
+export interface AxisLayoutOptions extends LayoutOptions {
+  /** Какая ось стоит в центре: `company` или `city`. */
+  axis: AxisKind;
+}
+
+/**
+ * Срез оси: ось (оглавление `company/` или `city/`) в центре, её хабы
+ * внутренним кольцом, листья внешним. Ось в центре, а не одна компания:
+ * срез отвечает «как устроена ось», и переход из центра ведёт на её индекс.
+ */
+export function layoutAxis(graph: GraphData, opts: AxisLayoutOptions): GraphData {
+  const width = opts.width ?? 1000;
+  const height = opts.height ?? 760;
+  const cx = width / 2;
+  const cy = height / 2;
+  const minSide = Math.min(width, height);
+
+  const axis = graph.nodes.find((node) => node.kind === "type");
+  if (axis) place(axis, cx, cy);
+
+  const hubKind = opts.axis;
+  ring(graph.nodes.filter((node) => node.kind === hubKind), cx, cy, minSide * 0.24);
+  ring(
+    graph.nodes.filter((node) => node.kind !== "type" && node.kind !== hubKind),
+    cx,
+    cy,
+    minSide * 0.42,
+  );
+
+  fitToRadius(graph.nodes, cx, cy, minSide / 2 - 22);
   return graph;
 }
 

@@ -69,6 +69,30 @@ export interface GraphData {
 /** Порядок ролей один для сайта, графа и легенды — как в `src/pages/role/`. */
 export const ROLE_ORDER: Role[] = [...ROLES];
 
+/**
+ * Порог «у роли есть собственный срез рынка»: сто вакансий снимка.
+ *
+ * Число ролей с таким объёмом меняется вместе с рынком, поэтому список не
+ * вписан руками: сегодня порог проходят три роли, а `другое` и `системный`
+ * живут внутри срезов «Компании» и «Города». Вписать «данные, продуктовый,
+ * BI и веб» значило бы соврать в первый же день, когда `другое` перерастёт
+ * одну из них.
+ */
+export const ROLE_PANEL_MIN_JOBS = 100;
+
+/** Роли, которым положена отдельная вкладка: объём не ниже порога, порядок —
+ *  сайтовый (`ROLE_ORDER`), поэтому вкладки не переставляются между сборками. */
+export function featuredRoles(rows: readonly { role: Role }[]): Role[] {
+  const counts = new Map<Role, number>();
+  for (const row of rows) counts.set(row.role, (counts.get(row.role) ?? 0) + 1);
+  return ROLE_ORDER.filter((role) => (counts.get(role) ?? 0) >= ROLE_PANEL_MIN_JOBS);
+}
+
+/** Толщина латерального ребра: сколько вакансий эту связь подтверждают. */
+function signalWeight(count: number): number {
+  return Math.min(1, 0.35 + 0.12 * count);
+}
+
 /** Цвета ролей. Средняя светлота: читаются и на индиго, и на кремовой теме. */
 export const ROLE_COLORS: Record<string, string> = {
   продуктовый: "#e06c6c",
@@ -98,22 +122,15 @@ function vacancyMeta(row: Row, nf: Intl.NumberFormat): string {
   return parts.filter(Boolean).join(" · ");
 }
 
-export interface MarketInputs {
-  rows: VacancyRow[];
-  companies: CompanyEntry[];
-  cities: CityEntry[];
-  /** role → slug, из `uniqueSlugs(ROLE_ORDER)`. */
-  roleSlugs: Map<string, string>;
-}
-
 /**
- * Граф рынка: корень → три оси (роли, города, компании) → их хабы.
- * Латеральные рёбра считаются по вакансиям: компания связана с ролью и
- * городом, город — с ролью. Это и есть ответ «как всё связано» на уровне
- * рынка: вакансия здесь не узел, а голос за связь.
+ * Сборка узлов и рёбер с двумя инвариантами графа: узел один на id и ребро одно
+ * на пару. Все три билдера рынка строят граф через него, поэтому «дублей нет»
+ * проверяется тестом на модели, а не повторяется в каждом билдере.
+ *
+ * Ссылка на узел, которого нет, отбрасывается: билдеры добавляют узлы раньше
+ * рёбер, и это единственное место, где такая ошибка могла бы просочиться.
  */
-export function buildMarketGraph(input: MarketInputs): GraphData {
-  const { rows, companies, cities, roleSlugs } = input;
+function graphBuilder() {
   const nodes: GraphNode[] = [];
   const links: GraphLink[] = [];
   const nodeIds = new Set<string>();
@@ -132,6 +149,27 @@ export function buildMarketGraph(input: MarketInputs): GraphData {
     linkKeys.add(key);
     links.push({ source, target, weight, type });
   };
+
+  return { nodes, links, addNode, addLink };
+}
+
+export interface MarketInputs {
+  rows: VacancyRow[];
+  companies: CompanyEntry[];
+  cities: CityEntry[];
+  /** role → slug, из `uniqueSlugs(ROLE_ORDER)`. */
+  roleSlugs: Map<string, string>;
+}
+
+/**
+ * Граф рынка: корень → три оси (роли, города, компании) → их хабы.
+ * Латеральные рёбра считаются по вакансиям: компания связана с ролью и
+ * городом, город — с ролью. Это и есть ответ «как всё связано» на уровне
+ * рынка: вакансия здесь не узел, а голос за связь.
+ */
+export function buildMarketGraph(input: MarketInputs): GraphData {
+  const { rows, companies, cities, roleSlugs } = input;
+  const { nodes, links, addNode, addLink } = graphBuilder();
 
   const roleCount = new Map<Role, number>();
   for (const role of ROLE_ORDER) roleCount.set(role, 0);
@@ -220,7 +258,7 @@ export function buildMarketGraph(input: MarketInputs): GraphData {
     addLink("type:company", id, 1, "core");
   }
 
-  const weight = (count: number) => Math.min(1, 0.35 + 0.12 * count);
+  const weight = signalWeight;
 
   // Компания → роль и город: сколько её вакансий в этой роли/городе.
   const companyRows = new Map<string, Row[]>();
@@ -257,6 +295,253 @@ export function buildMarketGraph(input: MarketInputs): GraphData {
     for (const row of list) byRole.set(row.role, (byRole.get(row.role) ?? 0) + 1);
     for (const [role, count] of byRole) {
       addLink(`city:${city}`, `role:${role}`, weight(count), "signal");
+    }
+  }
+
+  return { nodes, links };
+}
+
+/** Ключ города строки: пустое поле подписано той же заглушкой, что у
+ *  `cityIndex`, иначе строка без города не нашла бы свой хаб. */
+const cityKey = (row: Row) => row.city.trim() || "Без города";
+
+export interface RoleMarketInputs {
+  /** Все строки снимка: билдер сам берёт свою роль. */
+  rows: VacancyRow[];
+  role: Role;
+  /** Хабы, у которых есть страница: `companyIndex` / `cityIndex` снимка.
+   *  Срез не пересчитывает их по строкам роли — иначе узлом стал бы хаб без
+   *  страницы, а такого в графе быть не может. */
+  companies: CompanyEntry[];
+  cities: CityEntry[];
+  roleSlugs: Map<string, string>;
+}
+
+/**
+ * Срез рынка по одной роли: роль в центре, её города и компании вокруг.
+ *
+ * Ребро «роль → город» и «роль → компания» — иерархия, ребро «компания →
+ * город» — латеральное: оно посчитано по вакансиям этой роли и отвечает,
+ * сколько вакансий роли связывают компанию с городом. Вакансия здесь снова не
+ * узел, а голос за связь, как и на общем графе рынка.
+ *
+ * Счётчик хаба — вакансии роли, а не всего рынка: на вкладке роли «12» у
+ * компании значит «двенадцать вакансий этой роли», и проза страницы это
+ * проговаривает.
+ */
+export function buildRoleMarketGraph(input: RoleMarketInputs): GraphData {
+  const { rows, role, companies, cities, roleSlugs } = input;
+  const { nodes, links, addNode, addLink } = graphBuilder();
+
+  const cityNames = new Set(cities.map((city) => city.city));
+  const companyNames = new Set(companies.map((company) => company.company));
+  const roleRows = rows.filter((row) => row.role === role);
+
+  const cityCount = new Map<string, number>();
+  const companyCount = new Map<string, number>();
+  const pairCount = new Map<string, number>();
+  for (const row of roleRows) {
+    const city = cityKey(row);
+    const company = companyName(row.company);
+    if (cityNames.has(city)) cityCount.set(city, (cityCount.get(city) ?? 0) + 1);
+    if (!companyNames.has(company)) continue;
+    companyCount.set(company, (companyCount.get(company) ?? 0) + 1);
+    if (!cityNames.has(city)) continue;
+    const key = `${company}\u0000${city}`;
+    pairCount.set(key, (pairCount.get(key) ?? 0) + 1);
+  }
+
+  const maxCity = Math.max(1, ...cityCount.values());
+  const maxCompany = Math.max(1, ...companyCount.values());
+  const roleId = `role:${role}`;
+
+  addNode({
+    id: roleId,
+    label: role,
+    kind: "role",
+    group: role,
+    url: `role/${roleSlugs.get(role) ?? role}/`,
+    meta: `вакансий: ${roleRows.length}`,
+    count: roleRows.length,
+    size: 16,
+  });
+
+  const byCount = (a: [string, number], b: [string, number]) =>
+    b[1] - a[1] || a[0].localeCompare(b[0], "ru");
+  for (const [city, count] of [...cityCount].sort(byCount)) {
+    const hub = cities.find((entry) => entry.city === city);
+    if (!hub) continue;
+    addNode({
+      id: `city:${city}`,
+      label: city,
+      kind: "city",
+      group: "city",
+      url: `city/${hub.slug}/`,
+      meta: `вакансий: ${count}`,
+      anchorLabel: count >= 5,
+      count,
+      size: 6 + 6 * Math.sqrt(count / maxCity),
+    });
+    addLink(roleId, `city:${city}`, 1, "core");
+  }
+
+  for (const [company, count] of [...companyCount].sort(byCount)) {
+    const hub = companies.find((entry) => entry.company === company);
+    if (!hub) continue;
+    addNode({
+      id: `company:${company}`,
+      label: company,
+      kind: "company",
+      group: "company",
+      url: `company/${hub.slug}/`,
+      meta: `вакансий: ${count}`,
+      count,
+      size: 3.5 + 3 * Math.sqrt(count / maxCompany),
+    });
+    addLink(roleId, `company:${company}`, 1, "core");
+  }
+
+  for (const [key, count] of pairCount) {
+    const [company, city] = key.split("\u0000");
+    addLink(`company:${company}`, `city:${city}`, signalWeight(count), "signal");
+  }
+
+  return { nodes, links };
+}
+
+export type AxisKind = "company" | "city";
+
+export interface AxisGraphInputs {
+  rows: VacancyRow[];
+  axis: AxisKind;
+  companies: CompanyEntry[];
+  cities: CityEntry[];
+  roleSlugs: Map<string, string>;
+}
+
+/**
+ * Срез рынка по одной оси.
+ *
+ * `company` — компании внутренним кольцом, их роли и города внешним: от
+ * компании идут пунктиры в роли, которые она закрывает, и в города, где
+ * нанимает. `city` — города внутренним кольцом, роли внешним: единственная
+ * латеральная связь, которую данные считают от города, — «город → роль», а
+ * работодатели города живут на его странице.
+ *
+ * Ось (`type:*`) в центре — это оглавление (`company/`, `city/`), а не одна
+ * компания: срез отвечает «как устроена ось», а не «где стоит компания X».
+ */
+export function buildAxisGraph(input: AxisGraphInputs): GraphData {
+  const { rows, axis, companies, cities, roleSlugs } = input;
+  const { nodes, links, addNode, addLink } = graphBuilder();
+
+  const roleCount = new Map<Role, number>();
+  for (const role of ROLE_ORDER) roleCount.set(role, 0);
+  for (const row of rows) roleCount.set(row.role, (roleCount.get(row.role) ?? 0) + 1);
+  const maxRole = Math.max(1, ...roleCount.values());
+
+  const hubLabel = axis === "company" ? "Компании" : "Города";
+  const axisId = `type:${axis}`;
+  const hubCount = axis === "company" ? companies.length : cities.length;
+  addNode({
+    id: axisId,
+    label: hubLabel,
+    kind: "type",
+    group: "type",
+    url: axis === "company" ? "company/" : "city/",
+    meta: `${hubLabel}: ${hubCount}`,
+    count: hubCount,
+    size: 16,
+  });
+
+  const maxHub = Math.max(
+    1,
+    ...(axis === "company" ? companies.map((entry) => entry.n) : cities.map((entry) => entry.n)),
+  );
+
+  const addCity = (city: CityEntry) => {
+    addNode({
+      id: `city:${city.city}`,
+      label: city.city,
+      kind: "city",
+      group: "city",
+      url: `city/${city.slug}/`,
+      meta: `вакансий: ${city.n}`,
+      anchorLabel: city.n >= 5,
+      count: city.n,
+      size: 6 + 6 * Math.sqrt(city.n / maxHub),
+    });
+  };
+
+  if (axis === "company") {
+    for (const company of companies) {
+      addNode({
+        id: `company:${company.company}`,
+        label: company.company,
+        kind: "company",
+        group: "company",
+        url: `company/${company.slug}/`,
+        meta: `вакансий: ${company.n}`,
+        count: company.n,
+        size: 3.5 + 3 * Math.sqrt(company.n / maxHub),
+      });
+      addLink(axisId, `company:${company.company}`, 1, "core");
+    }
+    for (const city of cities) addCity(city);
+  } else {
+    for (const city of cities) {
+      addCity(city);
+      addLink(axisId, `city:${city.city}`, 1, "core");
+    }
+  }
+
+  for (const role of ROLE_ORDER) {
+    const count = roleCount.get(role) ?? 0;
+    if (count === 0 || !roleSlugs.has(role)) continue;
+    addNode({
+      id: `role:${role}`,
+      label: role,
+      kind: "role",
+      group: "role",
+      url: `role/${roleSlugs.get(role)}/`,
+      meta: `вакансий: ${count}`,
+      count,
+      size: 9 + 7 * Math.sqrt(count / maxRole),
+    });
+  }
+
+  const cityNames = new Set(cities.map((city) => city.city));
+  const companyNames = new Set(companies.map((company) => company.company));
+  const rowsByHub = new Map<string, Row[]>();
+  const push = (key: string, row: Row) => {
+    const list = rowsByHub.get(key);
+    if (list) list.push(row);
+    else rowsByHub.set(key, [row]);
+  };
+  for (const row of rows) {
+    if (axis === "company") {
+      const company = companyName(row.company);
+      if (companyNames.has(company)) push(company, row);
+    } else {
+      const city = cityKey(row);
+      if (cityNames.has(city)) push(city, row);
+    }
+  }
+
+  for (const [hub, list] of rowsByHub) {
+    const byRole = new Map<Role, number>();
+    for (const row of list) byRole.set(row.role, (byRole.get(row.role) ?? 0) + 1);
+    for (const [role, count] of byRole) {
+      addLink(`${axis}:${hub}`, `role:${role}`, signalWeight(count), "signal");
+    }
+    if (axis !== "company") continue;
+    const byCity = new Map<string, number>();
+    for (const row of list) {
+      const city = cityKey(row);
+      if (cityNames.has(city)) byCity.set(city, (byCity.get(city) ?? 0) + 1);
+    }
+    for (const [city, count] of byCity) {
+      addLink(`company:${hub}`, `city:${city}`, signalWeight(count), "signal");
     }
   }
 

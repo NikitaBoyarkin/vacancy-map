@@ -8,11 +8,14 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { cityIndex, companyIndex, uniqueSlugs } from "../src/lib/aggregates";
-import { layoutMarket, layoutVacancies } from "../src/lib/graph-layout";
+import { layoutAxis, layoutMarket, layoutRoleMarket, layoutVacancies } from "../src/lib/graph-layout";
 import {
   ROLE_ORDER,
+  buildAxisGraph,
   buildMarketGraph,
+  buildRoleMarketGraph,
   buildVacancyGraph,
+  featuredRoles,
   type VacancyRow,
 } from "../src/lib/vacancy-graph";
 
@@ -291,5 +294,134 @@ describe("реальный снимок", () => {
       );
       expect(reversed).toHaveLength(0);
     }
+  });
+});
+
+describe("featuredRoles", () => {
+  const many = (role: VacancyRow["role"], count: number, from: number) =>
+    Array.from({ length: count }, (_, i) => row({ id: from + i, role }));
+
+  test("вкладка — только у роли от порога, порядок сайтовый", () => {
+    const sample = [
+      ...many("данные", 120, 1000),
+      ...many("BI и веб", 100, 2000),
+      // 99 вакансий — ниже порога: продуктовый остаётся внутри осей.
+      ...many("продуктовый", 99, 3000),
+    ];
+    expect(featuredRoles(sample)).toEqual(["данные", "BI и веб"]);
+  });
+
+  test("вкладок не больше, чем ролей, и нет дублей", () => {
+    const featured = featuredRoles(rows);
+    expect(new Set(featured).size).toBe(featured.length);
+    expect(featured.length).toBeLessThanOrEqual(ROLE_ORDER.length);
+  });
+});
+
+describe("buildRoleMarketGraph", () => {
+  const cities = cityIndex(rows, 1);
+  const companies = companyIndex(rows, 10);
+  const graph = buildRoleMarketGraph({ rows, role: "данные", companies, cities, roleSlugs });
+
+  test("в срезе только своя роль: хаб, её города и компании", () => {
+    expect(graph.nodes.filter((node) => node.kind === "role").map((node) => node.id)).toEqual(["role:данные"]);
+    expect(graph.nodes.filter((node) => node.kind === "city").map((node) => node.id)).toEqual(["city:Москва"]);
+    expect(graph.nodes.filter((node) => node.kind === "company").map((node) => node.id)).toEqual(["company:А"]);
+    assertGraphHealth(graph.nodes, graph.links);
+  });
+
+  test("счётчик хаба — вакансии роли, а не всего рынка", () => {
+    expect(graph.nodes.find((node) => node.id === "role:данные")?.count).toBe(3);
+    // В Москве четыре вакансии снимка, а роли «данные» — три.
+    expect(graph.nodes.find((node) => node.id === "city:Москва")?.count).toBe(3);
+    expect(graph.nodes.find((node) => node.id === "company:А")?.count).toBe(3);
+  });
+
+  test("компания связана с городом по вакансиям роли", () => {
+    const edge = graph.links.find(
+      (link) => link.source === "company:А" && link.target === "city:Москва",
+    );
+    expect(edge?.type).toBe("signal");
+  });
+});
+
+describe("buildAxisGraph", () => {
+  const cities = cityIndex(rows, 1);
+  const companies = companyIndex(rows, 10);
+
+  test("срез компаний: ось, компании, их роли и города", () => {
+    const graph = buildAxisGraph({ rows, axis: "company", companies, cities, roleSlugs });
+    expect(graph.nodes.find((node) => node.id === "type:company")).toBeDefined();
+    expect(graph.nodes.filter((node) => node.kind === "company").map((node) => node.id).sort()).toEqual([
+      "company:А",
+      "company:Б",
+    ]);
+    expect(graph.nodes.filter((node) => node.kind === "role").map((node) => node.id).sort()).toEqual([
+      "role:BI и веб",
+      "role:данные",
+      "role:продуктовый",
+      "role:системный",
+    ]);
+    expect(graph.nodes.filter((node) => node.kind === "city").map((node) => node.id).sort()).toEqual([
+      "city:Казань",
+      "city:Москва",
+    ]);
+    expect(graph.links.some((link) => link.source === "company:А" && link.target === "role:данные")).toBe(true);
+    expect(graph.links.some((link) => link.source === "company:Б" && link.target === "city:Казань")).toBe(true);
+    assertGraphHealth(graph.nodes, graph.links);
+  });
+
+  test("срез городов: компании не узлы, латеральная связь — только роль", () => {
+    const graph = buildAxisGraph({ rows, axis: "city", companies, cities, roleSlugs });
+    expect(graph.nodes.filter((node) => node.kind === "company")).toHaveLength(0);
+    expect(graph.nodes.filter((node) => node.kind === "city").map((node) => node.id).sort()).toEqual([
+      "city:Казань",
+      "city:Москва",
+    ]);
+    expect(graph.links.some((link) => link.source === "city:Казань" && link.target === "role:BI и веб")).toBe(true);
+    expect(graph.links.some((link) => link.source === "city:Казань" && link.target === "role:системный")).toBe(true);
+    for (const link of graph.links.filter((item) => item.type === "signal")) {
+      expect(link.target.startsWith("role:")).toBe(true);
+    }
+    assertGraphHealth(graph.nodes, graph.links);
+  });
+});
+
+describe("раскладки срезов", () => {
+  const cities = cityIndex(rows, 1);
+  const companies = companyIndex(rows, 10);
+
+  test("срез роли: роль в центре, города ближе компаний, мир держится", () => {
+    const graph = layoutRoleMarket(
+      buildRoleMarketGraph({ rows, role: "данные", companies, cities, roleSlugs }),
+      { width: 900, height: 700 },
+    );
+    const hub = graph.nodes.find((node) => node.kind === "role")!;
+    const radius = (node: { x?: number; y?: number }) => Math.hypot((node.x ?? 0) - 450, (node.y ?? 0) - 350);
+    expect(radius(hub)).toBeLessThan(1);
+    const cityRadius = Math.max(...graph.nodes.filter((node) => node.kind === "city").map(radius));
+    const companyRadius = Math.min(...graph.nodes.filter((node) => node.kind === "company").map(radius));
+    expect(cityRadius).toBeLessThan(companyRadius);
+    for (const node of graph.nodes) {
+      expect(node.x!).toBeGreaterThanOrEqual(0);
+      expect(node.x!).toBeLessThanOrEqual(900);
+      expect(node.y!).toBeGreaterThanOrEqual(0);
+      expect(node.y!).toBeLessThanOrEqual(700);
+    }
+  });
+
+  test("срез оси: ось в центре, хабы внутренним кольцом, листья внешним", () => {
+    const graph = layoutAxis(
+      buildAxisGraph({ rows, axis: "company", companies, cities, roleSlugs }),
+      { axis: "company", width: 1000, height: 700 },
+    );
+    const axis = graph.nodes.find((node) => node.kind === "type")!;
+    const radius = (node: { x?: number; y?: number }) => Math.hypot((node.x ?? 0) - 500, (node.y ?? 0) - 350);
+    expect(radius(axis)).toBeLessThan(1);
+    const hubRadius = Math.max(...graph.nodes.filter((node) => node.kind === "company").map(radius));
+    const leafRadius = Math.min(
+      ...graph.nodes.filter((node) => node.kind === "role" && node.id !== "type:company").map(radius),
+    );
+    expect(hubRadius).toBeLessThan(leafRadius);
   });
 });
