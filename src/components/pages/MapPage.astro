@@ -23,6 +23,8 @@
  * дефолтный Dataset» покраснеет на верной странице.
  */
 import Base from "../../layouts/Base.astro";
+import fs from "node:fs";
+import path from "node:path";
 import { groups, sorts } from "../../lib/sort";
 import { salaryCoverage, snapshotDate, stats, topVacancies } from "../../lib/site";
 import { ROLES } from "../../lib/aggregates";
@@ -67,6 +69,23 @@ const groupRows = groups(lang);
 // поэтому preload в `<head>` и `fetch()` в скрипте указывают на один файл.
 const dataUrl = (name: string) => `${import.meta.env.BASE_URL.replace(/\/?$/, "/")}assets/${name}`;
 
+/*
+ * Три маленьких файла снимка вшиваются в HTML: `map-meta` (0,2 КБ gz),
+ * `stats` (0,8) и `dynamics` (0,4). Каждый стоил отдельного запроса, а запрос
+ * на Fast 3G — 562 мс латентности до первого байта. `vacancies.json` (32 КБ)
+ * остаётся файлом: он большой, и его выгодно качать параллельно с HTML.
+ *
+ * Данные берутся те же, что печатают `stats()` и `snapshotDate()`: две копии
+ * одной цифры разошлись бы на первой правке.
+ */
+const bootstrapJson = (name: string) =>
+  JSON.parse(fs.readFileSync(path.join(process.cwd(), "public/assets", name), "utf-8"));
+const bootstrap = JSON.stringify({
+  meta: bootstrapJson("map-meta.json"),
+  stats: snapshot,
+  dynamics: bootstrapJson("dynamics.json"),
+}).replace(/</g, "\\u003c");
+
 const chips = {
   exp: ["без опыта", "1–3 года", "3–6 лет", "6+ лет"],
   role: [...ROLES],
@@ -95,10 +114,11 @@ const chips = {
     `paintBasemap()` как текст, а не как изображение.
   */}
   <Fragment slot="head">
-    <link rel="preload" as="fetch" href={dataUrl("map-meta.json")} crossorigin />
+    {/* Проекция, счётчики и динамика вшиты: они нужны на первом кадре, но
+        каждый отдельным запросом стоил бы RTT. Разметка — контракт с
+        `bootstrap()` в `map.ts`. */}
+    <script is:inline type="application/json" id="map-bootstrap" set:html={bootstrap}></script>
     <link rel="preload" as="fetch" href={dataUrl("vacancies.json")} crossorigin />
-    <link rel="preload" as="fetch" href={dataUrl("stats.json")} crossorigin />
-    <link rel="preload" as="fetch" href={dataUrl("dynamics.json")} crossorigin />
     {/* Подложка объявлена заранее, но с низким приоритетом: браузер качает её
         параллельно, уступая полосу данным и скрипту, и к первому кадру она
         уже в пути. Без этой строки на Fast 3G проходило 1,8 с, когда карта

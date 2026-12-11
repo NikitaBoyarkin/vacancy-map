@@ -17,16 +17,10 @@
   "dependencies": {
     "astro": "^7.4.13",
     "astro-og-canvas": "^0.13.3",
-    "d3-selection": "^3.0.1",
-    "d3-transition": "^3.0.2",
-    "d3-zoom": "^3.0.1",
     "posthog-js": "^1.457.11"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@types/d3-selection": "^3.0.14",
-    "@types/d3-transition": "^3.0.9",
-    "@types/d3-zoom": "^3.0.9",
     "typescript": "^5.9.3"
   }
 }
