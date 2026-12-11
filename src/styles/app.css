@@ -1712,6 +1712,7 @@ mark {
 @media (pointer: coarse) {
   .chip,
   .theme-toggle,
+  .nav-toggle,
   .layers button,
   .tools button {
     min-height: 44px;

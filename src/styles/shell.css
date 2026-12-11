@@ -242,7 +242,7 @@ html[data-sidebar="open"] .site-sidebar-scrim {
 }
 
 .lang-switch-link.is-active {
-  color: var(--text-on-accent, #fff);
+  color: var(--accent-ink);
   background: var(--text-accent);
 }
 

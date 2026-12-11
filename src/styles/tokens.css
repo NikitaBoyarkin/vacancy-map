@@ -187,10 +187,13 @@
   --dur-base: 200ms;
   --dur-slow: 280ms;
 
-  /* Top bar height — every sticky/fixed offset below reads this one token. */
-  --topbar-h: calc(60px + env(safe-area-inset-top));
-  /* Site nav strip above it. No safe-area term: the topbar already owns that
-     inset, and adding it twice doubles the gap on iOS. */
+  /* Top bar height — every sticky/fixed offset below reads this one token.
+     No safe-area term: the notch inset is carried by the sticky `.site-nav`
+     above the bar, so adding it here too would count it twice. */
+  --topbar-h: 60px;
+  /* Site nav strip above it. No safe-area term either: the inset is held by
+     the `.site-nav` rule itself (`chrome.css`), and the topbar does not
+     repeat it. */
   --nav-h: 46px;
   --sidebar-w: clamp(304px, 25vw, 368px);
 
