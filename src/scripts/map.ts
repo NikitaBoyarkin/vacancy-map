@@ -64,6 +64,7 @@ import {
   isOverflow,
   labelLimit,
   layoutLabels,
+  layoutMarkers,
   projectFrame,
   radius,
   salaryColor,
@@ -113,7 +114,6 @@ let contactCompanies = new Set<string>();
 
 const SAVED_KEY = "vacancy-map.saved.v1";
 const CITY_ZOOM = 3.4;
-const POINT_ZOOM = 26;
 const MAX_ZOOM = 140;
 
 const state = {
@@ -1626,52 +1626,46 @@ function drawVacancies(showCities) {
     return;
   }
 
-  const cell = view.k > POINT_ZOOM ? 0 : 34;
-  const markers = [];
+  /* Раскладка марок живёт в `map-render.ts`: она не знает ни про DOM, ни про
+   * масштаб. Здесь только перевод «ключ → вакансия» и обратно, чтобы марка
+   * осталась кликабельной. Две марки не касаются друг друга ни на каком зуме —
+   * поэтому сетки 34 px и переключателя `POINT_ZOOM` больше нет: на городском
+   * кадре Москвы они давали 14 761 касание. */
+  const byKey = new Map();
+  const candidates = [];
+  const visible = (x, y) => x >= -10 && y >= -10 && x <= width + 10 && y <= height + 10;
 
-  if (!cell) {
-    for (const point of state.filtered) {
-      // Выбранная вакансия рисуется ниже отдельной маркой: иначе на одном
-      // месте две точки, и клик бьёт в нижнюю.
-      if (point === state.selected) continue;
-      const [x, y] = screenOf(point.lng, point.lat);
-      if (x < -10 || y < -10 || x > width + 10 || y > height + 10) continue;
-      markers.push({ key: `p:${point.id}`, x, y, r: 4.4, point });
-    }
-  } else {
-    const bins = new Map();
-    for (const point of state.filtered) {
-      if (point === state.selected) continue;
-      const [x, y] = screenOf(point.lng, point.lat);
-      if (x < -cell || y < -cell || x > width + cell || y > height + cell) continue;
-      const key = `${Math.floor(x / cell)}:${Math.floor(y / cell)}`;
-      let bin = bins.get(key);
-      if (!bin) {
-        bin = { key, x: 0, y: 0, points: [] };
-        bins.set(key, bin);
-      }
-      bin.x += x;
-      bin.y += y;
-      bin.points.push(point);
-    }
-    for (const bin of bins.values()) {
-      bin.x /= bin.points.length;
-      bin.y /= bin.points.length;
-      if (bin.points.length === 1) {
-        const [point] = bin.points;
-        markers.push({ key: `p:${point.id}`, x: bin.x, y: bin.y, r: 4.4, point });
-        continue;
-      }
-      markers.push({
-        key: `k:${bin.key}`,
-        x: bin.x,
-        y: bin.y,
-        r: 9 + Math.sqrt(bin.points.length) * 1.9,
-        points: bin.points,
-        cluster: true,
-      });
-    }
+  for (const point of state.filtered) {
+    // Выбранная вакансия рисуется ниже отдельной маркой: она — ответ на клик,
+    // и раскладка обязана оставить ей место, а не влить в кружок.
+    if (point === state.selected) continue;
+    const [x, y] = screenOf(point.lng, point.lat);
+    if (!visible(x, y)) continue;
+    const key = `p:${point.id}`;
+    candidates.push({ key, x, y });
+    byKey.set(key, point);
   }
+
+  const obstacles = [];
+  if (state.selected) {
+    const [x, y] = screenOf(state.selected.lng, state.selected.lat);
+    obstacles.push({ x, y, r: 7 });
+  }
+
+  const markers = layoutMarkers(candidates, { obstacles }).map((group) => {
+    const points = group.keys.map((key) => byKey.get(key));
+    if (points.length === 1) {
+      return { key: group.key, x: group.x, y: group.y, r: group.r, point: points[0] };
+    }
+    return {
+      key: `k:${group.key}`,
+      x: group.x,
+      y: group.y,
+      r: group.r,
+      points,
+      cluster: true,
+    };
+  });
 
   // Выбранная вакансия рисуется последней и поверх кластера: она — ответ на клик.
   if (state.selected) {
@@ -1710,7 +1704,7 @@ function drawVacancies(showCities) {
     .attr("transform", (marker) => `translate(${marker.x},${marker.y})`)
     .each(function (marker) {
       const node = d3select(this);
-      const hot = marker.point ? isHotPoint(marker.point) : false;
+      const hot = marker.point ? isHotPoint(marker.point) : (marker.points ?? []).some(isHotPoint);
       node
         .select("circle.dot")
         .attr("r", marker.r)

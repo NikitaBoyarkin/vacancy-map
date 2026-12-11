@@ -29,6 +29,10 @@
   `RELATED_LIMIT`. Один индекс соседей (`src/lib/related.ts`) кормит и блок «Похожие»,
   и граф `/graph/` (`buildVacancyGraph`), поэтому «упростить» один из них нельзя.
   Держат `tests/related.test.ts` и `tests/vacancy-graph.test.ts` на реальном снимке.
+- Марки вакансий не касаются друг друга ни на каком масштабе: раскладка — `layoutMarkers`
+  в `src/lib/map-render.ts`, точка отходит не дальше `MARKER_SHIFT_WIDE` и иначе вливается
+  в кружок с числом. Сетка экранных ячеек и порог `POINT_ZOOM` удалены: на городском кадре
+  Москвы они давали 14 761 касание. Держит `tests/map-markers.test.ts` на реальном снимке.
 - Блок `<!-- description:start -->…<!-- description:end -->` в теле заметки — машинный:
   его пишет `scripts/vacancy-notes.ts` из `data/descriptions/<снимок>.json`, а `notes:check`
   сверяет. Правка текста объявления руками = переписанное объявление работодателя.

@@ -19,6 +19,11 @@ import {
   LABEL_INSET,
   LABEL_LIMIT_NARROW,
   LABEL_LIMIT_WIDE,
+  MARKER_CLUSTER_MAX,
+  MARKER_GAP,
+  MARKER_RADIUS,
+  MARKER_SHIFT_MAX,
+  MARKER_SHIFT_WIDE,
   NARROW_WIDTH,
   RADIUS_CAP,
   RADIUS_MIN,
@@ -28,6 +33,8 @@ import {
   isOverflow,
   labelLimit,
   layoutLabels,
+  layoutMarkers,
+  markerRadius,
   projectFrame,
   radius,
   salaryColor,
@@ -595,5 +602,132 @@ describe("layoutLabels — подписи не наезжают", () => {
     expect(labelLimit(500)).toBe(6);
     expect(labelLimit(NARROW_WIDTH + 1)).toBe(LABEL_LIMIT_WIDE);
     expect(labelLimit(1440)).toBe(12);
+  });
+});
+
+/* ---------- марки вакансий: слипания быть не должно ---------- */
+
+/** Пары марок, которые физически касаются: `dist < r1 + r2 + MARKER_GAP`. */
+function touching(markers: ReadonlyArray<{ x: number; y: number; r: number }>): number {
+  let pairs = 0;
+  for (let i = 0; i < markers.length; i += 1) {
+    for (let j = i + 1; j < markers.length; j += 1) {
+      const distance = Math.hypot(markers[i].x - markers[j].x, markers[i].y - markers[j].y);
+      if (distance < markers[i].r + markers[j].r + MARKER_GAP) pairs += 1;
+    }
+  }
+  return pairs;
+}
+
+/** Детерминированный ЛКГ: облако точек без сети и файлов. */
+function spread(size: number, width = 1000, height = 620): Array<{ key: string; x: number; y: number }> {
+  let seed = 20_261_211;
+  const next = (): number => {
+    seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0;
+    return seed / 4_294_967_296;
+  };
+  const points = [];
+  for (let index = 0; index < size; index += 1) {
+    points.push({ key: `p:${index}`, x: next() * width, y: next() * height });
+  }
+  return points;
+}
+
+describe("layoutMarkers — марки не слипаются", () => {
+  test("радиус марки: точка 4.4, кружок 9…22 и не больше", () => {
+    expect(markerRadius(1)).toBe(MARKER_RADIUS);
+    expect(markerRadius(0)).toBe(MARKER_RADIUS);
+    expect(markerRadius(4)).toBeCloseTo(9 + 1.9 * 2, 10);
+    expect(markerRadius(94)).toBe(MARKER_CLUSTER_MAX);
+    expect(markerRadius(10_000)).toBe(MARKER_CLUSTER_MAX);
+  });
+
+  test("точки на расстоянии больше диаметра остаются на своих координатах", () => {
+    const points = [];
+    for (let row = 0; row < 6; row += 1) {
+      for (let column = 0; column < 8; column += 1) {
+        points.push({ key: `p:${row * 8 + column}`, x: 60 + column * 40, y: 60 + row * 40 });
+      }
+    }
+    const markers = layoutMarkers(points);
+    expect(markers.length).toBe(points.length);
+    expect(touching(markers)).toBe(0);
+    for (const point of points) {
+      expect(markers.some((mark) => mark.x === point.x && mark.y === point.y)).toBe(true);
+    }
+  });
+
+  test("плотное облако: 704 точки, 0 касаний, сумма ключей сходится", () => {
+    const points = spread(704);
+    for (const density of [1, 4, 10]) {
+      const tight = points.map((point) => ({
+        key: point.key,
+        x: point.x / density,
+        y: point.y / density,
+      }));
+      const markers = layoutMarkers(tight);
+      expect(touching(markers)).toBe(0);
+      expect(markers.reduce((total, mark) => total + mark.keys.length, 0)).toBe(points.length);
+      const keys = markers.flatMap((mark) => mark.keys).sort();
+      expect(keys).toEqual(points.map((point) => point.key).sort());
+      for (const mark of markers) expect(mark.r).toBeLessThanOrEqual(MARKER_CLUSTER_MAX);
+    }
+  });
+
+  test("одинаковые координаты — кружок с числом, а не стопка точек", () => {
+    const pile = Array.from({ length: 94 }, (_, index) => ({ key: `p:${index}`, x: 500, y: 300 }));
+    const markers = layoutMarkers(pile);
+    expect(touching(markers)).toBe(0);
+    const biggest = [...markers].sort((a, b) => b.keys.length - a.keys.length)[0];
+    expect(biggest.keys.length).toBeGreaterThan(40);
+    expect(biggest.r).toBeGreaterThan(MARKER_RADIUS);
+    // Все 94 — в раскладке, ни один ключ не потерян и не задвоен.
+    expect(markers.reduce((total, mark) => total + mark.keys.length, 0)).toBe(94);
+  });
+
+  test("сдвиг не выносит вакансию дальше MARKER_SHIFT_MAX", () => {
+    const pile = Array.from({ length: 12 }, (_, index) => ({ key: `p:${index}`, x: 500, y: 300 }));
+    for (const mark of layoutMarkers(pile)) {
+      // Марка либо на своей координате, либо влилась в чужую: и то и другое
+      // не уводит точку дальше кольца сдвига.
+      expect(Math.hypot(mark.x - 500, mark.y - 300)).toBeLessThanOrEqual(MARKER_SHIFT_MAX + 1e-9);
+    }
+  });
+
+  test("зажатая точка отходит не дальше второго эшелона", () => {
+    // Решётка через 10.2 px: своё место занято, ближние кольца тоже, остаётся
+    // второй эшелон — и он ограничен MARKER_SHIFT_WIDE.
+    const points = [];
+    for (let row = 0; row < 6; row += 1) {
+      for (let column = 0; column < 6; column += 1) {
+        points.push({ key: `p:${row * 6 + column}`, x: 300 + column * 10.2, y: 300 + row * 10.2 });
+      }
+    }
+    const markers = layoutMarkers(points);
+    expect(touching(markers)).toBe(0);
+    for (const mark of markers) {
+      const origin = points.find((point) => point.key === mark.key)!;
+      expect(Math.hypot(mark.x - origin.x, mark.y - origin.y)).toBeLessThanOrEqual(MARKER_SHIFT_WIDE + 1e-9);
+    }
+  });
+
+  test("выбранная вакансия — препятствие: марки её не накрывают", () => {
+    const points = spread(120, 400, 300);
+    const obstacles = [{ x: 200, y: 150, r: 7 }];
+    const markers = layoutMarkers(points, { obstacles });
+    expect(touching(markers)).toBe(0);
+    for (const mark of markers) {
+      const distance = Math.hypot(mark.x - 200, mark.y - 150);
+      expect(distance).toBeGreaterThanOrEqual(mark.r + 7 + MARKER_GAP);
+    }
+  });
+
+  test("порядок входа не меняет раскладку", () => {
+    const points = spread(300);
+    expect(layoutMarkers([...points].reverse())).toEqual(layoutMarkers(points));
+  });
+
+  test("пустой вход — пустая раскладка", () => {
+    expect(layoutMarkers([])).toEqual([]);
   });
 });

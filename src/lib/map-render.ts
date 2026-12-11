@@ -17,7 +17,11 @@
  *     строку, и это единственный законный ответ «красить нечем»;
  *   - подпись не пересекает чужое кольцо и другую подпись. Единственное
  *     исключение — первая (самая крупная) подпись: она ставится принудительно,
- *     потому что без неё карта не отвечает на свой главный вопрос.
+ *     потому что без неё карта не отвечает на свой главный вопрос;
+ *   - марки вакансий не касаются друг друга ни на каком масштабе. Точка
+ *     съезжает не дальше `MARKER_SHIFT_WIDE`, иначе вливается в ближайший
+ *     кружок с числом: на городском кадре Москвы 487 вакансий давали 14 761
+ *     касание, потому что кластеризация выключалась на глубоком зуме.
  *
  * d3 здесь не импортируется намеренно: проекция — семь строк арифметики,
  * гексагон — двадцать, а `d3.geoMercator`/`d3-hexbin` дали бы ту же геометрию
@@ -187,6 +191,28 @@ export const LABEL_COUNT_ANNOTATE = 12;
 export const LABEL_GAP = 12;
 /** Поле кадра, внутри которого подпись обязана остаться, CSS-пиксели. */
 export const LABEL_INSET = 6;
+
+/* ---------- марки вакансий ---------- */
+
+/** Радиус одиночной марки вакансии, CSS-пиксели. */
+export const MARKER_RADIUS = 4.4;
+/** Кружок-кластер: основание, рост с числом и предел (иначе он закроет полстраны). */
+export const MARKER_CLUSTER_MIN = 9;
+export const MARKER_CLUSTER_GAIN = 1.9;
+export const MARKER_CLUSTER_MAX = 22;
+/** Просвет между марками: шире обводки, чтобы соседние кружки читались раздельно. */
+export const MARKER_GAP = 4;
+/** Дальше этого марка не съезжает со своей координаты, CSS-пиксели. */
+export const MARKER_SHIFT_MAX = 8;
+/** Второй эшелон: если своё место занято, марка отходит до этого предела. */
+export const MARKER_SHIFT_WIDE = 12;
+/** Сколько вакансий кружок забирает, прежде чем отдать место соседнему. */
+export const MARKER_ABSORB_MAX = 36;
+/** Шаг поиска свободного места: ближнее кольцо первым, CSS-пиксели. */
+const MARKER_SHIFT_RINGS: readonly number[] = [3, 6, MARKER_SHIFT_MAX];
+const MARKER_SHIFT_WIDE_RINGS: readonly number[] = [MARKER_SHIFT_WIDE];
+/** Сколько направлений перебирается на каждом кольце. */
+const MARKER_SHIFT_ANGLES = 12;
 
 /** Половина высоты коробки подписи: кегль 11 → ±8 px. */
 const LABEL_BOX_HALF = 8;
@@ -380,6 +406,261 @@ export function hexbins(points: readonly Point[], side: number): HexBin[] {
 /** Сколько городов подписать на кадре такой ширины: 6 при `<= 860`, иначе 12. */
 export function labelLimit(width: number): number {
   return width <= NARROW_WIDTH ? LABEL_LIMIT_NARROW : LABEL_LIMIT_WIDE;
+}
+
+/* ---------- марки вакансий: раскладка без слипания ---------- */
+
+/** Радиус марки по числу вакансий в ней: 4.4 у одиночной, 9…22 у кружка. */
+export function markerRadius(count: number): number {
+  if (!(count > 1)) return MARKER_RADIUS;
+  return Math.min(MARKER_CLUSTER_MAX, MARKER_CLUSTER_MIN + MARKER_CLUSTER_GAIN * Math.sqrt(count));
+}
+
+/** Вакансия на карте: ключ для d3-join и экранные координаты. */
+export interface MarkerPoint {
+  readonly key: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Препятствие раскладки: то, что уже нарисовано отдельно (выбранная вакансия). */
+export interface MarkerObstacle {
+  readonly x: number;
+  readonly y: number;
+  readonly r: number;
+}
+
+/** Марка после раскладки: одиночная вакансия или кружок с числом. */
+export interface MarkerGroup {
+  /** Ключ первой вакансии группы — он же ключ d3-join. */
+  readonly key: string;
+  readonly x: number;
+  readonly y: number;
+  readonly r: number;
+  /** Вакансии группы: одна у одиночной марки, порядок алфавитный. */
+  readonly keys: readonly string[];
+}
+
+export interface MarkerOptions {
+  readonly obstacles?: readonly MarkerObstacle[];
+}
+
+/**
+ * Раскладка марок вакансий: две марки никогда не касаются друг друга.
+ *
+ * Порядок такой, и он же порядок приоритета:
+ *   1. Точки, стоящие буквально на одной координате, собираются в кучку.
+ *      Кучка — это данные, а не плотность отрисовки: у 94 вакансий центра
+ *      Москвы координата одна и та же.
+ *   2. Кучки ставятся первыми, крупные раньше мелких: самой большой нужен
+ *      самый большой кружок, и она получает его на своей координате.
+ *   3. Одиночная вакансия ищет место сначала на своей координате, потом на
+ *      кольцах `3`, `6` и `MARKER_SHIFT_MAX` px (12 направлений на кольцо),
+ *      и только если всё это занято — на кольце `MARKER_SHIFT_WIDE`.
+ *   4. Если места нет и там, вакансия вливается в ближайшую марку. Радиус
+ *      кружка растёт с числом, но только когда ему хватает места; набрав
+ *      `MARKER_ABSORB_MAX`, кружок перестаёт расти и дальше копит число —
+ *      иначе одна кучка съедает весь город, а вокруг стоят пустые точки.
+ *
+ * Вранье о координате ограничено дважды: 8 px — обычный сдвиг, 12 px — второй
+ * эшелон (на городском зуме Москвы это ≈ 3.5 км). Дальше точка не уезжает:
+ * она либо вливается в кружок, либо остаётся на своей координате.
+ *
+ * Порядок входа не важен: точки сортируются по ключу, поэтому один и тот же
+ * кадр даёт одинаковую раскладку при любом порядке `state.filtered`.
+ *
+ * Инвариант (его держит тест): для любых двух марок
+ * `dist(a, b) >= a.r + b.r + MARKER_GAP`. Круги не пересекаются ни на одном
+ * масштабе, а сумма `keys.length` равна числу переданных точек.
+ */
+export function layoutMarkers(
+  points: readonly MarkerPoint[],
+  options: MarkerOptions = {},
+): MarkerGroup[] {
+  if (!points.length) return [];
+
+  const obstacles = options.obstacles ?? [];
+  const cell = 2 * MARKER_CLUSTER_MAX + MARKER_GAP;
+  const grid = new Map<string, number[]>();
+  const placed: Array<{ x: number; y: number; r: number; key: string; keys: string[] }> = [];
+
+  const keyOf = (x: number, y: number): string => `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
+
+  /** Регистрация марки: в список и в сетку поиска. */
+  const add = (x: number, y: number, r: number, keys: string[]): void => {
+    placed.push({ x, y, r, key: keys[0], keys: [...keys] });
+    const bucket = grid.get(keyOf(x, y));
+    if (bucket) bucket.push(placed.length - 1);
+    else grid.set(keyOf(x, y), [placed.length - 1]);
+  };
+
+  /* Индекс касающейся марки или `-1`. Минус два — препятствие: выбранная
+   * вакансия стоит на своём месте, и марки её не накрывают. */
+  const hit = (x: number, y: number, r: number): number => {
+    const gx = Math.floor(x / cell);
+    const gy = Math.floor(y / cell);
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const bucket = grid.get(`${gx + dx},${gy + dy}`);
+        if (!bucket) continue;
+        for (const index of bucket) {
+          const other = placed[index];
+          if (Math.hypot(x - other.x, y - other.y) < r + other.r + MARKER_GAP) return index;
+        }
+      }
+    }
+    for (const obstacle of obstacles) {
+      if (Math.hypot(x - obstacle.x, y - obstacle.y) < r + obstacle.r + MARKER_GAP) return -2;
+    }
+    return -1;
+  };
+
+  /** Растёт ли кружок, не задев соседа: иначе он останется прежнего размера. */
+  const canGrow = (index: number, r: number): boolean => {
+    const self = placed[index];
+    const gx = Math.floor(self.x / cell);
+    const gy = Math.floor(self.y / cell);
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const bucket = grid.get(`${gx + dx},${gy + dy}`);
+        if (!bucket) continue;
+        for (const other of bucket) {
+          if (other === index) continue;
+          const mark = placed[other];
+          if (Math.hypot(self.x - mark.x, self.y - mark.y) < r + mark.r + MARKER_GAP) return false;
+        }
+      }
+    }
+    for (const obstacle of obstacles) {
+      if (Math.hypot(self.x - obstacle.x, self.y - obstacle.y) < r + obstacle.r + MARKER_GAP) return false;
+    }
+    return true;
+  };
+
+  /**
+   * Ближайшие марки по возрастанию расстояния — в радиусе двух ячеек сетки.
+   * Слияние берёт первую, которая может принять число без наезда на соседа.
+   */
+  const near = (x: number, y: number): number[] => {
+    const found: Array<[number, number]> = [];
+    const gx = Math.floor(x / cell);
+    const gy = Math.floor(y / cell);
+    for (let dx = -2; dx <= 2; dx += 1) {
+      for (let dy = -2; dy <= 2; dy += 1) {
+        const bucket = grid.get(`${gx + dx},${gy + dy}`);
+        if (!bucket) continue;
+        for (const index of bucket) {
+          const mark = placed[index];
+          found.push([Math.hypot(x - mark.x, y - mark.y), index]);
+        }
+      }
+    }
+    found.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return found.map((entry) => entry[1]);
+  };
+
+  /* Точки на одной координате — это не «плотный район», а одна кучка: у 94
+   * вакансий центра Москвы координата буквально одна. Совпадение берётся
+   * точное, а не «ближе 1.5 px»: порог склеил бы соседние адреса в одну
+   * кучку цепочкой и снова свернул бы полгорода в один кружок. */
+  const ordered = [...points].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const piles = new Map<string, { x: number; y: number; keys: string[] }>();
+  for (const point of ordered) {
+    const id = `${point.x},${point.y}`;
+    const pile = piles.get(id);
+    if (pile) {
+      pile.keys.push(point.key);
+      continue;
+    }
+    piles.set(id, { x: point.x, y: point.y, keys: [point.key] });
+  }
+
+  // Крупные кучки — первыми: им нужен самый большой кружок.
+  const groups = [...piles.values()].sort(
+    (a, b) => b.keys.length - a.keys.length || (a.keys[0] < b.keys[0] ? -1 : 1),
+  );
+
+  for (const group of groups) {
+    const r = markerRadius(group.keys.length);
+    let spot: Point | null = null;
+    for (const [dx, dy] of MARKER_OFFSETS) {
+      const x = group.x + dx;
+      const y = group.y + dy;
+      // `-1` — свободно; `>= 0` — чужая марка, `-2` — выбранная вакансия.
+      if (hit(x, y, r) !== -1) continue;
+      spot = [x, y];
+      break;
+    }
+    // Своё место занято: одиночная вакансия отходит дальше, но остаётся
+    // точкой на своей стороне улицы, а не вливается в чужой кружок.
+    if (!spot && group.keys.length === 1) {
+      for (const [dx, dy] of MARKER_OFFSETS_WIDE) {
+        const x = group.x + dx;
+        const y = group.y + dy;
+        if (hit(x, y, r) !== -1) continue;
+        spot = [x, y];
+        break;
+      }
+    }
+
+    if (spot) {
+      add(spot[0], spot[1], r, group.keys);
+      continue;
+    }
+
+    /* Свободного места нет — кучка вливается в ближайшую марку. Радиус
+     * увеличивается только если он никого не задевает: число, вылезшее из
+     * кружка, читается как отдельная марка, а накрытый сосед — как слипание. */
+    let merged = false;
+    const reach = near(group.x, group.y);
+    for (const index of reach) {
+      const mark = placed[index];
+      // Кружок не резиновый: набрав своё, он отдаёт место соседнему, иначе
+      // одна кучка съедает весь город, а вокруг стоят пустые точки.
+      if (mark.keys.length + group.keys.length > MARKER_ABSORB_MAX) continue;
+      const grown = markerRadius(mark.keys.length + group.keys.length);
+      if (grown > mark.r && !canGrow(index, grown)) continue;
+      mark.r = grown;
+      mark.keys.push(...group.keys);
+      merged = true;
+      break;
+    }
+    if (merged) continue;
+
+    // Последний случай: места нет ни под кружок, ни под рост. Число остаётся
+    // в подсказке марки, геометрия не меняется — слипания не появляется.
+    const fallback = reach.find((index) => placed[index].r >= markerRadius(2)) ?? reach[0];
+    if (fallback === undefined) add(group.x, group.y, r, group.keys);
+    else placed[fallback].keys.push(...group.keys);
+  }
+
+  return placed.map((mark) => ({
+    key: mark.key,
+    x: mark.x,
+    y: mark.y,
+    r: mark.r,
+    keys: [...mark.keys].sort(),
+  }));
+}
+
+/**
+ * Куда марка может съехать: своя координата, потом кольца 3, 6 и 8 px по 12
+ * направлениям. Порядок фиксирован — от него зависит, кто первым займёт место.
+ */
+export const MARKER_OFFSETS: ReadonlyArray<Point> = offsetsFor(MARKER_SHIFT_RINGS);
+
+/** Второй эшелон для одиночной вакансии, которой не хватило ближних колец. */
+export const MARKER_OFFSETS_WIDE: ReadonlyArray<Point> = offsetsFor(MARKER_SHIFT_WIDE_RINGS);
+
+function offsetsFor(rings: readonly number[]): ReadonlyArray<Point> {
+  const list: Point[] = [[0, 0]];
+  for (const ring of rings) {
+    for (let index = 0; index < MARKER_SHIFT_ANGLES; index += 1) {
+      const angle = (2 * Math.PI * index) / MARKER_SHIFT_ANGLES;
+      list.push([ring * Math.cos(angle), ring * Math.sin(angle)]);
+    }
+  }
+  return list;
 }
 
 /** Позиция подписи относительно кружка: 8 мест, сначала сверху. */
