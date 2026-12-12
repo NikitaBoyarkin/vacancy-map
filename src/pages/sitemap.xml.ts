@@ -14,46 +14,45 @@
  * crawlers to ignore it.
  */
 import type { APIContext } from "astro";
-import { getCollection } from "astro:content";
-import { externalVacancies, hasSnapshotPair, stats } from "../lib/site";
-import { cityIndex, companyIndex, ROLES, uniqueSlugs } from "../lib/aggregates";
+import { stats } from "../lib/site";
+import {
+  changesStaticPaths,
+  cityStaticPaths,
+  companyStaticPaths,
+  roleStaticPaths,
+  sourceStaticPaths,
+} from "../lib/routes";
+import { vacancyStaticPaths } from "../lib/vacancy-paths";
 import { LANGS } from "../i18n/lang";
 
 const STATIC_PAGES = ["/", "/about/", "/eda/", "/role/", "/city/", "/company/", "/graph/", "/vacancy/"];
-
-/** Must match the roles `src/pages/role/[role].astro` builds. */
 
 export async function GET({ site }: APIContext): Promise<Response> {
   const origin = (site ?? new URL("https://nikitaboyarkin.github.io")).href.replace(/\/$/, "");
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   const lastmod = stats().generated;
 
-  const entries = await getCollection("vacancies");
-  const rows = entries.map((entry) => entry.data);
-  const ids = rows.map((row) => row.id).sort((a, b) => a - b);
-
-  // The same slug maps the pages use — a sitemap with a different slug is a
-  // sitemap full of 404s.
-  const roleSlugs = uniqueSlugs([...ROLES]);
-  const rolePaths = ROLES.map((role) => `/role/${roleSlugs.get(role) ?? role}/`);
-  const cityPaths = cityIndex(rows).map((city) => `/city/${city.slug}/`);
-  const companyPaths = companyIndex(rows, 60).map((item) => `/company/${item.slug}/`);
-  const changePaths = hasSnapshotPair() ? ["/changes/"] : [];
-  // Второй источник: у каждой карточки свой адрес, поэтому он в sitemap так же
-  // обязателен, как страницы снимка — иначе тест паритета поймает «собрано, но
-  // не объявлено».
-  const sourcePaths = (externalVacancies()?.items ?? []).map(
-    (item) => `/vacancy/source/${item.id}/`,
-  );
+  // Набор путей — тот же, что строит сборка, и берётся он из тех же генераторов:
+  // скопировать сюда `uniqueSlugs`/`cityIndex`/`60` значило бы завести третью
+  // копию правды, которая расходится молча и ловится только пост-сборочным
+  // тестом паритета.
+  const [roles, cities, companies, sources, changes, vacancies] = await Promise.all([
+    roleStaticPaths(),
+    cityStaticPaths(),
+    companyStaticPaths(),
+    sourceStaticPaths(),
+    changesStaticPaths(),
+    vacancyStaticPaths(),
+  ]);
 
   const paths = [
     ...STATIC_PAGES,
-    ...rolePaths,
-    ...cityPaths,
-    ...companyPaths,
-    ...changePaths,
-    ...ids.map((id) => `/vacancy/${id}/`),
-    ...sourcePaths,
+    ...roles.map((item) => `/role/${item.params.role}/`),
+    ...cities.map((item) => `/city/${item.params.slug}/`),
+    ...companies.map((item) => `/company/${item.params.slug}/`),
+    ...changes.map(() => "/changes/"),
+    ...vacancies.map((item) => `/vacancy/${item.params.id}/`),
+    ...sources.map((item) => `/vacancy/source/${item.params.id}/`),
   ];
 
   const absolute = (lang: "ru" | "en", path: string) =>

@@ -9,6 +9,7 @@
 Тест читает закоммиченный `docs/`, как `test_sitemap_parity.py`.
 """
 
+import hashlib
 import json
 import re
 import unittest
@@ -16,6 +17,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
+
+
+def source_stamp() -> str:
+    """Тот же отпечаток, что пишет `buildStamp()` в `astro.config.mjs`."""
+    files = [
+        path.relative_to(ROOT).as_posix()
+        for directory in ("src", "public")
+        for path in (ROOT / directory).rglob("*")
+        if path.is_file() and path.name != ".DS_Store"
+    ]
+    files.sort()
+    digest = hashlib.sha256()
+    for relative in files:
+        digest.update(relative.encode("utf-8") + b"\0")
+        digest.update((ROOT / relative).read_bytes())
+    return f"{digest.hexdigest()}  {len(files)}"
 
 
 def jsonld_blocks(path: Path) -> list[dict]:
@@ -27,6 +44,32 @@ def jsonld_blocks(path: Path) -> list[dict]:
 
 
 @unittest.skipUnless(DOCS.exists(), "нет собранного docs/ — сначала bun run build")
+class BuiltFromSources(unittest.TestCase):
+    """`docs/` — то, что отдаёт GitHub Pages, и то, что читают тесты ниже.
+
+    Поэтому опубликованный сайт обязан быть собран из текущих `src/` и
+    `public/`. Сверка идёт по отпечатку, который пишет сама сборка: без неё
+    правка исходников оставляла бы все проверки собранных страниц зелёными до
+    первого `bun run build`, то есть врала бы ровно в тот момент, когда это
+    важнее всего.
+    """
+
+    def test_docs_match_sources(self) -> None:
+        stamp = DOCS / ".build-from"
+        self.assertTrue(
+            stamp.exists(),
+            "docs/.build-from нет — соберите: bun run build (штамп пишет сборка)",
+        )
+        recorded = stamp.read_text(encoding="utf-8").strip()
+        self.assertEqual(
+            source_stamp(),
+            recorded,
+            "docs/ собран из других исходников, чем лежат в src/ и public/ — "
+            "прогоните bun run build и закоммитьте docs/",
+        )
+
+
+@unittest.skipUnless(DOCS.exists(), "нет собранного docs/ — сначала bun run build")
 class BuiltJsonLd(unittest.TestCase):
     def first_vacancy(self) -> Path:
         return next((DOCS / "vacancy").glob("*/index.html"))
@@ -34,6 +77,20 @@ class BuiltJsonLd(unittest.TestCase):
     def test_vacancy_ships_job_posting(self) -> None:
         types = [block.get("@type") for block in jsonld_blocks(self.first_vacancy())]
         self.assertIn("JobPosting", types, "страница вакансии без JobPosting")
+
+    def test_vacancy_ships_job_posting_in_both_languages(self) -> None:
+        """Одна вакансия — две страницы, и у каждой своя разметка.
+
+        Проверка на `next(glob)` смотрела ровно одну страницу, поэтому
+        английская могла уехать без `JobPosting`, а тест этого не видел.
+        """
+        russian = self.first_vacancy()
+        vid = russian.parent.name
+        english = DOCS / "en" / "vacancy" / vid / "index.html"
+        self.assertTrue(english.exists(), f"нет английской страницы /en/vacancy/{vid}/")
+        for page in (russian, english):
+            types = [block.get("@type") for block in jsonld_blocks(page)]
+            self.assertIn("JobPosting", types, f"{page}: без JobPosting")
 
     def test_map_ships_dataset(self) -> None:
         types = [block.get("@type") for block in jsonld_blocks(DOCS / "index.html")]
@@ -171,6 +228,87 @@ class BuiltCompanyGraph(unittest.TestCase):
                 self.assertIsNotNone(match, f"{page}: хаб не похож на роль ({href})")
                 target = DOCS / "role" / match.group(1) / "index.html"
                 self.assertTrue(target.exists(), f"{page}: хаб ведёт в никуда ({href})")
+
+
+@unittest.skipUnless((DOCS / "vacancy").exists(), "нет собранного docs/")
+class BuiltVacancyTitles(unittest.TestCase):
+    """`<title>` обязан различать вакансии, а не совпадать у десятков страниц.
+
+    До компании в заголовке 201 из 729 страниц делили `<title>` с соседями
+    («Аналитик данных — Москва» — 38 раз): для поиска это один документ под
+    разными адресами. Проверка идёт на паре из данных, у которой роль и город
+    совпадают, а работодатель — нет.
+    """
+
+    FRONT = re.compile(
+        r'^title:\s*"(.*?)"\s*$|^company:\s*"(.*?)"\s*$|^city:\s*"(.*?)"\s*$|^id:\s*(\d+)\s*$',
+        re.M,
+    )
+
+    def notes(self) -> dict[str, dict[str, str]]:
+        rows = {}
+        for path in (ROOT / "src" / "content" / "vacancies").glob("*.md"):
+            head = path.read_text(encoding="utf-8").split("---", 2)
+            if len(head) < 3:
+                continue
+            record = {}
+            for match in self.FRONT.finditer(head[1]):
+                for index, name in enumerate(("title", "company", "city", "id"), 1):
+                    if match.group(index):
+                        record[name] = match.group(index)
+            if "id" in record:
+                rows[record["id"]] = record
+        return rows
+
+    def title_of(self, vid: str) -> str:
+        page = DOCS / "vacancy" / vid / "index.html"
+        self.assertTrue(page.exists(), f"нет страницы /vacancy/{vid}/")
+        match = re.search(r"<title>(.*?)</title>", page.read_text(encoding="utf-8"))
+        self.assertIsNotNone(match, f"{vid}: нет <title>")
+        return match.group(1)
+
+    def test_same_role_and_city_have_different_titles(self):
+        groups: dict[tuple[str, str], list[dict[str, str]]] = {}
+        for row in self.notes().values():
+            if row.get("title") and row.get("city"):
+                groups.setdefault((row["title"], row["city"]), []).append(row)
+        pairs = [
+            group
+            for group in groups.values()
+            if len({row.get("company") or "" for row in group}) > 1
+        ]
+        self.assertTrue(
+            pairs, "в снимке нет двух вакансий с одинаковой ролью и городом"
+        )
+        checked = 0
+        for group in pairs[:10]:
+            titles = {self.title_of(row["id"]) for row in group[:3]}
+            self.assertEqual(
+                len(titles),
+                len(group[:3]),
+                f"совпали <title> у разных работодателей: {sorted(titles)}",
+            )
+            checked += 1
+        self.assertGreater(checked, 0)
+
+
+@unittest.skipUnless((DOCS / "vacancy").exists(), "нет собранного docs/")
+class BuiltContactLinks(unittest.TestCase):
+    """`href` из контактов — абсолютный адрес, а не относительный путь.
+
+    Почта лежала голым адресом (`hr@ivi.ru`), и ссылка вела на
+    `/vacancy/<id>/hr@ivi.ru` — 404 на каждой карточке с почтой (73 ссылки).
+    """
+
+    def test_every_contact_link_has_a_scheme(self):
+        bad = []
+        for page in (DOCS / "vacancy").glob("*/index.html"):
+            for href in re.findall(
+                r'href="([^"]*@[^"]*)"', page.read_text(encoding="utf-8")
+            ):
+                if not href.startswith(("mailto:", "http://", "https://")):
+                    bad.append(f"{page.parent.name}: {href}")
+        self.assertEqual([], bad[:10], f"{len(bad)} контактов без схемы")
 
 
 if __name__ == "__main__":

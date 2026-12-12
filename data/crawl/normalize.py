@@ -122,10 +122,23 @@ def clean(text):
     return re.sub(r"\s+", " ", text.replace("\u00a0", " ")).strip()
 
 
+def plain(text):
+    """Текст работодателя → Markdown-текст, который не может стать разметкой.
+
+    `HTMLParser(convert_charrefs=True)` разворачивает `&lt;img src=x onerror=…&gt;`
+    обратно в `<img …>`, а Markdown (satteri в Astro) отдаёт inline-HTML дословно.
+    Поэтому на листе экранируется `<`, а вместе с ним `[`/`]`: иначе обычный текст
+    `[клик](javascript:alert(1))` превращается в ссылку. В отрисованном тексте
+    экранирование не видно, а тегом оно уже не станет.
+    """
+    text = re.sub(r"\s+", " ", text.replace("\u00a0", " "))
+    return re.sub(r"([<\[\]])", r"\\\1", text)
+
+
 def inline(node):
     """Строчная разметка: текст одного абзаца."""
     if isinstance(node, str):
-        return re.sub(r"\s+", " ", node.replace("\u00a0", " "))
+        return plain(node)
 
     tag = node.tag
     if tag in DROP:
@@ -146,10 +159,12 @@ def inline(node):
         label = clean(inline_children(node))
         if not label:
             return ""
-        if not href or href.startswith(("javascript:", "#")):
-            return label
         if href.startswith("/"):
             href = BASE_URL + href
+        # Только те схемы, которые открывают страницу: `data:` и `javascript:`
+        # кликабельны ровно так же, как `https:`, и отличаются лишь схемой.
+        if not href.lower().startswith(("http://", "https://", "mailto:")):
+            return label
         return f"[{label}]({href})"
     return inline_children(node)
 
@@ -225,7 +240,7 @@ def clean_blocks(node, depth=0):
     parts = []
     for child in node.children:
         if isinstance(child, str):
-            piece = clean(child)
+            piece = clean(plain(child))
             if piece:
                 parts.append(piece)
             continue
@@ -286,7 +301,7 @@ def html_to_markdown(raw):
     chunks = []
     for child in tree.root.children:
         if isinstance(child, str):
-            piece = clean(child)
+            piece = clean(plain(child))
             if piece:
                 chunks.append(piece)
         else:

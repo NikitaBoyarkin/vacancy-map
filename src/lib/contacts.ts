@@ -46,6 +46,20 @@ export function companyContacts(file: ContactsFile, company: string): CompanyCon
   return file.companies[company] ?? null;
 }
 
+/**
+ * Адрес для `href`. Почта в дампе лежит голым адресом (`hr@ivi.ru`), и
+ * `href` без схемы — относительный путь: ссылка ведёт на `/vacancy/<id>/hr@ivi.ru`
+ * и отдаёт 404. Всё, что не почта, обязано быть `http(s)`: значение приходит
+ * из research-дампов, а не из нашего кода.
+ */
+export function contactHref(contact: Contact): string {
+  const value = contact.value.trim();
+  if (contact.type === "email") {
+    return /^mailto:/i.test(value) ? value : `mailto:${value}`;
+  }
+  return /^https?:\/\//i.test(value) ? value : "#";
+}
+
 export function sortContacts(list: Contact[]): Contact[] {
   return [...list].sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type));
 }

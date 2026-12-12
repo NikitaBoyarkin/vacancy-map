@@ -112,8 +112,9 @@ class DescriptionsOnPageTest(unittest.TestCase):
 
     def test_description_is_not_executable(self):
         """Описание — чужой HTML, прогнанный через Markdown. Если в собранной
-        секции появился `<script>` или `javascript:`, значит нормализатор
-        пропустил разметку, а не «повезло с вакансией»."""
+        секции появился тег (`<script>`, `<img onerror>`, `<iframe>`, `<style>`)
+        или `javascript:`, значит нормализатор пропустил разметку, а не
+        «повезло с вакансией». `<3` в тексте — не тег: `&lt;3` и есть ответ."""
         bad = []
         for vid, item in self.items.items():
             page = PAGES / vid / "index.html"
@@ -123,10 +124,44 @@ class DescriptionsOnPageTest(unittest.TestCase):
             start = raw.find(ANCHOR.format(vid))
             end = raw.find('<section class="vacancy-contacts"', start)
             chunk = raw[start : end if end != -1 else len(raw)]
-            if re.search(r"<script|javascript:", chunk):
+            if re.search(
+                r"<(?:script|iframe|style|object|embed|img|svg|form|input)\b"
+                r"|javascript:",
+                chunk,
+                re.I,
+            ):
                 bad.append(vid)
         self.assertEqual(
             [], bad[:10], f"{len(bad)} страниц с исполняемой разметкой в описании"
+        )
+
+    def test_cached_markdown_has_no_raw_tags(self):
+        """Инвариант кэша, а не страницы: текст работодателя не содержит
+        незаэкранированных тегов. `<3` (эмодзи) — допустимый текст, `<img` — нет."""
+        bad = [
+            vid
+            for vid, item in self.items.items()
+            if re.search(r"(?<!\\)<[A-Za-z/!]", item.get("markdown") or "")
+        ]
+        self.assertEqual([], bad[:10], f"{len(bad)} описаний с сырой разметкой")
+
+    def test_english_page_marks_the_russian_block(self):
+        """Русский текст объявления на `/en/` объявлен русским: иначе скринридер
+        читает его английскими правилами (WCAG 2.2 SC 3.1.2)."""
+        pages = []
+        for vid in self.items:
+            page = ROOT / "docs" / "en" / "vacancy" / vid / "index.html"
+            if page.exists():
+                pages.append((vid, page))
+        self.assertTrue(pages, "нет английских страниц вакансий — соберите docs/")
+        vid, page = pages[0]
+        raw = page.read_text(encoding="utf-8")
+        anchor = ANCHOR.format(vid)
+        before = raw[: raw.find(anchor)]
+        self.assertIn(
+            'lang="ru"',
+            before[-400:],
+            f"/en/vacancy/{vid}/: блок описания не объявлен русским",
         )
 
 

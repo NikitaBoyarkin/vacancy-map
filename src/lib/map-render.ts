@@ -325,19 +325,28 @@ export function isOverflow(n: number): boolean {
  * `null` (медианы нет) возвращает `""` — пустую строку, а не цвет: в слое
  * вилки это значит «полый кружок». Дешёвый город получает `#4ecdc4`, поэтому
  * пустая строка от него отличима и в разметке (`fill` есть/нет), и в тесте.
+ *
+ * `colors` — ступени текущей темы. На светлом фоне тёмно-бирюзовый и тёмно-
+ * янтарный уже стоят в токенах (`--data-cool`/`--data-warm`), а тёмные значения
+ * давали на `--map-land: #f8f2da` контраст 1.47–1.72:1 — ниже порога 3:1 для
+ * графического объекта (WCAG 2.2 SC 1.4.11). По умолчанию — тёмная палитра,
+ * поэтому чистая функция остаётся проверяемой без DOM.
  */
-export function salaryColor(median: number | null): string {
+export function salaryColor(
+  median: number | null,
+  colors: readonly [string, string, string] = SALARY_COLORS,
+): string {
   if (median == null || !Number.isFinite(median)) return "";
   const low = SALARY_DOMAIN[0];
   const mid = SALARY_DOMAIN[1];
   const high = SALARY_DOMAIN[2];
-  if (median <= low) return SALARY_COLORS[0];
-  if (median >= high) return SALARY_COLORS[2];
+  if (median <= low) return colors[0];
+  if (median >= high) return colors[2];
   const firstHalf = median <= mid;
   const t = firstHalf ? (median - low) / (mid - low) : (median - mid) / (high - mid);
   return mixHex(
-    firstHalf ? SALARY_COLORS[0] : SALARY_COLORS[1],
-    firstHalf ? SALARY_COLORS[1] : SALARY_COLORS[2],
+    firstHalf ? colors[0] : colors[1],
+    firstHalf ? colors[1] : colors[2],
     t,
   );
 }

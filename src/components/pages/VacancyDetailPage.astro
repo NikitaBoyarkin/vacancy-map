@@ -76,8 +76,15 @@ const salaryRange =
 const clamp = (text: string, max: number) =>
   text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 
-/** Заголовок вакансии — текст работодателя, он не переводится; город — экзоним. */
-const title = clamp(`${data.title} — ${cityLabel(lang, data.city)}`, 60);
+/** Заголовок вакансии — текст работодателя, он не переводится; город — экзоним.
+ *  Компания в заголовке — не украшение: без неё 201 из 729 страниц делят
+ *  `<title>` с соседями («Аналитик данных — Москва» встречается 38 раз), и
+ *  поисковик видит один документ под разными адресами. */
+const companyName = data.company.trim();
+const title = clamp(
+  [data.title, companyName, cityLabel(lang, data.city)].filter(Boolean).join(" — "),
+  60,
+);
 const description = clamp(
   t("meta.description", {
     title: data.title,
@@ -94,11 +101,11 @@ const description = clamp(
 // если страница компании существует. Без неё крошка остаётся текстом.
 // У вакансии без компании подпись пустая — страница у неё всё равно есть
 // (`bez-kompanii`), и пустая крошка рисовала бы лишний слэш.
-const companyName = data.company.trim() || t("value.company.none");
+const companyLabel = companyName || t("value.company.none");
 const crumbs = vacancyCrumbs(
   lang,
   data.title,
-  companyHref ? { name: companyName, href: companyHref } : null,
+  companyHref ? { name: companyLabel, href: companyHref } : null,
 );
 
 /** `jobPosting.description` — текст объявления, а не наша служебная строка:

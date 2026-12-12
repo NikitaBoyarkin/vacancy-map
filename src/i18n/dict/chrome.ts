@@ -60,7 +60,7 @@ const ru = {
   "footer.data": "Данные hh.ru, снимок {date}. Проект не аффилирован с hh.ru.",
   "footer.method": "Метод и ограничения",
 
-  "og.alt": "Карта вакансий аналитиков: снимок hh.ru",
+  "og.alt": "NBxHammer — карта рынка труда аналитиков",
 
   "updated.title": "Не нашли страницу — ищите вакансию",
 } as const;
@@ -116,7 +116,7 @@ const en: Record<keyof typeof ru, string> = {
   "footer.data": "Data from hh.ru, snapshot {date}. This project is not affiliated with hh.ru.",
   "footer.method": "Method and limitations",
 
-  "og.alt": "Analyst job market map: hh.ru snapshot",
+  "og.alt": "NBxHammer — analyst job market map",
 
   "updated.title": "Page not found — try a job search",
 };

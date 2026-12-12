@@ -47,8 +47,13 @@ def gz(path: Path) -> int:
 
 class CriticalPath(unittest.TestCase):
     def setUp(self):
-        if not (DOCS / "index.html").exists():
-            self.skipTest("нет docs/index.html — сначала `bun run build`")
+        # `docs/` лежит в репозитории: его отсутствие — дефект сборки, а не
+        # нормальное состояние, поэтому провал, а не skip. Иначе «сайт не
+        # собрался» выглядит как зелёный прогон.
+        self.assertTrue(
+            (DOCS / "index.html").exists(),
+            "нет docs/index.html — соберите: bun run build",
+        )
         self.html = (DOCS / "index.html").read_text(encoding="utf-8")
         self.base = re.search(
             r'<link rel="canonical" href="https://[^"]*?(/[\w-]+/)">', self.html
@@ -74,12 +79,19 @@ class CriticalPath(unittest.TestCase):
         # 1. Сам HTML — он и есть первый байт.
         urls.append(self.prefix)
 
-        # 2. Всё, что объявлено в <head> как preload, и стили.
+        # 2. Всё, что объявлено в <head> как preload, и стили. `fetchpriority="low"`
+        #    — это объявленное «уступи первому кадру» (подложка), а не блокирующий
+        #    ресурс: считать её в бюджете значит давать реальному регрессу ~21 %
+        #    форы (81 КБ raw / 28 КБ gz).
         for match in re.finditer(
-            r'<link rel="(preload|modulepreload|stylesheet)"[^>]*href="([^"]+)"',
-            self.html,
+            r'<link rel="(preload|modulepreload|stylesheet)"[^>]*>', self.html
         ):
-            urls.append(match.group(2))
+            tag = match.group(0)
+            if 'fetchpriority="low"' in tag:
+                continue
+            href = re.search(r'href="([^"]+)"', tag)
+            if href:
+                urls.append(href.group(1))
 
         # 3. Входные скрипты страницы в порядке появления в HTML.
         entries = re.findall(r'<script type="module" src="([^"]+)"', self.html)

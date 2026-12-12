@@ -27,6 +27,25 @@ def load(name):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
+class AssetsAreBuiltTest(unittest.TestCase):
+    """Ассеты — часть репозитория, а не необязательный вход.
+
+    Все проверки ниже в `setUp` пропускались, если файла нет: удалённый
+    `history.json` или `external.json` превращал восемь обещаний страницы в
+    зелёный skip. Отсутствие ассета — дефект сборки, и он должен называться.
+    """
+
+    def test_required_assets_exist(self):
+        missing = [
+            name
+            for name in ("vacancies.json", "history.json", "external.json")
+            if not (ASSETS / name).exists()
+        ]
+        self.assertEqual(
+            [], missing, f"нет ассетов {missing} — прогоните python3 data/build_web.py"
+        )
+
+
 class HistoryAssetTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

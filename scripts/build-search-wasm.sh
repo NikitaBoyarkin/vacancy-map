@@ -18,7 +18,12 @@ cd "$root/rust/search-rs"
 rust-anything build "$root/rust/search-rs"
 
 # web-таргет: свой каталог, ESM + отдельный .wasm, `init()` из адаптера.
-cargo build --release --target wasm32-unknown-unknown
+#
+# `--remap-path-prefix` убирает из публичного `.wasm` абсолютные пути сборочной
+# машины: `/Users/<имя>/.cargo/registry/…` и `/.rustup/toolchains/…` уезжали на
+# сайт как есть — раскрытие локального пользователя и версий крейтов.
+RUSTFLAGS="--remap-path-prefix=${HOME}=/build" \
+  cargo build --release --target wasm32-unknown-unknown
 wasm-bindgen --target web \
   --out-dir pkg-web \
   --out-name search_rs \

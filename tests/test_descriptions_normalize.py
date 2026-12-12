@@ -46,6 +46,37 @@ class NormalizeTest(unittest.TestCase):
         raw = '<p><a href="javascript:alert(1)">клик</a></p>'
         self.assertEqual("клик", normalize.html_to_markdown(raw))
 
+    def test_data_and_mixed_case_schemes_are_dropped(self):
+        """`JavaScript:` отличается от `javascript:` только регистром, а `data:`
+        открывает документ так же, как `https:`."""
+        raw = (
+            '<p><a href="JavaScript:alert(1)">раз</a> '
+            '<a href="data:text/html,alert(1)">два</a></p>'
+        )
+        text = normalize.html_to_markdown(raw)
+        self.assertIn("раз", text)
+        self.assertIn("два", text)
+        self.assertNotRegex(text, r"(?<!\\)\]\(")
+
+    def test_html_in_text_is_escaped_not_rendered(self):
+        """hh отдаёт `<img …>` как `&lt;img …&gt;`; парсер с `convert_charrefs`
+        разворачивает это обратно в тег, а Markdown отдаёт inline-HTML дословно.
+        Поэтому `<` экранируется на листе — иначе любой работодатель получает
+        исполняемый тег на нашей странице."""
+        raw = "<p>5 &lt;img src=x onerror=alert(1)&gt; и всё</p>"
+        text = normalize.html_to_markdown(raw)
+        self.assertNotRegex(text, r"(?<!\\)<img")
+        self.assertIn(r"\<img", text)
+        self.assertIn("onerror=alert(1)", text)  # текст, а не атрибут
+
+    def test_markdown_link_in_plain_text_is_neutralised(self):
+        """Ссылка, набранная работодателем как текст, — это текст, а не ссылка."""
+        raw = "<p>пишите [сюда](javascript:alert(1)) или [туда](https://x.dev)</p>"
+        text = normalize.html_to_markdown(raw)
+        self.assertNotRegex(text, r"(?<!\\)\]\(")
+        self.assertIn(r"\[сюда\]", text)
+        self.assertIn(r"\[туда\]", text)
+
     def test_script_style_image_and_iframe_are_dropped(self):
         raw = (
             "<p>Текст</p><script>alert(1)</script><style>.a{}</style>"

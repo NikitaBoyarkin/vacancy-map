@@ -77,6 +77,12 @@ class ClaimsFreshnessTest(unittest.TestCase):
         # истории. Раньше здесь стояла проверка «total не встречался в прошлых
         # счётчиках hh» — она ловила не текущий снимок, а совпадение чисел.
         self.assertTrue(self.history, "dynamics.json без истории снимков")
+        # Один срез — это не история: `stale_totals`/`stale_dates` строятся из
+        # `history[:-1]` и на одном элементе пусты, поэтому обе проверки ниже
+        # проходили бы, ничего не проверив.
+        self.assertGreaterEqual(
+            len(self.history), 2, "dynamics.json без прошлых срезов — сверять нечего"
+        )
         self.assertEqual(self.stats["generated"], self.history[-1][0])
         self.assertNotIn(self.stats["generated"], self.stale_iso)
 
@@ -153,6 +159,28 @@ class SnapshotIsTheSourceTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.flow_base = json.loads(DYNAMICS.read_text(encoding="utf-8")).get("flowBase")
+        cls.stats = json.loads(STATS.read_text(encoding="utf-8"))
+
+    def test_current_stats_numbers_are_not_in_markup(self):
+        """Список из `SNAPSHOT_LITERALS` — это вчерашние числа.
+
+        Он ловит конкретные исторические значения (550, 59, 158 200), а
+        число, вписанное сегодня, проходит мимо. Поэтому текущие счётчики
+        запрещаются отдельно и берутся из `stats.json` на прогоне.
+        """
+        numbers = [
+            str(self.stats[key])
+            for key in ("total", "cities")
+            if self.stats.get(key, 0) >= 3
+        ]
+        for path in snapshot_sources():
+            text = path.read_text(encoding="utf-8")
+            for number in numbers:
+                with self.subTest(file=path.name, number=number):
+                    self.assertIsNone(
+                        re.search(rf"(?<!\d){number}(?!\d)", text),
+                        f"{path.name}: текущее число снимка ({number}) вписано в разметку",
+                    )
 
     def test_pages_import_the_snapshot_helper(self):
         for path in snapshot_sources():

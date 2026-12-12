@@ -19,6 +19,8 @@
  *   bun run scripts/vacancy-notes.ts            # сгенерировать/обновить факты
  *   bun run scripts/vacancy-notes.ts --check    # паритет заметок, снимка и описаний
  *   bun run scripts/vacancy-notes.ts --prune    # удалить заметки вне снимка
+ *   bun run scripts/vacancy-notes.ts --rebuild  # перезаписать тело заметки заново
+ *   bun run scripts/vacancy-notes.ts --force    # писать, даже если текст не изменился
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

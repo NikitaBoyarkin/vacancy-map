@@ -308,7 +308,12 @@ class SkillsAssetTest(unittest.TestCase):
             (ROOT / "public" / "assets" / "vacancies.json").read_text(encoding="utf-8")
         )
         cls.ids = {str(row[0]) for row in vacancies["vacancies"]}
-        cache_path = ROOT / "data" / "skills" / f"{cls.asset['generated']}.json"
+        # Кэш навыков лежит на дату, когда он снят, а `generated` — дата
+        # снимка, в который ассет попал. Пока путь строился по `generated`,
+        # `test_matches_source_cache` не запускался никогда: файла ровно на
+        # дату снимка обычно нет (`daily.py` навыки не перекачивает).
+        stamp = cls.asset.get("skillsFrom") or cls.asset["generated"]
+        cache_path = ROOT / "data" / "skills" / f"{stamp}.json"
         cls.cache = (
             json.loads(cache_path.read_text(encoding="utf-8"))
             if cache_path.exists()
@@ -323,8 +328,9 @@ class SkillsAssetTest(unittest.TestCase):
             self.assertEqual(entry, eda.canonical_skills(entry))
 
     def test_matches_source_cache(self):
+        stamp = self.asset.get("skillsFrom") or self.asset["generated"]
         if self.cache is None:
-            self.skipTest("кэш навыков этой даты не сохранён")
+            self.skipTest(f"кэш навыков data/skills/{stamp}.json не сохранён")
         expected = {}
         for vid, names in self.cache.items():
             if vid not in self.ids:

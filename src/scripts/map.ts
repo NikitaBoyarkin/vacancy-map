@@ -60,6 +60,7 @@ import {
   HEX_SIDE_NARROW,
   NARROW_WIDTH,
   SALARY_DOT_RADIUS,
+  SALARY_COLORS,
   hexbins,
   isOverflow,
   labelLimit,
@@ -477,13 +478,12 @@ async function boot() {
     // первый кадр возможен, поэтому всё это идёт после него.
     restoreFromUrl();
     openFromHash();
-    // Подложка — первая в очереди после кадра: пока она не встала, карта
-    // показывает точки без контура страны, и на медленной сети этот разрыв
-    // был бы виден секундами. Навыки и движок поиска ждут её: поиск до них
-    // считает `rank`, а география ждать не умеет.
-    paintBasemap().then(() => {
-      loadSkills().then(loadEngine);
-    });
+    // Подложка — первая в очереди после кадра, и она не блокирует остальное:
+    // контур страны, навыки и движок поиска друг от друга не зависят. Раньше
+    // навыки ждали, пока подложка доедет и распарсится в DOM, а движок ждал
+    // навыки — 190 КБ по очереди там, где хватало одной полосы.
+    paintBasemap();
+    loadSkills().then(loadEngine);
     loadContacts();
   } catch (error) {
     console.error(error);
@@ -1595,7 +1595,22 @@ function drawCityDensity(cities, named) {
 
 /* Вилка: размер кружка одинаковый — карта меряет только деньги. Полый кружок
  * (`salaryColor` вернул пустую строку) — «медианы нет», а не «дёшево». */
+function salaryStops(): readonly [string, string, string] {
+  const css = getComputedStyle(document.documentElement);
+  const read = (name: string, fallback: string) =>
+    css.getPropertyValue(name).trim() || fallback;
+  return [
+    read("--data-cool", SALARY_COLORS[0]),
+    read("--map-ramp-mid", SALARY_COLORS[1]),
+    read("--data-warm", SALARY_COLORS[2]),
+  ];
+}
+
 function drawCitySalary(cities) {
+  // Ступени шкалы — из токенов текущей темы: на светлом фоне тёмно-бирюзовый и
+  // янтарный стоят в `tokens.css` (контраст 3:1+), а хардкод давал 1.47:1.
+  // Тему меняет `theme.ts`, `draw()` вызывается заново по MutationObserver.
+  const stops = salaryStops();
   join(
     scene.salary,
     "g.city",
@@ -1624,7 +1639,7 @@ function drawCitySalary(cities) {
     (node, city) => {
       attr(node, "transform", `translate(${city.screen.x},${city.screen.y})`);
       attr(node, "data-city", city.name);
-      const fill = salaryColor(city.median);
+      const fill = salaryColor(city.median, stops);
       const hot = isHotCity(city);
       const dot = node.querySelector("circle.dot");
       cls(dot, "quiet-dot", !fill);
@@ -2788,6 +2803,11 @@ function bindUi() {
     if (state.saved.has(id)) state.saved.delete(id);
     else state.saved.add(id);
     persist();
+    // Шортлист — состояние, а не только счётчик: без сообщения нажатие
+    // «сохранить» ничего не говорит тому, кто не видит звёздочку.
+    $("live").textContent = t(
+      state.saved.has(id) ? "live.saved" : "live.unsaved",
+    );
     captureVacancySaved(id, state.saved.has(id));
     select(state.selected, false);
   });

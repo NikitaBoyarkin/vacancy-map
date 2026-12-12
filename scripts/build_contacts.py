@@ -43,8 +43,14 @@ def normalise(contact: dict) -> dict | None:
 
     if kind not in TYPES or not value or not URL_RE.match(evidence):
         return None
-    if kind == "telegram" and value.startswith("@"):
+    # `value` тоже становится `href`: голый адрес почты без `mailto:` — это
+    # относительный путь (`/vacancy/<id>/hr@компания`), а `javascript:` — клик.
+    if kind == "email":
+        value = value if value.lower().startswith("mailto:") else f"mailto:{value}"
+    elif kind == "telegram" and value.startswith("@"):
         value = f"https://t.me/{value.lstrip('@')}"
+    elif not URL_RE.match(value):
+        return None
     return {"type": kind, "value": value, "label": label or value, "evidence": evidence}
 
 
@@ -68,7 +74,9 @@ def load(known: set[str]) -> tuple[dict, list[str]]:
         for item in raw.get("contacts") or []:
             clean = normalise(item)
             if clean is None:
-                problems.append(f"{path.name}: контакт без evidence ({item.get('value', '?')})")
+                problems.append(
+                    f"{path.name}: контакт без evidence ({item.get('value', '?')})"
+                )
                 continue
             key = (clean["type"], clean["value"])
             if key in seen:
@@ -87,11 +95,15 @@ def load(known: set[str]) -> tuple[dict, list[str]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true", help="только проверить, не писать выход")
+    parser.add_argument(
+        "--check", action="store_true", help="только проверить, не писать выход"
+    )
     args = parser.parse_args()
 
     companies, problems = load(companies_with_vacancies())
-    targets = json.loads(TARGETS.read_text(encoding="utf-8")) if TARGETS.exists() else []
+    targets = (
+        json.loads(TARGETS.read_text(encoding="utf-8")) if TARGETS.exists() else []
+    )
     missing = [t["company"] for t in targets if t["company"] not in companies]
     filled = sum(1 for c in companies.values() if c["contacts"])
     total = sum(len(c["contacts"]) for c in companies.values())

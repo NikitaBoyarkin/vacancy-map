@@ -42,6 +42,30 @@ def built_paths() -> set[str]:
     return paths
 
 
+class RobotsTest(unittest.TestCase):
+    """`robots.txt` — единственный файл, который объясняет краулеру, где sitemap.
+
+    Проверка пост-сборочная и по содержимому: `Disallow: /` или потерянная
+    `Sitemap:`-строка делают 1634 страницы невидимыми, а сборка при этом
+    зелёная. Помни: файл лежит на `/vacancy-map/`, а `robots.txt` читается
+    только с корня origin (`nikitaboyarkin.github.io`) — эта строка нужна и
+    там, но этот репозиторий тем путём не владеет.
+    """
+
+    def test_robots_allows_crawl_and_names_sitemap(self):
+        path = DOCS / "robots.txt"
+        self.assertTrue(path.exists(), "docs/robots.txt нет — прогоните bun run build")
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("User-agent: *", text, "robots.txt без правила для всех")
+        self.assertIn("Allow: /", text, "robots.txt запрещает обход сайта")
+        self.assertNotIn("Disallow: /", text, "robots.txt закрывает весь сайт")
+        self.assertRegex(
+            text,
+            r"Sitemap: https?://\S+/vacancy-map/sitemap\.xml",
+            "robots.txt не указывает на sitemap",
+        )
+
+
 class SitemapParityTest(unittest.TestCase):
     def test_sitemap_matches_built_pages(self):
         if not SITEMAP.exists():
@@ -75,7 +99,8 @@ class SitemapParityTest(unittest.TestCase):
         import json
 
         snapshot_ids = {
-            str(item[0]) for item in json.loads(VACANCIES.read_text(encoding="utf-8"))["vacancies"]
+            str(item[0])
+            for item in json.loads(VACANCIES.read_text(encoding="utf-8"))["vacancies"]
         }
         declared_ids = {
             path.removeprefix("/vacancy/").strip("/")

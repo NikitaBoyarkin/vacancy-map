@@ -31,7 +31,7 @@ import {
   roleLabel,
   workplaceLabel,
 } from "../i18n/vocabulary";
-import { companyContacts, sortContacts, type ContactsFile } from "../lib/contacts";
+import { companyContacts, contactHref, sortContacts, type ContactsFile } from "../lib/contacts";
 
 interface Props {
   /** Язык страницы: подписи, адреса и форматы чисел зависят от него. */
@@ -280,7 +280,18 @@ const TABS = [
         {
           !hasDescription && <p class="vacancy-description-note">{t("description.unavailable")}</p>
         }
-        <slot />
+        {/* На английской странице текст объявления — дословно русский. Без
+            `lang` скринридер читает его английским голосом и с английскими
+            правилами произношения (WCAG 2.2 SC 3.1.2). */}
+        {
+          lang === "en" ? (
+            <div lang="ru">
+              <slot />
+            </div>
+          ) : (
+            <slot />
+          )
+        }
       </section>
     </div>
 
@@ -297,7 +308,7 @@ const TABS = [
                 {contactList.map((contact) => (
                   <li class={`contact is-${contact.type}`}>
                     <b>{CONTACT_LABEL[contact.type]}</b>
-                    <a href={contact.value} target="_blank" rel="noopener nofollow">
+                    <a href={contactHref(contact)} target="_blank" rel="noopener nofollow">
                       {contact.label}
                     </a>
                     {contact.evidence !== contact.value && (

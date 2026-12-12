@@ -190,6 +190,16 @@ describe("wasm-движок поиска", () => {
     }
   });
 
+  test("запрос по навыку из карточки что-то находит", () => {
+    // Согласие двух движков не доказывает, что индекс навыков жив: если
+    // `skills.json` потерял `terms`, оба согласованно вернут пустой список.
+    // А карта обещает поиск по навыкам — «airflow», «dbt», «etl».
+    for (const query of ["airflow", "dbt", "etl"]) {
+      const { expected } = compare(query, FULL);
+      expect(expected.length, `${query}: навык не индексируется`).toBeGreaterThan(0);
+    }
+  });
+
   test("подмножество (маска фильтра) не меняет порядок относительно rank", () => {
     for (const allowed of [EVEN, ODD_CITY]) {
       for (const query of QUERIES) {

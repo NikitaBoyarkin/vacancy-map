@@ -71,7 +71,7 @@ import CityPage from "../../../components/pages/CityPage.astro";
 import { cityStaticPaths as getStaticPaths } from "../../../lib/routes";
 export { getStaticPaths };
 ---
-<CityPage lang="en" slug={Astro.params.slug!} />
+<CityPage lang="en" city={Astro.props.city} slug={Astro.props.slug} />
 ```
 
 `<Base>` принимает `lang` и `path`; `path` — полный адрес **с** `/en/`:
@@ -106,4 +106,8 @@ export { getStaticPaths };
   `src/components/pages/`) есть `<Base ... jsonLd>`, кроме `/` и `/eda/`.
 - `tests/test_sitemap_parity.py` — после `bun run build`: sitemap и
   собранные страницы совпадают как множества, **с английскими**.
-- `docs/` не коммитить и не публиковать; `git push` не делать.
+- `docs/` — это опубликованный сайт (GitHub Pages отдаёт `main/docs/`), поэтому
+  он коммитится: сборка пишет `docs/.build-from` (отпечаток `src/` + `public/`),
+  и `tests/test_built_pages.py` падает, если `docs/` собран из других исходников.
+  Правка `src/` без `bun run build` — красный тест, а не тихая рассинхронизация.
+  `git push` — только по явной просьбе (см. `AGENTS.md`, «Публикация»).

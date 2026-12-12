@@ -59,5 +59,43 @@ class SocialBanner(unittest.TestCase):
             self.assertIn(part, source)
 
 
+DOCS = ROOT / "docs"
+
+
+@unittest.skipUnless((DOCS / "vacancy").exists(), "нет собранного docs/")
+class BuiltSocialCards(unittest.TestCase):
+    """Страница называет `og:image`, и файл по этому адресу существует.
+
+    Карточки вакансий и второго источника рисует `src/pages/og/[...route].ts`
+    по ключу `vacancy/<id>` / `source/<id>`. Ключ, разошедшийся с шаблоном,
+    оставляет сайт с 404 в превью каждой ссылки — при зелёной сборке и полном
+    sitemap.
+    """
+
+    def check(self, pages: list[Path]) -> None:
+        self.assertTrue(pages, "нет собранных страниц для проверки")
+        missing = []
+        for page in pages:
+            match = re.search(
+                r'property="og:image" content="([^"]+)"',
+                page.read_text(encoding="utf-8"),
+            )
+            self.assertIsNotNone(match, f"{page}: нет og:image")
+            url = match.group(1)
+            relative = url.split("/vacancy-map/")[-1]
+            if not (DOCS / relative).is_file():
+                missing.append(f"{page.parent.name}: {url}")
+        self.assertEqual([], missing[:10], f"{len(missing)} карточек превью нет")
+
+    def test_vacancy_cards_exist(self):
+        self.check(sorted((DOCS / "vacancy").glob("*/index.html")))
+
+    def test_source_cards_exist(self):
+        pages = sorted((DOCS / "vacancy" / "source").glob("*/index.html"))
+        if not pages:
+            self.skipTest("второго источника в снимке нет")
+        self.check(pages)
+
+
 if __name__ == "__main__":
     unittest.main()

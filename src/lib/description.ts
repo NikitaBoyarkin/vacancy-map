@@ -28,6 +28,9 @@ export function markdownToText(markdown: string): string {
     .replace(/(^|\s)\*([^*]+)\*/g, "$1$2")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/^\s*[-*]\s+/gm, "")
+    // `\<`, `\[`, `\]` — экранирование из `data/crawl/normalize.py`: в тексте
+    // для schema.org обратный слэш не нужен, а `<` и `[` нужны как есть.
+    .replace(/\\([<\[\]])/g, "$1")
     .replace(/[ \t]+/g, " ")
     .replace(/ *\n */g, "\n")
     .replace(/\n{3,}/g, "\n\n")

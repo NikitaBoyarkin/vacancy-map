@@ -62,8 +62,11 @@
 - **Одна реализация, два маршрута.** Тело страницы — `src/components/pages/*.astro` с prop
   `lang`; файлы в `src/pages/...` и `src/pages/en/...` — тонкие обёртки. Новую страницу
   добавлять так же, иначе две копии разметки разойдутся.
-- **`getStaticPaths` — общий** (`src/lib/routes.ts`). Две копии дают английскую страницу по
-  адресу, которого нет по-русски, — и `tests/test_i18n.py` это ловит.
+- **`getStaticPaths` — общий** (`src/lib/routes.ts` для города, компании, роли,
+  второго источника и `/changes/`; `src/lib/vacancy-paths.ts` — для страниц
+  вакансий). Две копии дают английскую страницу по адресу, которого нет
+  по-русски, — и `tests/test_i18n.py` это ловит. `src/pages/sitemap.xml.ts`
+  берёт пути из тех же генераторов, а не выводит их третьей копией.
 - **Строки — в `src/i18n/dict/<раздел>.ts`**, не в разметке. Английский словарь типизирован
   как `Record<keyof typeof ru, string>`: забытый ключ — ошибка `astro check`.
 - **Текст объявления работодателя не переводится.** На английской странице он дословно
@@ -82,6 +85,11 @@ python3 -m unittest discover tests  # Python
 bun run check                       # astro check
 bun run build                       # 1635 страниц (оба языка), пишет docs/
 ```
+
+Сборка пишет `docs/.build-from` — отпечаток `src/` и `public/`. Правка
+исходников без `bun run build` — красный `test_built_pages`, а не тихая
+рассинхронизация опубликованного `docs/`. Поэтому порядок для «всё зелено»:
+`bun run build`, потом оба набора тестов.
 
 Гейт собранной страницы живёт вне репозитория:
 `uv run python ~/.config/opencode/skills/d3-scripts/scripts/render_gate.py`.

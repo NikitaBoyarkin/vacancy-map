@@ -57,6 +57,8 @@ const ru = {
   "city.salaryTitle": "{place} · {note}",
   "focus.note": " · {count} · {note}",
   "live.city": "{place}: {count}",
+  "live.saved": "Вакансия сохранена в шортлист",
+  "live.unsaved": "Вакансия убрана из шортлиста",
 
   /* ---------- слои ---------- */
   "layer.density.note":
@@ -184,6 +186,8 @@ const en: Record<keyof typeof ru, string> = {
   "city.salaryTitle": "{place} · {note}",
   "focus.note": " · {count} · {note}",
   "live.city": "{place}: {count}",
+  "live.saved": "Job saved to the shortlist",
+  "live.unsaved": "Job removed from the shortlist",
 
   /* ---------- layers ---------- */
   "layer.density.note":

@@ -88,6 +88,10 @@ export function href(lang: Lang, path = ""): string {
  */
 export function counterpartHref(pathname: string, to: Lang): string {
   const path = stripLang(pathname);
+  // У 404 нет пары: страница ошибки существует один раз, в дефолтном языке, и
+  // `/en/404/` сборка не создаёт. Ссылка «та же страница на английском» вела бы
+  // в никуда ровно на той странице, куда попадает потерянный читатель.
+  if (/^\/404(?:\.html)?\/?$/.test(path)) return `${BASE}/${langPrefix(to)}`;
   return `${BASE}/${langPrefix(to)}${path.replace(/^\/+/, "")}`;
 }
 

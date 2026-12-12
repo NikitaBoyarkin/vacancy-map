@@ -15,6 +15,9 @@ serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "
 
 [profile.release]
 lto = true
+# `debuginfo` в публичном `.wasm` не нужен: без него файл меньше, а имена
+# сборочных путей и крейтов не уезжают на сайт.
+strip = "debuginfo"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

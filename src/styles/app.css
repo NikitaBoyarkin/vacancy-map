@@ -363,8 +363,17 @@ a {
   min-width: 0;
   background: none;
   border: 0;
-  outline: none;
   font-size: 0.9rem;
+}
+
+/* Рамка поля — 1px и перекрашивается на `:focus-within`; это состояние
+   читается как «поле активно», но не как «фокус здесь»: при обходе с
+   клавиатуры человеку нужна видимая граница (WCAG 2.2 SC 2.4.11), поэтому
+   у самого инпута остаётся тот же `:focus-visible`, что у ссылок и кнопок. */
+.search input:focus-visible {
+  outline: 2px solid var(--border-active);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 
 .search input::placeholder {

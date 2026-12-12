@@ -1,4 +1,6 @@
 import { defineConfig } from "astro/config";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -11,7 +13,8 @@ import { fileURLToPath } from "node:url";
 //
 // `/vacancy-map/` is a *project* page, not a user page: without `base` every
 // asset URL would resolve one level too high. Internal links go through
-// `withBase()` in `src/lib/path.ts`, never a hand-written leading slash.
+// `href()` in `src/i18n/lang.ts` (and `canonicalUrl()` for absolute ones),
+// never a hand-written leading slash.
 
 /**
  * `modulepreload` для подчанков карты.
@@ -27,9 +30,18 @@ import { fileURLToPath } from "node:url";
  * сборки нет. Только две страницы карты — остальные не трогаем.
  */
 function mapModulePreload() {
-  const pages = ["index.html", "en/index.html"];
   const importsOf = (source) =>
     [...source.matchAll(/from\s*"(\.\/[^"]+\.js)"/g)].map((match) => match[1].slice(2));
+
+  /** Все собранные страницы: у любой может быть входной модуль со своими импортами. */
+  const htmlFiles = (dir, found = []) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) htmlFiles(full, found);
+      else if (entry.name.endsWith(".html")) found.push(full);
+    }
+    return found;
+  };
 
   return {
     name: "vacancy-map:modulepreload",
@@ -38,9 +50,8 @@ function mapModulePreload() {
         // `dir` — file:// URL, а путь репозитория содержит пробелы: `pathname`
         // оставил бы `%20` и `existsSync` молча ничего не нашёл.
         const root = fileURLToPath(dir);
-        for (const page of pages) {
-          const file = path.join(root, page);
-          if (!existsSync(file)) continue;
+        let touched = 0;
+        for (const file of htmlFiles(root)) {
           const html = await readFile(file, "utf8");
           if (html.includes('rel="modulepreload"')) continue;
           const entry = html.match(/<script type="module" src="([^"]*\/_astro\/[^"]+\.js)"/);
@@ -65,8 +76,59 @@ function mapModulePreload() {
           }
           if (!links.length) continue;
           await writeFile(file, html.replace("</head>", `${links.join("")}</head>`), "utf8");
-          logger.info(`modulepreload: ${page} — ${links.length} импорт(ов)`);
+          touched += 1;
         }
+        if (touched) logger.info(`modulepreload: ${touched} страниц(ы)`);
+      },
+    },
+  };
+}
+
+/**
+ * Штамп сборки: `docs/.build-from` — отпечаток `src/` и `public/`, из которых
+ * собран опубликованный сайт.
+ *
+ * Зачем: `docs/` лежит в репозитории и отдаётся GitHub Pages как есть, а
+ * `python3 -m unittest` читает именно его. Без штампа правка `src/` оставляет
+ * все проверки собранных страниц зелёными до тех пор, пока кто-то не вспомнит
+ * про `bun run build`. `tests/test_built_pages.py` пересчитывает этот же
+ * отпечаток и падает, если он разошёлся.
+ *
+ * Формат намеренно простой: sha256 по строкам `путь\0содержимое` в
+ * лексикографическом порядке — воспроизводится в Python без общих зависимостей.
+ */
+function buildStamp() {
+  const root = path.dirname(fileURLToPath(import.meta.url));
+  const files = [];
+
+  const walk = (relative) => {
+    for (const entry of readdirSync(path.join(root, relative), {
+      withFileTypes: true,
+    })) {
+      if (entry.name === ".DS_Store") continue;
+      const child = `${relative}/${entry.name}`;
+      if (entry.isDirectory()) walk(child);
+      else if (entry.isFile()) files.push(child);
+    }
+  };
+
+  for (const dir of ["src", "public"]) walk(dir);
+  files.sort();
+
+  const hash = createHash("sha256");
+  for (const relative of files) {
+    hash.update(`${relative}\0`);
+    hash.update(readFileSync(path.join(root, relative)));
+  }
+  const stamp = `${hash.digest("hex")}  ${files.length}\n`;
+
+  return {
+    name: "vacancy-map:build-stamp",
+    hooks: {
+      "astro:build:done": ({ dir, logger }) => {
+        const target = path.join(fileURLToPath(dir), ".build-from");
+        writeFileSync(target, stamp, "utf8");
+        logger.info(`build-stamp: ${stamp.trim()}`);
       },
     },
   };
@@ -82,5 +144,5 @@ export default defineConfig({
   compressHTML: true,
   prefetch: false,
   devToolbar: { enabled: false },
-  integrations: [mapModulePreload()],
+  integrations: [mapModulePreload(), buildStamp()],
 });

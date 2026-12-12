@@ -23,11 +23,11 @@
  */
 import { getCollection } from "astro:content";
 import { OGImageRoute } from "astro-og-canvas";
-import { money } from "../../lib/site";
+import { externalVacancies, money } from "../../lib/site";
 
 const entries = await getCollection("vacancies");
 
-const pages = Object.fromEntries(
+const vacancyPages = Object.fromEntries(
   entries.map(({ data }) => {
     // Карточка одна на оба языка: заголовок вакансии и название компании —
     // текст работодателя, он не переводится, значит и подпись вилки остаётся
@@ -47,6 +47,24 @@ const pages = Object.fromEntries(
     ] as const;
   }),
 );
+
+/**
+ * Второй источник (`/vacancy/source/<id>/`) — те же карточки, что у вакансий hh.
+ * Без них 17 страниц отдавали общий баннер сайта: пересланная карточка Авито
+ * выглядела как пересланная главная. Вилки у источника нет — и в карточке её нет.
+ */
+const source = externalVacancies();
+const sourcePages = Object.fromEntries(
+  (source?.items ?? []).map((item) => [
+    `source/${item.id}`,
+    {
+      title: item.title,
+      description: `${item.company} · ${item.city}`,
+    },
+  ]),
+);
+
+const pages = { ...vacancyPages, ...sourcePages };
 
 // Палитра — из `public/og/cover.svg`: фон #1400c3, заголовок #f8f2da, акцент #4ecdc4.
 export const { getStaticPaths, GET } = await OGImageRoute({
