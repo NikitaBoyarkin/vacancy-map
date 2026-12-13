@@ -44,6 +44,12 @@ const ru = {
   "index.card.coverage": "вилка у {coverage}% вакансий",
   "index.card.label": "с вилкой {withSalary} из {n}",
   "index.empty": "ничего не нашлось",
+  // Поле выбора работодателя в начале страницы: навигация, а не фильтр.
+  "index.pick.label": "Работодатель",
+  "index.pick.placeholder": "Выберите компанию",
+  "index.pick.option": "{company} — {jobs}",
+  "index.pick.noscript":
+    "Выбор компании работает со скриптами. Без них — список работодателей на доске ниже.",
 
   // Подписи группировок.
   "group.size": "По числу вакансий",
@@ -193,6 +199,11 @@ const en: Record<keyof typeof ru, string> = {
   "index.card.coverage": "a range in {coverage}% of jobs",
   "index.card.label": "with a range: {withSalary} of {n}",
   "index.empty": "nothing found",
+  "index.pick.label": "Employer",
+  "index.pick.placeholder": "Choose a company",
+  "index.pick.option": "{company} — {jobs}",
+  "index.pick.noscript":
+    "The company picker needs scripts. Without them use the employer board below.",
 
   "group.size": "By job count",
   "group.median": "By median range",

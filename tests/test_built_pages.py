@@ -230,6 +230,84 @@ class BuiltCompanyGraph(unittest.TestCase):
                 self.assertTrue(target.exists(), f"{page}: хаб ведёт в никуда ({href})")
 
 
+@unittest.skipUnless((DOCS / "company").exists(), "нет собранного docs/")
+class BuiltCompanyPicker(unittest.TestCase):
+    """Выбор работодателя в начале `/company/` — навигация, а не картинка.
+
+    Поле выбора бесполезно, если его опции ведут в никуда или если в нём нет
+    компании, которая есть на доске: тогда сорок два пункта и сорок две
+    карточки расходятся молча. Проверяются обе стороны — адрес каждой опции
+    открывает собранную страницу, и пунктов ровно столько же, сколько карточек.
+    """
+
+    SELECT = re.compile(r'<select id="company-pick"[^>]*>(.*?)</select>', re.S)
+    OPTION = re.compile(r'<option value="([^"]*)"[^>]*>(.*?)</option>', re.S)
+
+    def pages(self) -> list[Path]:
+        return [
+            DOCS / "company" / "index.html",
+            DOCS / "en" / "company" / "index.html",
+        ]
+
+    def options(self, page: Path) -> list[tuple[str, str]]:
+        html = page.read_text(encoding="utf-8")
+        match = self.SELECT.search(html)
+        self.assertIsNotNone(match, f"{page}: нет поля выбора работодателя")
+        return self.OPTION.findall(match.group(1))
+
+    def test_every_option_opens_a_built_company_page(self) -> None:
+        for page in self.pages():
+            options = self.options(page)
+            self.assertGreater(len(options), 10, f"{page}: пунктов выбора нет")
+            self.assertEqual(
+                options[0][0],
+                "",
+                f"{page}: первым пунктом стоит компания, а не заглушка",
+            )
+            for href, label in options[1:]:
+                match = re.search(r"/company/([^/]+)/$", href)
+                self.assertIsNotNone(match, f"{page}: пункт ведёт не туда ({href})")
+                target = DOCS / "company" / match.group(1) / "index.html"
+                self.assertTrue(target.exists(), f"{page}: {href} ведёт в никуда")
+                self.assertIn("—", label, f"{page}: у пункта нет числа вакансий")
+
+    def test_picker_precedes_the_board_and_covers_every_card(self) -> None:
+        for page in self.pages():
+            html = page.read_text(encoding="utf-8")
+            picker = html.find('id="company-pick"')
+            self.assertGreater(picker, -1, f"{page}: нет поля выбора")
+            self.assertLess(
+                picker,
+                html.find('id="company-board"'),
+                f"{page}: поле выбора стоит не в начале страницы",
+            )
+            self.assertEqual(
+                len(self.options(page)),
+                html.count('class="company-card"') + 1,
+                f"{page}: из поля выбора пропала компания",
+            )
+            self.assertIn(
+                'class="company-pick-note"',
+                html,
+                f"{page}: нет подсказки на случай отключённых скриптов",
+            )
+
+    def test_options_go_down_from_the_largest_employer(self) -> None:
+        """Крупнейшие — первыми: выбор начинается с того, кто нанимает больше."""
+        for page in self.pages():
+            counts = [
+                int(match.group(1))
+                for _, label in self.options(page)[1:]
+                if (match := re.search(r"—\s*(\d+)", label))
+            ]
+            self.assertGreater(len(counts), 10, f"{page}: у пунктов нет счётчика")
+            self.assertEqual(
+                counts,
+                sorted(counts, reverse=True),
+                f"{page}: пункты идут не по убыванию числа вакансий",
+            )
+
+
 @unittest.skipUnless((DOCS / "vacancy").exists(), "нет собранного docs/")
 class BuiltVacancyTitles(unittest.TestCase):
     """`<title>` обязан различать вакансии, а не совпадать у десятков страниц.

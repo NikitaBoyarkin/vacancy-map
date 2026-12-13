@@ -15,6 +15,11 @@
  * языка: их считают `companyGroups()`, `companySorts()` и `companyBoard()` из
  * `src/lib/company-board.ts`. Название работодателя — данные и не переводится;
  * заглушка «Без компании» — наша подпись, поэтому переводится.
+ *
+ * В начале страницы — одно поле выбора работодателя (`#company-pick`):
+ * селект, а не сорок две кнопки, потому что сорок две ссылки перед фильтрами
+ * доски — это сорок два шага табуляции и стена кнопок на телефоне. Значение
+ * опции — адрес страницы компании; скрипт ниже просто переходит по нему.
  */
 import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
@@ -99,6 +104,38 @@ const jsonLd = [
       <a href={href(lang, "role/")}>{t("index.links.roles")}</a>
       {hasPair && <a href={href(lang, "changes/")}>{t("index.links.changes")}</a>}
     </p>
+
+    {/*
+      Выбор работодателя: одно поле вместо сорока двух кнопок. Значение опции —
+      уже готовый адрес (`href()` учитывает язык и `base`), поэтому скрипту
+      нечего собирать: он переходит по выбранному. Пустая опция — заглушка,
+      без скрипта она остаётся видимой подсказкой, а список работодателей —
+      доской ниже, поэтому `noscript` называет этот путь словами.
+    */}
+    <div class="index-tools board-tools company-pick">
+      <label class="board-field board-field--grow">
+        <span>{t("index.pick.label")}</span>
+        <select id="company-pick" autocomplete="off">
+          <option value="">{t("index.pick.placeholder")}</option>
+          {
+            list.map((item) => (
+              <option value={href(lang, `company/${item.slug}/`)}>
+                {t("index.pick.option", {
+                  company: item.company,
+                  jobs: t("index.card.jobs", {
+                    n: item.n,
+                    vacancies: plural(lang, item.n, units, "unit.vacancies"),
+                  }),
+                })}
+              </option>
+            ))
+          }
+        </select>
+      </label>
+      <noscript>
+        <p class="company-pick-note">{t("index.pick.noscript")}</p>
+      </noscript>
+    </div>
 
     <div class="index-tools board-tools">
       <label class="board-field">
@@ -225,6 +262,12 @@ const jsonLd = [
   // `langFromPath()`.
   const lang = isLang(document.documentElement.lang) ? document.documentElement.lang : "ru";
   const t = binder(lang, companyDict);
+
+  // Выбор работодателя — навигация, а не фильтр: значение опции уже адрес.
+  const picker = document.querySelector<HTMLSelectElement>("#company-pick");
+  picker?.addEventListener("change", () => {
+    if (picker.value) location.href = picker.value;
+  });
 
   const board = document.querySelector<HTMLElement>("#company-board");
   const groupSelect = document.querySelector<HTMLSelectElement>("#company-group");
@@ -376,3 +419,26 @@ const jsonLd = [
     });
   }
 </script>
+<style>
+  /* Селект не сжимается ниже своего содержимого: самое длинное название
+     («Страховая компания Сбербанк страхование — 3 вакансии») раздувало поле до
+     447 px и выносило документ за 390 px. `min-width: 0` снимает этот пол,
+     `width: 100%` держит поле в колонке контролов. */
+  .company-pick .board-field {
+    min-width: 0;
+  }
+
+  .company-pick select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Без скриптов поле выбора — не навигация, и `noscript` называет другой
+     путь: доску ниже. Подсказка занимает свою строку в ряду контролов. */
+  .company-pick-note {
+    flex: 1 1 100%;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+</style>
