@@ -59,9 +59,6 @@ const ru = {
   "table.col.details": "Компания · город · роль · опыт",
   "table.col.published": "Опубликована",
 
-  "board.heading": "Доска вакансий",
-  "board.lead":
-    "Колонки — группы, карточки — объявления, и каждая карточка ведёт на страницу вакансии. Группировка и сортировка меняют раскладку, а не состав: подпись колонки считает вакансии в ней, поиск сужает доску, ничего не удаляя из страницы.",
   "board.empty": "ничего не нашлось",
 
   "fresh.heading": "Свежие вакансии",
@@ -157,9 +154,6 @@ const en: Record<keyof typeof ru, string> = {
   "table.col.details": "Company · city · role · experience",
   "table.col.published": "Published",
 
-  "board.heading": "Job board",
-  "board.lead":
-    "Columns are groups, cards are postings, and every card leads to the job page. Grouping and sorting change the layout, not the contents: a column label counts the jobs inside it, and search narrows the board without removing anything from the page.",
   "board.empty": "nothing found",
 
   "fresh.heading": "Fresh jobs",

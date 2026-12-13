@@ -215,14 +215,10 @@ const jsonLd = collectionPage({
     <SectionTabs label={t("tabs.label")} items={TABS} sticky={false}>
       <div class="section-panel" id="board" data-tab-panel="board">
         <section>
-          {/* Заголовок слева, инструменты — в правом верхнем углу панели.
-              `data-tab-extra` по-прежнему прячет их на других вкладках:
-              «Свежие» и «Без вилки» — готовые срезы, а не настраиваемая доска. */}
+          {/* Инструменты — в правом верхнем углу панели. `data-tab-extra`
+              по-прежнему прячет их на других вкладках: «Свежие» и «Без вилки»
+              — готовые срезы, а не настраиваемая доска. */}
           <div class="board-head">
-            <div class="board-head-text">
-              <h2>{t("board.heading")}</h2>
-              <p class="board-lead">{t("board.lead")}</p>
-            </div>
             <div class="vacancy-tools index-tools" data-tab-extra="board">
               {/* Вид — тоже инструмент доски: три кнопки меняют раскладку тех же
                   карточек, не состав выборки. Без JS остаётся серверный вид

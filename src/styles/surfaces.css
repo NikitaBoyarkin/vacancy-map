@@ -203,13 +203,6 @@
   margin-bottom: var(--space-6);
 }
 
-/* Абзац-механика под `h2` раздела. В разметке он был голым `<p>`, поэтому не
-   попадал ни под один `max-width`: замер — 1128px и 93 знака в строке при
-   комфортных 66–75. */
-.page .board-lead {
-  max-width: 46rem;
-}
-
 .page h1 {
   font-family: var(--font-display);
   font-size: var(--type-page-title);
