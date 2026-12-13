@@ -58,9 +58,16 @@ describe("генератор заметок", () => {
     const read = (name: string) => readFileSync(join(notesDir(dir), name), "utf8");
     expect(files.filter((name) => /^currency: "RUR"$/m.test(read(name))).length).toBe(expectedRur);
 
-    // Симптом сломанной валюты — пустая медиана в теле: «медиана по ним —».
+    // Симптом сломанной валюты раньше был пустой медианой в теле. Медиан в
+    // теле больше нет — они устаревали на следующий снимок, — поэтому валюта
+    // проверяется там, где она осталась: в собственной вилке вакансии.
     const withRur = files.find((name) => /^currency: "RUR"$/m.test(read(name))) as string;
-    expect(read(withRur)).toMatch(/медиана по ним [\d\u00a0 ]+₽/);
+    expect(read(withRur)).toMatch(/Вилка [^\n]*₽/);
+
+    const withEur = files.find((name) => /^currency: "EUR"$/m.test(read(name)));
+    expect(withEur).toBeString();
+    expect(read(withEur as string)).toMatch(/Вилка [^\n]*EUR/);
+    expect(read(withEur as string)).toMatch(/не входит/);
   }, 120_000);
 
   test("снимок меньше прежнего не удаляет коллекцию без --force", () => {

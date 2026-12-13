@@ -26,12 +26,12 @@ const ru = {
   "link.changes": "Изменения",
 
   "page.heading": "Вакансии",
+  // Лид отвечает только на «что это за страница». Числа архива и второго
+  // источника стоят счётчиком на своих вкладках, а оговорки «это не рынок» —
+  // в лидах этих вкладок: в одном абзаце три счёта читатель не разводил, а
+  // два хвоста дословно повторяли то, что он увидит одним кликом.
   "page.lead":
-    "{count} {unit} снимка hh.ru от {date}. Это те же объявления, что на карте и в аналитике, но разложенные по группам: роль, опыт, формат, вилка и свежесть. Каждая карточка ведёт на страницу вакансии.",
-  "page.leadClosed":
-    "Ещё {count} {unit} прошлых снимков — на вкладке «Закрытые»; они не входят в счётчики рынка.",
-  "page.leadExternal":
-    "И {count} {unit} второго источника ({source}) — отдельной вкладкой.",
+    "Снимок hh.ru {date}: {count} {unit} продуктовой и дата-аналитики. Это те же объявления, что на карте и в аналитике, только разложенные по группам — роль, опыт, формат, вилка и свежесть.",
 
   "tabs.label": "Разделы вакансий",
   "tab.board": "Доска",
@@ -49,7 +49,7 @@ const ru = {
 
   "board.heading": "Доска вакансий",
   "board.lead":
-    "Колонки — группы, карточки — объявления. Группировка и сортировка меняют раскладку, а не состав: подпись колонки считает вакансии в ней, поиск сужает доску, ничего не удаляя из страницы.",
+    "Колонки — группы, карточки — объявления, и каждая карточка ведёт на страницу вакансии. Группировка и сортировка меняют раскладку, а не состав: подпись колонки считает вакансии в ней, поиск сужает доску, ничего не удаляя из страницы.",
   "board.empty": "ничего не нашлось",
 
   "fresh.heading": "Свежие вакансии",
@@ -119,11 +119,7 @@ const en: Record<keyof typeof ru, string> = {
 
   "page.heading": "Jobs",
   "page.lead":
-    "{count} {unit} from the hh.ru snapshot of {date}. These are the same postings as on the map and in the analysis, but laid out by group: role, experience, format, salary range and freshness. Every card leads to the job page.",
-  "page.leadClosed":
-    "Another {count} {unit} from past snapshots sit on the “Closed” tab; they are not part of the market counters.",
-  "page.leadExternal":
-    "And {count} {unit} from the second source ({source}) sit on a tab of their own.",
+    "hh.ru snapshot of {date}: {count} {unit} in the Russian product and data analytics market. These are the same postings as on the map and in the analysis, only laid out by group — role, experience, format, salary range and freshness.",
 
   "tabs.label": "Job sections",
   "tab.board": "Board",
@@ -141,7 +137,7 @@ const en: Record<keyof typeof ru, string> = {
 
   "board.heading": "Job board",
   "board.lead":
-    "Columns are groups, cards are postings. Grouping and sorting change the layout, not the contents: a column label counts the jobs inside it, and search narrows the board without removing anything from the page.",
+    "Columns are groups, cards are postings, and every card leads to the job page. Grouping and sorting change the layout, not the contents: a column label counts the jobs inside it, and search narrows the board without removing anything from the page.",
   "board.empty": "nothing found",
 
   "fresh.heading": "Fresh jobs",

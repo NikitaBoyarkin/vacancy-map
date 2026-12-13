@@ -29,6 +29,12 @@ BUN = str(Path.home() / ".bun" / "bin" / "bun")
 # Scrapy нет в системном Python: краулер живёт в эфемерном окружении `uv --with`.
 UV = str(Path.home() / ".local" / "bin" / "uv")
 MIN_PAGES = 5
+# Один повтор канонического сбора: 09.12 cron упал на DNS, и день пропал целиком
+# (`status.json`: 0 страниц, каталоги 10–12.12 не появились). Сетевой отказ
+# длится минуты, поэтому повтор — дешевле, чем сутки без свежего снимка.
+# `collect.py` без `--fresh` докачивает только недостающие страницы, так что
+# повтор после частичного провала не перекачивает уже сохранённое.
+COLLECT_RETRY_DELAY = 120
 # Больше этого — это не «пара новых вакансий», а первый прогон или смена запроса.
 # Такой краул (сотни карточек) запускается руками, а не ночью втихую.
 MAX_DESCRIPTIONS_PER_RUN = 200
@@ -72,6 +78,30 @@ def pages_collected():
     удачного лид-среза."""
     snapshot = ROOT / "data" / "snapshots" / datetime.now().strftime("%Y-%m-%d") / "raw"
     return len(list(snapshot.glob("p*.json"))) if snapshot.exists() else 0
+
+
+def collect_market():
+    """Канонический сбор с одним повтором.
+
+    Повод — 09.12: `urlopen error [Errno 8] nodename nor servname` в 09:40,
+    ноль страниц, и сайт пять дней показывал снимок 08.12. Повторяем и упавший
+    прогон, и «слишком мало страниц»: и то и другое — сеть, а не рынок.
+    """
+    attempt = [sys.executable, "data/collect.py", "--pages", "18"]
+    for number in (1, 2):
+        try:
+            run(attempt)
+        except RuntimeError as error:
+            log(f"сбор не прошёл ({error})")
+        pages = pages_collected()
+        if pages >= MIN_PAGES:
+            return pages
+        if number == 1:
+            log(
+                f"страниц {pages} из минимум {MIN_PAGES} — повтор через {COLLECT_RETRY_DELAY} с"
+            )
+            time.sleep(COLLECT_RETRY_DELAY)
+    return pages_collected()
 
 
 def pending_descriptions():
@@ -194,8 +224,7 @@ def main():
     status = {"started": stamp(), "ok": False, "steps": []}
 
     try:
-        run([sys.executable, "data/collect.py", "--pages", "18"])
-        pages = pages_collected()
+        pages = collect_market()
         status["steps"].append({"step": "collect", "pages": pages})
         if pages < MIN_PAGES:
             raise RuntimeError(
@@ -233,6 +262,10 @@ def main():
         # в файл для сборки они попадают здесь, иначе `src/data/contacts.json`
         # расходится с `data/contacts/raw/`.
         run([sys.executable, "scripts/build_contacts.py"])
+        # Блок цифр README генерируется из stats.json: без этого шага он отстаёт
+        # на один снимок, и `tests/test_readme_stats.py` краснеет — так и было
+        # до 13.12, пока блок не поправили руками.
+        run([sys.executable, "scripts/readme_stats.py"])
         status["steps"].append({"step": "data"})
 
         # Описания новых вакансий — до сборки: `prebuild` вставит блоки в заметки,
@@ -263,6 +296,7 @@ def main():
                 "public/assets",
                 "src/content/vacancies",
                 "src/data",
+                "README.md",
             ]
         )
         staged = run([GIT, "diff", "--cached", "--name-only"]).stdout.strip()

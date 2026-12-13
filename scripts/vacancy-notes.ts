@@ -94,8 +94,9 @@ const MONTHS = [
 ];
 const nf = new Intl.NumberFormat("ru-RU");
 
-/** Half-even, как Python `round()` в `data/eda.py`: иначе `Math.round(148312.5)`
- *  даёт 148 313 ₽ на страницах вакансий против 148 312 ₽ везде остальном. */
+/** Half-even, как Python `round()` в `data/eda.py`: страница вакансии и
+ *  остальной сайт обязаны округлять одинаково, иначе одно и то же число
+ *  отличается на рубль в зависимости от того, где читатель его увидел. */
 function roundHalfEven(value: number): number {
   const floor = Math.floor(value);
   const diff = value - floor;
@@ -105,27 +106,10 @@ function roundHalfEven(value: number): number {
 }
 
 const money = (v: number | null) => (v == null ? "—" : `${nf.format(roundHalfEven(v))}\u00a0₽`);
-const pct = (part: number, whole: number) => Math.round((100 * part) / whole);
-
-/** Русская форма при слове «вакансия»: 402 вакансии, 48 вакансий, 579 вакансий. */
-function vacancies(n: number): string {
-  const tail = n % 100;
-  if (tail >= 11 && tail <= 14) return "вакансий";
-  const last = n % 10;
-  if (last === 1) return "вакансия";
-  return last >= 2 && last <= 4 ? "вакансии" : "вакансий";
-}
 
 function ruDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   return `${d} ${MONTHS[m - 1]} ${y}`;
-}
-
-function median(values: number[]): number | null {
-  if (!values.length) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const half = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[half] : roundHalfEven((sorted[half - 1] + sorted[half]) / 2);
 }
 
 /**
@@ -269,106 +253,39 @@ function extractDescriptionBlock(text: string): string | null {
   return text.slice(start, end + DESCRIPTION_END.length);
 }
 
-/** Один проход по снимку вместо четырёх `filter` на каждую вакансию:
- *  тело каждой заметки спрашивает медианы своего города, роли и опыта, и раньше
- *  каждый такой вопрос перебирал весь массив — квадратичное число сравнений на сборку. */
-function snapshotIndex(rows: Row[]) {
-  const rub = rows.filter((r) => r.mid && r.currency === "RUR").map((r) => r.mid as number);
-  const group = (key: (r: Row) => string) => {
-    const counts = new Map<string, number>();
-    const rubCounts = new Map<string, number>();
-    const values = new Map<string, number[]>();
-    for (const r of rows) {
-      const k = key(r);
-      counts.set(k, (counts.get(k) ?? 0) + 1);
-      if (r.mid && r.currency === "RUR") {
-        rubCounts.set(k, (rubCounts.get(k) ?? 0) + 1);
-        const list = values.get(k);
-        if (list) list.push(r.mid);
-        else values.set(k, [r.mid]);
-      }
-    }
-    const medians = new Map<string, number | null>();
-    for (const [k, list] of values) medians.set(k, list.length >= 3 ? median(list) : null);
-    return { counts, rubCounts, medians };
-  };
-  return {
-    total: rows.length,
-    rub,
-    market: median(rub),
-    city: group((r) => r.city),
-    role: group((r) => r.role),
-    exp: group((r) => r.experience),
-  };
-}
-
-type Snapshot = ReturnType<typeof snapshotIndex>;
-
-function body(row: Row, snap: Snapshot): string {
-  const rows = { length: snap.total };
-  const rub = snap.rub;
-  const marketMedian = snap.market;
-  const city = { length: snap.city.counts.get(row.city) ?? 0 };
-  const cityMedian = snap.city.medians.get(row.city) ?? null;
-  const roleRows = { length: snap.role.counts.get(row.role) ?? 0 };
-  const roleMedian = snap.role.medians.get(row.role) ?? null;
-  const expRows = { length: snap.exp.counts.get(row.experience) ?? 0 };
-  const expMedian = snap.exp.medians.get(row.experience) ?? null;
-
+function body(row: Row): string {
   const lines: string[] = [""];
-  lines.push("## Контекст снимка", "");
-  lines.push(
-    `Снимок ${ruDate(row.snapshot)}: ${nf.format(rows.length)} ${vacancies(rows.length)} рынка, вилку указывают ` +
-      `${nf.format(rub.length)} (${pct(rub.length, rows.length)}%), медиана по ним ${money(marketMedian)}.`,
-    "",
-  );
+  const tax = row.gross === true ? ", до вычета налогов" : row.gross === false ? ", на руки" : "";
 
-  const cityRubCount = snap.city.rubCounts.get(row.city) ?? 0;
-  lines.push("### Город", "");
-  lines.push(
-    `${row.city} — ${nf.format(city.length)} ${vacancies(city.length)} ` +
-      `(${pct(city.length, rows.length)}% снимка), из них с рублёвой вилкой ${nf.format(cityRubCount)}` +
-      (cityMedian ? `, медиана ${money(cityMedian)}.` : `. Медиана не считается: вилок меньше трёх — это шум.`),
-    "",
-  );
-
-  lines.push("### Роль и опыт", "");
-  lines.push(
-    `Роль «${row.role}»: ${nf.format(roleRows.length)} ${vacancies(roleRows.length)}, ` +
-      (roleMedian ? `медиана ${money(roleMedian)}. ` : `медиана не считается: вилок меньше трёх. `) +
-      `Опыт «${row.experience}»: ${nf.format(expRows.length)} ${vacancies(expRows.length)}, ` +
-      (expMedian ? `медиана ${money(expMedian)}.` : `медиана не считается: вилок меньше трёх.`),
-    "",
-  );
-
-  lines.push("### Вилка", "");
-  if (!row.mid) {
+  lines.push("## Вилка", "");
+  if (row.currency && row.currency !== "RUR") {
+    // Свои числа вакансии (from/to и валюта) не устаревают: они из объявления.
+    // Числа рынка — устаревают, поэтому их тут нет: медианы живут в `/eda/`.
+    const parts: string[] = [];
+    if (row.salaryFrom && row.salaryTo) parts.push(`от ${nf.format(row.salaryFrom)} до ${nf.format(row.salaryTo)}`);
+    else if (row.salaryFrom) parts.push(`от ${nf.format(row.salaryFrom)}`);
+    else if (row.salaryTo) parts.push(`до ${nf.format(row.salaryTo)}`);
     lines.push(
-      `Вилку не указали. Вилки нет у ${nf.format(rows.length - rub.length)} из ${nf.format(rows.length)} — ` +
-        `медианы считаются по остатку, и этот остаток смещён: ` +
-        `компании, которые вилку открывают, обычно называют нижнюю границу осторожно.`,
+      `Вилка ${parts.join(" ")} ${row.currency}${tax}. В рублёвые медианы снимка не входит: ` +
+        `курс на дату снимка не фиксируется, пересчёта нет.`,
     );
-  } else if (row.currency !== "RUR") {
-    lines.push(
-      `Вилка в ${row.currency}, ${nf.format(Math.round(row.mid))} ${row.currency} — в медианы снимка ` +
-        `не входит, они считаются по рублёвым.`,
-    );
+  } else if (!row.mid) {
+    lines.push("Вилку не указали.");
   } else {
     const parts: string[] = [];
     if (row.salaryFrom && row.salaryTo) parts.push(`от ${money(row.salaryFrom)} до ${money(row.salaryTo)}`);
     else if (row.salaryFrom) parts.push(`от ${money(row.salaryFrom)}`);
     else if (row.salaryTo) parts.push(`до ${money(row.salaryTo)}`);
-    const tax = row.gross === true ? ", до вычета налогов" : row.gross === false ? ", на руки" : "";
-    const mid = row.mid;
-    const rank = Math.round((100 * rub.filter((v) => v <= mid).length) / rub.length);
-    lines.push(
-      `Вилка ${parts.join(" ")}${tax}. Середина ${money(mid)} — ${rank}-й процентиль по ` +
-        `${nf.format(rub.length)} рублёвым вилкам снимка` +
-        (cityMedian ? `, медиана города ${money(cityMedian)}` : "") +
-        (marketMedian ? `, медиана рынка ${money(marketMedian)}.` : "."),
-    );
+    lines.push(`Вилка ${parts.join(" ")}${tax}.`);
   }
-  lines.push("", "## Провенанс", "");
+
+  lines.push("", "## Рынок", "");
+  lines.push(
+    "Медианы по городу, роли и опыту меняются с каждым снимком, поэтому живут в разделе " +
+      "«Аналитика», а не в тексте заметки.",
+    "",
+  );
+  lines.push("## Провенанс", "");
   lines.push(
     `Название, компания, город, формат работы, вилка и дата публикации — hh.ru, ` +
       `страница поиска, снимок ${ruDate(row.snapshot)}. Оригинал: <${row.url}>.`,
@@ -393,7 +310,8 @@ function main(): void {
   const rebuild = process.argv.includes("--rebuild");
   const { rows, snapshot } = loadRows();
   // Один индекс на сборку: тела всех заметок читают его, а не пересчитывают.
-  const index = snapshotIndex(rows);
+  // Один индекс на сборку больше не нужен: тело заметки описывает свою
+  // вакансию, а не срез рынка (медианы живут в `/eda/`).
   // Описания — тоже один раз на сборку: 723 записи в одном JSON.
   const descriptions = loadDescriptions(snapshot);
   mkdirSync(NOTES, { recursive: true });
@@ -449,7 +367,7 @@ function main(): void {
     const had = existsSync(file);
     const block = descriptions.size ? descriptionBlock(row, descriptions.get(row.id)) : undefined;
     if (!had || rebuild) {
-      writeFileSync(file, fm + withDescription(body(row, index), block));
+      writeFileSync(file, fm + withDescription(body(row), block));
       if (had) updated += 1;
       else created += 1;
       continue;

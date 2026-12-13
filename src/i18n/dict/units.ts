@@ -49,6 +49,10 @@ const ru = {
   "unit.postings.one": "объявление",
   "unit.postings.few": "объявления",
   "unit.postings.many": "объявлений",
+
+  "unit.days.one": "день",
+  "unit.days.few": "дня",
+  "unit.days.many": "дней",
 } as const;
 
 const en: Record<keyof typeof ru, string> = {
@@ -91,6 +95,10 @@ const en: Record<keyof typeof ru, string> = {
   "unit.postings.one": "posting",
   "unit.postings.few": "postings",
   "unit.postings.many": "postings",
+
+  "unit.days.one": "day",
+  "unit.days.few": "days",
+  "unit.days.many": "days",
 };
 
 export const units = { ru, en };

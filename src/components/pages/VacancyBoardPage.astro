@@ -124,13 +124,20 @@ const closed = (archive?.items ?? []).map((item) => ({
   firstSeen: snapshotDate(lang, item.first_seen),
 }));
 
-/** Вкладки: `id` совпадает с id панели, порядок — порядок чтения. */
+/** Вкладки: `id` совпадает с id панели, порядок — порядок чтения.
+ *  Число на вкладке — её собственный срез: «Закрытые · 360» отвечает на вопрос
+ *  «сколько там» там, где читатель этот вопрос задаёт, и не заставляет лид
+ *  страницы пересказывать счётчики чужих разделов. */
 const TABS = [
   { id: "board", label: t("tab.board") },
-  { id: "fresh", label: t("tab.fresh") },
-  { id: "no-salary", label: t("tab.noSalary") },
-  ...(external ? [{ id: "external", label: t("tab.external") }] : []),
-  ...(closed.length > 0 ? [{ id: "closed", label: t("tab.closed") }] : []),
+  { id: "fresh", label: t("tab.fresh"), count: fresh.length },
+  { id: "no-salary", label: t("tab.noSalary"), count: noSalary.length },
+  ...(external
+    ? [{ id: "external", label: t("tab.external"), count: external.items.length }]
+    : []),
+  ...(closed.length > 0
+    ? [{ id: "closed", label: t("tab.closed"), count: closed.length }]
+    : []),
 ];
 
 const title = t("meta.title");
@@ -154,24 +161,9 @@ const description =
       })
     : "");
 
-/** Хвосты вводного абзаца: архив и второй источник — по наличию данных. */
-const leadTail = [
-  closed.length > 0
-    ? t("page.leadClosed", {
-        count: closed.length,
-        unit: plural(lang, closed.length, units, "unit.closedVacancies"),
-      })
-    : "",
-  external
-    ? t("page.leadExternal", {
-        count: external.items.length,
-        unit: plural(lang, external.items.length, units, "unit.vacancies"),
-        source: external.source,
-      })
-    : "",
-]
-  .filter(Boolean)
-  .join(" ");
+/** Хвостов у лида больше нет: «сколько закрытых» и «сколько со второго
+ *  источника» стоят счётчиком на самих вкладках (`TABS`), а «это не рынок» —
+ *  в лидах этих вкладок (`closed.lead`, `external.lead`). */
 
 /** «Без вилки»: вторая половина абзаца — про валютные вилки, если они есть. */
 const noSalaryText =
@@ -210,7 +202,7 @@ const jsonLd = collectionPage({
   <main id="main" class="page page--wide vacancy-index">
     <a class="page-back" href={href(lang, "")}>{t("link.toMap")}</a>
     <h1>{t("page.heading")}</h1>
-    <p class="page-lead">{leadTail ? `${lead} ${leadTail}` : lead}</p>
+    <p class="page-lead">{lead}</p>
 
     <p class="company-links">
       <a href={href(lang, "eda/")}>{t("link.marketAnalysis")}</a>
@@ -266,7 +258,7 @@ const jsonLd = collectionPage({
       <div class="section-panel" id="board" data-tab-panel="board">
         <section>
           <h2>{t("board.heading")}</h2>
-          <p>{t("board.lead")}</p>
+          <p class="board-lead">{t("board.lead")}</p>
           <div
             class="board-cols vacancy-board"
             id="vacancy-board"

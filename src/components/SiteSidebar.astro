@@ -141,7 +141,19 @@ const ICONS: Record<string, string> = {
   {/* Подпись называет, о каком рынке это меню: разделы одни и те же, а снимок
       меняется, и «какой это день» — честная часть оглавления. */}
   <p class="site-sidebar-foot">
-    {t("sidebar.snapshot", { date: snapshotDate(lang, snapshot.generated) })}<br />
+    {t("sidebar.snapshot", { date: snapshotDate(lang, snapshot.generated) })}
+    {/* Возраст снимка считает браузер, а не сборка: если cron пропустит день,
+        страница не пересоберётся, и «сегодня», вычисленное на сборке, соврёт
+        ровно на длину пропуска — 09–12.12 сайт показывал снимок 08.12 и молчал.
+        Пока скрипт не сработал, строки нет (`hidden`): врать «сегодня» нельзя. */}
+    <span
+      class="snapshot-age"
+      id="snapshot-age"
+      data-snapshot={snapshot.generated}
+      data-ago={t("sidebar.ago")}
+      data-today={t("sidebar.today")}
+      data-stale={t("sidebar.stale")}
+      hidden></span><br />
     {snapshot.total} {plural(lang, snapshot.total, units, "unit.vacancies")} · {snapshot.cities}{" "}
     {plural(lang, snapshot.cities, units, "unit.cities")}
   </p>
@@ -153,4 +165,5 @@ const ICONS: Record<string, string> = {
 
 <script>
   import "../scripts/sidebar.ts";
+  import "../scripts/snapshot-age.ts";
 </script>

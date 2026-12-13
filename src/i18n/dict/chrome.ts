@@ -39,6 +39,9 @@ const ru = {
   "sidebar.title": "Разделы",
   "sidebar.close": "Закрыть меню",
   "sidebar.snapshot": "Снимок hh.ru, {date}",
+  "sidebar.ago": "назад",
+  "sidebar.today": "снят сегодня",
+  "sidebar.stale": "снимок устарел: сборка не проходит",
   "sidebar.scrim": "Закрыть меню",
 
   "lang.switch": "Язык сайта",
@@ -95,6 +98,9 @@ const en: Record<keyof typeof ru, string> = {
   "sidebar.title": "Sections",
   "sidebar.close": "Close menu",
   "sidebar.snapshot": "hh.ru snapshot, {date}",
+  "sidebar.ago": "ago",
+  "sidebar.today": "taken today",
+  "sidebar.stale": "snapshot is stale: the build is not running",
   "sidebar.scrim": "Close menu",
 
   "lang.switch": "Site language",

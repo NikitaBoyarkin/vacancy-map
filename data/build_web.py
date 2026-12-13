@@ -260,7 +260,16 @@ def gross_mid(item):
     """hh помечает gross=True (до НДФЛ) или False (на руки). Мешать их в одной
     медиане — занижать рынок на 13%: 77 из 123 вилок в текущем снимке — net.
     Приводим к gross; исходные from/to остаются как в объявлении.
+
+    Валюта не пересчитывается, поэтому у не-рублёвой вилки `mid` нет вовсе:
+    EUR 5 085 в рублёвой шкале — это «5 085 ₽» на карте, то есть враньё о
+    зарплате. Строка остаётся в каталоге с исходными `salary_from`/`salary_to`
+    и `currency`; агрегаты её и раньше отбрасывали фильтром `RUR`, но теперь
+    это гарантирует сборка, а не внимательность читателя.
     """
+    currency = (item.get("currency") or "").upper()
+    if currency and currency != "RUR":
+        return None
     value = midpoint(item)
     if value and item.get("gross") is False:
         return round(value * 1.13)
