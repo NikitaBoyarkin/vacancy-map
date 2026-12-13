@@ -542,11 +542,331 @@
   font-weight: 600;
 }
 
-/* Инструменты доски в левой колонке разделов: три поля и счётчик. */
+/* Шапка доски: заголовок и лид слева, инструменты — в правом верхнем углу
+   панели. Вкладки остаются в левой колонке разделов, а настраиваемые оси
+   переезжают к тому, что они меняют. */
+.board-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.board-head-text {
+  min-width: 0;
+}
+
+/* Инструменты доски: вид, три поля и счётчик одной компактной строкой. */
 .vacancy-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  min-width: 0;
+}
+
+/* Узкий экран: колонка текста становится тесной, поэтому шапка складывается,
+   а инструменты выравниваются по левому краю доски. */
+@media (max-width: 1280px) {
+  .board-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .vacancy-tools {
+    justify-content: flex-start;
+  }
+}
+
+/* Переключатель вида. `aria-pressed` — единственный источник активного
+   состояния; заливка только следует за ним, чтобы кнопка и скринридер не
+   расходились. */
+.view-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--background-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.view-btn {
+  padding: 0.3rem 0.55rem;
+  font: inherit;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+
+.view-btn:hover {
+  color: var(--text-normal);
+  background: var(--interactive-hover);
+}
+
+.view-btn:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: -2px;
+}
+
+.view-btn[aria-pressed="true"] {
+  color: var(--accent-ink);
+  background: var(--data-cool);
+}
+
+/* Список: компактные строки «маркер · заголовок · бейджи», а не карточки
+   на всю ширину — этим он отличается от вида «Карточки». */
+.vacancy-view-list {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.vacancy-view-list .list-group {
   display: grid;
   gap: var(--space-3);
   min-width: 0;
+}
+
+.vacancy-view-list .vacancy-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.vacancy-view-list .vacancy-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) 0;
+  line-height: 1.4;
+}
+
+.vacancy-view-list .vacancy-list > li::before {
+  content: "•";
+  flex: none;
+  color: var(--text-accent);
+  font-size: 0.9rem;
+}
+
+/* Внутри строки от карточки остаётся только ссылка-заголовок: вилка и мета
+   переехали в бейджи рядом, но узел не меняется — таблица читает его подписи. */
+.vacancy-view-list .vacancy-card {
+  display: inline;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.vacancy-view-list .vacancy-card .vacancy-salary,
+.vacancy-view-list .vacancy-card .vacancy-meta,
+.vacancy-view-list .vacancy-card .vacancy-source {
+  display: none;
+}
+
+.vacancy-list-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.vacancy-list-badge {
+  padding: 0 6px;
+  font-size: 0.7rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+  background: var(--background-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+}
+
+.vacancy-list-badge--salary {
+  color: var(--text-accent);
+}
+
+.vacancy-list-badge--salary.is-missing {
+  color: var(--text-muted);
+}
+
+/* Телефон: роль и опыт уже есть в подсказке поиска и в карточке, а в списке
+   они занимают вторую строку бейджей — оставляем вилку, компанию и город. */
+@media (max-width: 760px) {
+  .vacancy-list-badge--role,
+  .vacancy-list-badge--exp {
+    display: none;
+  }
+}
+
+/* Вкладки групп во всех трёх видах. Свои data-атрибуты не совпадают с
+   внешними вкладками разделов, поэтому обе навигации работают независимо. */
+.board-group-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.board-group-tab {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.board-group-tab:hover {
+  color: var(--text-normal);
+  background: var(--interactive-hover);
+}
+
+.board-group-tab:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: -2px;
+}
+
+.board-group-tab[aria-selected="true"] {
+  color: var(--text-normal);
+  border-bottom-color: var(--text-accent);
+}
+
+.board-group-tab .board-col-count {
+  font-size: 0.72rem;
+}
+
+/* Панель таблицы/списка занимает всю ширину доски, а не одну колонку
+   `.board-cols`: вкладки и строки считаются как единая таблица. */
+#vacancy-board[data-view="table"] > *,
+#vacancy-board[data-view="list"] > *,
+#vacancy-board[data-view="cards"] > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.vacancy-table-view {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Карточки: вкладки по группам, внутри активной — все карточки на всю ширину. */
+.vacancy-cards-view {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.vacancy-card-stack {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.vacancy-card-stack .vacancy-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.vacancy-card-stack .vacancy-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.vacancy-card-stack .vacancy-title {
+  font-size: 1rem;
+}
+
+.vacancy-card-stack .vacancy-meta {
+  font-size: 0.82rem;
+}
+
+/* Таблица: карточка остаётся ссылкой в первой ячейке, остальные ячейки —
+   её же видимые подписи, поэтому update фильтра не пересобирает данные. */
+.vacancy-table-wrap {
+  overflow-x: auto;
+}
+
+.vacancy-table {
+  width: 100%;
+  min-width: 44rem;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.vacancy-table th,
+.vacancy-table td {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.vacancy-table thead th {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--background-secondary);
+  border-bottom-color: var(--border-active);
+}
+
+.vacancy-table td:nth-child(2),
+.vacancy-table td:nth-child(4) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.vacancy-table-title .vacancy-card {
+  display: inline;
+  padding: 0;
+  font-weight: 600;
+  background: none;
+  border: 0;
+}
+
+.vacancy-table-title .vacancy-card:hover {
+  color: var(--text-accent);
+  box-shadow: none;
+}
+
+/* В таблице вилка и мета видны в своих ячейках: внутри ссылки их прячем,
+   иначе каждая строка печатает одно и то же дважды. */
+.vacancy-table-title .vacancy-card .vacancy-salary,
+.vacancy-table-title .vacancy-card .vacancy-meta,
+.vacancy-table-title .vacancy-card .vacancy-source {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-btn {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .view-btn[aria-pressed="true"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
 }
 
 .vacancy-card {
@@ -656,6 +976,15 @@
 
   .vacancy-board .board-col-body {
     overflow: visible;
+  }
+
+  /* Вкладки групп — экранная навигация: на бумаге нужны все группы. */
+  .board-group-tabs {
+    display: none;
+  }
+
+  [data-group-panel][hidden] {
+    display: block !important;
   }
 }
 

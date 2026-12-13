@@ -47,6 +47,18 @@ const ru = {
   "tools.searchLabel": "Поиск по названию, компании или городу",
   "tools.count": "{shown} из {total}",
 
+  // Вид доски — переключатель раскладки, а не ещё один разрез данных: все три
+  // вида показывают те же карточки, поэтому строки счётчика не меняются.
+  "view.label": "Вид доски",
+  "groups.tabs.label": "Разделы доски",
+  "view.table": "Таблица",
+  "view.cards": "Карточки",
+  "view.list": "Список",
+  "table.col.title": "Вакансия",
+  "table.col.salary": "Вилка",
+  "table.col.details": "Компания · город · роль · опыт",
+  "table.col.published": "Опубликована",
+
   "board.heading": "Доска вакансий",
   "board.lead":
     "Колонки — группы, карточки — объявления, и каждая карточка ведёт на страницу вакансии. Группировка и сортировка меняют раскладку, а не состав: подпись колонки считает вакансии в ней, поиск сужает доску, ничего не удаляя из страницы.",
@@ -134,6 +146,16 @@ const en: Record<keyof typeof ru, string> = {
   "tools.searchPlaceholder": "Title, company",
   "tools.searchLabel": "Search by title, company or city",
   "tools.count": "{shown} of {total}",
+
+  "view.label": "Board view",
+  "groups.tabs.label": "Board sections",
+  "view.table": "Table",
+  "view.cards": "Cards",
+  "view.list": "List",
+  "table.col.title": "Job",
+  "table.col.salary": "Salary range",
+  "table.col.details": "Company · city · role · experience",
+  "table.col.published": "Published",
 
   "board.heading": "Job board",
   "board.lead":

@@ -37,6 +37,7 @@ import {
   stats,
 } from "../../lib/site";
 import {
+  DEFAULT_VACANCY_VIEW,
   FRESH_DAYS,
   boardCountLabel,
   compareVacancies,
@@ -45,6 +46,7 @@ import {
   vacancyBoard,
   vacancyGroups,
   vacancySorts,
+  vacancyViews,
   type VacancyGroupKey,
   type VacancyItem,
   type VacancySortKey,
@@ -211,59 +213,82 @@ const jsonLd = collectionPage({
     </p>
 
     <SectionTabs label={t("tabs.label")} items={TABS} sticky={false}>
-      {/* Инструменты доски — рядом с вкладками, как фильтры графа: их видит
-          только раздел «Доска», остальные панели — готовые срезы. */}
-      <Fragment slot="side">
-        <div class="vacancy-tools" data-tab-extra="board">
-          <label class="board-field">
-            <span>{t("tools.group")}</span>
-            <select id="vacancy-group">
-              {
-                vacancyGroups(lang).map((option) => (
-                  <option value={option.value} selected={option.value === DEFAULT_GROUP}>
-                    {option.label}
-                  </option>
-                ))
-              }
-            </select>
-          </label>
-          <label class="board-field">
-            <span>{t("tools.sort")}</span>
-            <select id="vacancy-sort">
-              {
-                vacancySorts(lang).map((option) => (
-                  <option value={option.value} selected={option.value === DEFAULT_SORT}>
-                    {option.label}
-                  </option>
-                ))
-              }
-            </select>
-          </label>
-          <label class="board-field">
-            <span>{t("tools.search")}</span>
-            <input
-              id="vacancy-filter"
-              type="search"
-              placeholder={t("tools.searchPlaceholder")}
-              aria-label={t("tools.searchLabel")}
-              autocomplete="off"
-            />
-          </label>
-          <span class="index-count" id="vacancy-count" aria-live="polite">
-            {t("tools.count", { shown: total, total })}
-          </span>
-        </div>
-      </Fragment>
-
       <div class="section-panel" id="board" data-tab-panel="board">
         <section>
-          <h2>{t("board.heading")}</h2>
-          <p class="board-lead">{t("board.lead")}</p>
+          {/* Заголовок слева, инструменты — в правом верхнем углу панели.
+              `data-tab-extra` по-прежнему прячет их на других вкладках:
+              «Свежие» и «Без вилки» — готовые срезы, а не настраиваемая доска. */}
+          <div class="board-head">
+            <div class="board-head-text">
+              <h2>{t("board.heading")}</h2>
+              <p class="board-lead">{t("board.lead")}</p>
+            </div>
+            <div class="vacancy-tools index-tools" data-tab-extra="board">
+              {/* Вид — тоже инструмент доски: три кнопки меняют раскладку тех же
+                  карточек, не состав выборки. Без JS остаётся серверный вид
+                  «карточки», и весь контент уже лежит в HTML. */}
+              <div class="board-field">
+                <span id="vacancy-view-label">{t("view.label")}</span>
+                <div class="view-switch" id="vacancy-view" role="group" aria-labelledby="vacancy-view-label">
+                  {
+                    vacancyViews(lang).map((view) => (
+                      <button
+                        type="button"
+                        class="view-btn"
+                        data-view={view.value}
+                        aria-pressed={view.value === DEFAULT_VACANCY_VIEW}
+                      >
+                        {view.label}
+                      </button>
+                    ))
+                  }
+                </div>
+              </div>
+              <label class="board-field">
+                <span>{t("tools.group")}</span>
+                <select id="vacancy-group">
+                  {
+                    vacancyGroups(lang).map((option) => (
+                      <option value={option.value} selected={option.value === DEFAULT_GROUP}>
+                        {option.label}
+                      </option>
+                    ))
+                  }
+                </select>
+              </label>
+              <label class="board-field">
+                <span>{t("tools.sort")}</span>
+                <select id="vacancy-sort">
+                  {
+                    vacancySorts(lang).map((option) => (
+                      <option value={option.value} selected={option.value === DEFAULT_SORT}>
+                        {option.label}
+                      </option>
+                    ))
+                  }
+                </select>
+              </label>
+              <label class="board-field">
+                <span>{t("tools.search")}</span>
+                <input
+                  id="vacancy-filter"
+                  type="search"
+                  placeholder={t("tools.searchPlaceholder")}
+                  aria-label={t("tools.searchLabel")}
+                  autocomplete="off"
+                />
+              </label>
+              <span class="index-count" id="vacancy-count" aria-live="polite">
+                {t("tools.count", { shown: total, total })}
+              </span>
+            </div>
+          </div>
           <div
             class="board-cols vacancy-board"
             id="vacancy-board"
             data-snapshot={snapshot}
             data-lang={lang}
+            data-view={DEFAULT_VACANCY_VIEW}
           >
             {
               groups.map((group) => (
@@ -421,14 +446,18 @@ const jsonLd = collectionPage({
 
 <script>
   import {
+    DEFAULT_VACANCY_VIEW,
     boardCountLabel,
     isVacancyGroup,
     isVacancySort,
+    isVacancyView,
     vacancyBoard,
     vacancySearchIndex,
+    vacancyTableColumns,
     type VacancyGroupKey,
     type VacancyItem,
     type VacancySortKey,
+    type VacancyViewKey,
   } from "../../lib/vacancy-board";
   import { rank } from "../../lib/search";
   import { isLang, type Lang } from "../../i18n/lang";
@@ -441,12 +470,23 @@ const jsonLd = collectionPage({
   const input = document.querySelector<HTMLInputElement>("#vacancy-filter");
   const count = document.querySelector<HTMLElement>("#vacancy-count");
   const empty = document.querySelector<HTMLElement>("#vacancy-empty");
+  const viewButtons = [...document.querySelectorAll<HTMLButtonElement>("#vacancy-view .view-btn")];
 
   if (board && groupSelect && sortSelect && input && count && empty) {
     // Язык приходит из разметки, а не угадывается по адресу: подписи колонок и
     // счётчика пересобираются здесь, и счётчик «выбрано» не должен менять предлог.
     const lang: Lang = isLang(board.dataset.lang) ? board.dataset.lang : "ru";
     const t = binder(lang, boardDict);
+
+    // Вид — состояние раскладки, а не выбор данных: `cards` совпадает с HTML,
+    // который отдаёт сервер, поэтому без JS читатель видит тот же список.
+    let view: VacancyViewKey = DEFAULT_VACANCY_VIEW;
+
+    // Вкладки групп нужны всем трём видам: в карточках внутри активной группы
+    // лежат все её карточки на всю ширину. Свои атрибуты (`data-group-*`) — не
+    // `data-tab*`: внешние вкладки разделов при совпадении отключились бы.
+    let groupTab: string | null = null;
+    const tabByKey = new Map<string, HTMLElement>();
 
     const cards = [...board.querySelectorAll<HTMLElement>(".vacancy-card")];
     const total = cards.length;
@@ -482,6 +522,52 @@ const jsonLd = collectionPage({
     // города, и делать это на каждый keystroke незачем.
     const index = vacancySearchIndex(entries);
 
+    /** Кнопки и атрибут доски — одно состояние, чтобы его нельзя было развести. */
+    const syncView = () => {
+      board.dataset.view = view;
+      for (const button of viewButtons) {
+        button.setAttribute("aria-pressed", String(button.dataset.view === view));
+      }
+    };
+
+    const activateGroupTab = (key: string) => {
+      groupTab = key;
+      for (const tab of tabByKey.values()) {
+        const active = tab.dataset.groupTab === key;
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
+      }
+      for (const panel of board.querySelectorAll<HTMLElement>("[data-group-panel]")) {
+        panel.hidden = panel.dataset.groupPanel !== key;
+      }
+    };
+
+    const createGroupTabs = (buckets: ReturnType<typeof vacancyBoard>) => {
+      const tablist = document.createElement("div");
+      tablist.className = "board-group-tabs";
+      tablist.setAttribute("role", "tablist");
+      tablist.setAttribute("aria-label", t("groups.tabs.label"));
+      tabByKey.clear();
+      buckets.forEach((bucket, index) => {
+        const tab = document.createElement("button");
+        tab.type = "button";
+        tab.className = "board-group-tab";
+        tab.id = `vg-tab-${index}`;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-controls", `vg-panel-${index}`);
+        tab.dataset.groupTab = bucket.key;
+        const label = document.createElement("span");
+        label.textContent = bucket.label;
+        const count = document.createElement("span");
+        count.className = "board-col-count";
+        count.textContent = boardCountLabel(lang, bucket.vacancies);
+        tab.append(label, count);
+        tablist.append(tab);
+        tabByKey.set(bucket.key, tab);
+      });
+      return tablist;
+    };
+
     const applyFilter = () => {
       // Тем же ранкером, что и на карте: несколько слов, синонимы городов,
       // транслит, опечатка. Подстрока по склеенной строке давала ноль на
@@ -492,53 +578,197 @@ const jsonLd = collectionPage({
         const entry = entryOfCard.get(card);
         const show = entry !== undefined && matched.has(entry);
         card.hidden = !show;
+        // В таблице и списке карточка лежит внутри строки/пункта: спрятать
+        // надо и обёртку, иначе останется пустая ячейка или маркер списка.
+        const row = card.closest("tr, li");
+        if (row) (row as HTMLElement).hidden = !show;
         if (show) visible += 1;
       }
 
-      for (const column of board.querySelectorAll<HTMLElement>(".board-col")) {
-        const shown = [...column.querySelectorAll<HTMLElement>(".vacancy-card")].filter(
+      // Группа — общий `[data-key]` во всех трёх раскладках: панель карточек,
+      // списка или таблицы. Счётчик группы и её вкладки считают одни и
+      // те же видимые карточки, поэтому после поиска не расходятся.
+      for (const group of board.querySelectorAll<HTMLElement>("[data-key]")) {
+        const shown = [...group.querySelectorAll<HTMLElement>(".vacancy-card")].filter(
           (card) => !card.hidden,
         );
-        column.hidden = shown.length === 0;
-        const label = column.querySelector<HTMLElement>(".board-col-count");
+        // Панель вкладки скрывает и активный выбор: не только пустоту.
+        const isTabPanel = group.dataset.groupPanel !== undefined;
+        group.hidden =
+          shown.length === 0 || (isTabPanel && group.dataset.groupPanel !== groupTab);
+        const label = group.querySelector<HTMLElement>(".board-col-count");
         if (label) label.textContent = boardCountLabel(lang, shown.length);
+        const tab = tabByKey.get(group.dataset.key ?? "");
+        if (tab) {
+          tab.hidden = shown.length === 0;
+          const tabCount = tab.querySelector<HTMLElement>(".board-col-count");
+          if (tabCount) tabCount.textContent = boardCountLabel(lang, shown.length);
+        }
+      }
+
+      // Поиск мог опустошить открытую группу: тогда открываем первую непустую.
+      if (groupTab && tabByKey.get(groupTab)?.hidden) {
+        const first = [...tabByKey.values()].find((tab) => !tab.hidden);
+        if (first) activateGroupTab(first.dataset.groupTab ?? "");
       }
 
       count.textContent = t("tools.count", { shown: visible, total });
       empty.hidden = visible !== 0;
     };
 
+    /**
+     * Три раскладки одного набора узлов: карточка не клонируется и не
+     * пересобирается, она переезжает в нужную обёртку. Поэтому ссылки, цифры и
+     * подписи остаются серверными, а вид можно вернуть кнопкой без перезагрузки.
+     */
     const render = () => {
       const group = groupSelect.value as VacancyGroupKey;
       const sort = sortSelect.value as VacancySortKey;
+      const buckets = vacancyBoard(entries, group, sort, snapshot, lang);
       const fragment = document.createDocumentFragment();
+      // Вкладки пересоздаются вместе с раскладкой; старые узлы фильтр не трогает.
+      tabByKey.clear();
 
-      for (const bucket of vacancyBoard(entries, group, sort, snapshot, lang)) {
-        const column = document.createElement("section");
-        column.className = "board-col";
-        column.dataset.key = bucket.key;
+      if (view === "table") {
+        // Одна таблица на группу внутри своей панели: так `role="tabpanel"`
+        // висит на обычном div, а не перебивает семантику `tbody`.
+        const wrapper = document.createElement("div");
+        wrapper.className = "vacancy-table-view";
+        wrapper.append(createGroupTabs(buckets));
 
-        const head = document.createElement("header");
-        head.className = "board-col-head";
-        const heading = document.createElement("h3");
-        heading.textContent = bucket.label;
-        const label = document.createElement("span");
-        label.className = "board-col-count";
-        label.textContent = boardCountLabel(lang, bucket.vacancies);
-        head.append(heading, label);
+        buckets.forEach((bucket, index) => {
+          const panel = document.createElement("div");
+          panel.className = "board-group-panel";
+          panel.id = `vg-panel-${index}`;
+          panel.setAttribute("role", "tabpanel");
+          panel.setAttribute("aria-labelledby", `vg-tab-${index}`);
+          panel.dataset.groupPanel = bucket.key;
+          panel.dataset.key = bucket.key;
 
-        const body = document.createElement("div");
-        body.className = "board-col-body";
-        for (const entry of bucket.items) {
-          const card = byEntry.get(entry);
-          if (card) body.append(card);
-        }
+          const wrap = document.createElement("div");
+          wrap.className = "vacancy-table-wrap";
+          const table = document.createElement("table");
+          table.className = "vacancy-table";
 
-        column.append(head, body);
-        fragment.append(column);
+          const thead = document.createElement("thead");
+          const headRow = document.createElement("tr");
+          for (const column of vacancyTableColumns(lang)) {
+            const th = document.createElement("th");
+            th.scope = "col";
+            th.dataset.col = column.id;
+            th.textContent = column.label;
+            headRow.append(th);
+          }
+          thead.append(headRow);
+          table.append(thead);
+
+          const tbody = document.createElement("tbody");
+          for (const entry of bucket.items) {
+            const card = byEntry.get(entry);
+            if (!card) continue;
+            const row = document.createElement("tr");
+            row.dataset.id = String(entry.id);
+            const titleCell = document.createElement("td");
+            titleCell.className = "vacancy-table-title";
+            titleCell.append(card);
+            const salaryCell = document.createElement("td");
+            salaryCell.textContent =
+              card.querySelector(".vacancy-salary")?.textContent?.trim() ?? "";
+            const detailsCell = document.createElement("td");
+            detailsCell.textContent = card.querySelector(".vacancy-meta")?.textContent?.trim() ?? "";
+            const publishedCell = document.createElement("td");
+            publishedCell.textContent = entry.published;
+            row.append(titleCell, salaryCell, detailsCell, publishedCell);
+            tbody.append(row);
+          }
+          table.append(tbody);
+          wrap.append(table);
+          panel.append(wrap);
+          wrapper.append(panel);
+        });
+        fragment.append(wrapper);
+      } else if (view === "list") {
+        const wrapper = document.createElement("div");
+        wrapper.className = "vacancy-view-list";
+        wrapper.append(createGroupTabs(buckets));
+
+        buckets.forEach((bucket, index) => {
+          const section = document.createElement("section");
+          section.className = "list-group";
+          section.dataset.key = bucket.key;
+          section.dataset.groupPanel = bucket.key;
+          section.id = `vg-panel-${index}`;
+          section.setAttribute("role", "tabpanel");
+          section.setAttribute("aria-labelledby", `vg-tab-${index}`);
+          const list = document.createElement("ul");
+          list.className = "vacancy-list";
+          for (const entry of bucket.items) {
+            const card = byEntry.get(entry);
+            if (!card) continue;
+            const li = document.createElement("li");
+            li.append(card);
+
+            // Список — компактная строка: сам узел карточки остаётся нетронутым
+            // (таблица читает её подписи), а бейджи строятся рядом из его текста.
+            const salary = card.querySelector(".vacancy-salary")?.textContent?.trim() ?? "";
+            const meta = (card.querySelector(".vacancy-meta")?.textContent?.trim() ?? "")
+              .split(" · ")
+              .filter(Boolean);
+            const kinds = ["company", "city", "role", "exp"];
+            const parts: { text: string; kind: string }[] = [];
+            if (salary) parts.push({ text: salary, kind: "salary" });
+            meta.forEach((text, index) =>
+              parts.push({ text, kind: kinds[index] ?? "extra" }),
+            );
+            const badges = document.createElement("span");
+            badges.className = "vacancy-list-badges";
+            const missing = card.querySelector(".vacancy-salary.is-missing");
+            for (const part of parts) {
+              const badge = document.createElement("span");
+              badge.className = `vacancy-list-badge vacancy-list-badge--${part.kind}`;
+              if (part.kind === "salary" && missing) badge.classList.add("is-missing");
+              badge.textContent = part.text;
+              badges.append(badge);
+            }
+            li.append(badges);
+            list.append(li);
+          }
+          section.append(list);
+          wrapper.append(section);
+        });
+        fragment.append(wrapper);
+      } else {
+        // Карточки: вкладки по группам, внутри активной — все её карточки в
+        // одном столбце на всю ширину. Узел карточки не клонируется.
+        const wrapper = document.createElement("div");
+        wrapper.className = "vacancy-cards-view";
+        wrapper.append(createGroupTabs(buckets));
+
+        buckets.forEach((bucket, index) => {
+          const panel = document.createElement("section");
+          panel.className = "vacancy-card-stack";
+          panel.dataset.key = bucket.key;
+          panel.dataset.groupPanel = bucket.key;
+          panel.id = `vg-panel-${index}`;
+          panel.setAttribute("role", "tabpanel");
+          panel.setAttribute("aria-labelledby", `vg-tab-${index}`);
+          for (const entry of bucket.items) {
+            const card = byEntry.get(entry);
+            if (card) panel.append(card);
+          }
+          wrapper.append(panel);
+        });
+        fragment.append(wrapper);
       }
 
       board.replaceChildren(fragment);
+      if (view === "table" || view === "list" || view === "cards") {
+        const keys = [...tabByKey.keys()];
+        // Выбор переживает смену вида и сортировки, пока группа существует;
+        // при смене группировки ключей уже нет — открываем первую.
+        activateGroupTab(groupTab && keys.includes(groupTab) ? groupTab : (keys[0] ?? ""));
+      }
+      syncView();
       applyFilter();
     };
 
@@ -555,6 +785,8 @@ const jsonLd = collectionPage({
       const filter = input.value.trim();
       if (!filter) url.searchParams.delete("f");
       else url.searchParams.set("f", filter);
+      if (view === DEFAULT_VACANCY_VIEW) url.searchParams.delete("v");
+      else url.searchParams.set("v", view);
       history.replaceState(null, "", url);
     };
 
@@ -562,8 +794,10 @@ const jsonLd = collectionPage({
     const groupParam = fromUrl("g");
     const sortParam = fromUrl("s");
     const filterParam = fromUrl("f");
+    const viewParam = fromUrl("v");
     if (isVacancyGroup(groupParam)) groupSelect.value = groupParam;
     if (isVacancySort(sortParam)) sortSelect.value = sortParam;
+    if (isVacancyView(viewParam)) view = viewParam;
 
     // Первый render приводит серверную разметку к состоянию из адреса: без
     // параметров он переставляет те же узлы в тот же порядок.
@@ -572,7 +806,7 @@ const jsonLd = collectionPage({
       input.value = filterParam;
       applyFilter();
     }
-    if (groupParam || sortParam || filterParam) syncUrl();
+    if (groupParam || sortParam || filterParam || viewParam) syncUrl();
 
     groupSelect.addEventListener("change", () => {
       render();
@@ -582,6 +816,43 @@ const jsonLd = collectionPage({
       render();
       syncUrl();
     });
+    for (const button of viewButtons) {
+      button.addEventListener("click", () => {
+        const next = button.dataset.view;
+        if (!next || !isVacancyView(next) || next === view) return;
+        view = next;
+        render();
+        syncUrl();
+      });
+    }
+    // Делегирование на доске: вкладки создаются заново при каждой перекладке,
+    // а обработчики остаются одни и не теряются вместе с узлами.
+    board.addEventListener("click", (event) => {
+      const tab = (event.target as HTMLElement).closest<HTMLElement>("[data-group-tab]");
+      if (tab) activateGroupTab(tab.dataset.groupTab ?? "");
+    });
+
+    board.addEventListener("keydown", (event) => {
+      const tab = (event.target as HTMLElement).closest<HTMLElement>("[data-group-tab]");
+      if (!tab) return;
+      const keys = [...tabByKey.entries()]
+        .filter(([, button]) => !button.hidden)
+        .map(([key]) => key);
+      const at = keys.indexOf(tab.dataset.groupTab ?? "");
+      if (at < 0) return;
+      let next = -1;
+      if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (at + 1) % keys.length;
+      else if (event.key === "ArrowLeft" || event.key === "ArrowUp")
+        next = (at - 1 + keys.length) % keys.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = keys.length - 1;
+      if (next < 0) return;
+      event.preventDefault();
+      const key = keys[next];
+      activateGroupTab(key);
+      tabByKey.get(key)?.focus();
+    });
+
     input.addEventListener("input", () => {
       applyFilter();
       syncUrl();

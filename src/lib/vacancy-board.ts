@@ -58,6 +58,16 @@ export type VacancySortKey =
   | "company";
 
 /**
+ * Вид доски: три раскладки одного и того же набора карточек. `table` и `list`
+ * не второй источник данных, а способ показать те же объявления, поэтому все
+ * три строятся из уже отрендеренных узлов и не меняют счётчики.
+ */
+export type VacancyViewKey = "table" | "cards" | "list";
+
+/** Дефолт совпадает с серверной разметкой: без JS читатель видит колонки. */
+export const DEFAULT_VACANCY_VIEW: VacancyViewKey = "cards";
+
+/**
  * Ключ словаря доски. `binder(lang, boardDict)` типизирован объединением ключей
  * русского словаря, поэтому таблица полос ниже не может сослаться на строку,
  * которой нет.
@@ -65,6 +75,21 @@ export type VacancySortKey =
 type BoardKey = keyof (typeof boardDict)["ru"] & string;
 
 type GroupRow = { value: VacancyGroupKey; key: BoardKey };
+
+/** Порядок кнопок переключателя — порядок чтения, а не алфавит. */
+const VIEW_ROWS: readonly { value: VacancyViewKey; key: BoardKey }[] = [
+  { value: "table", key: "view.table" },
+  { value: "cards", key: "view.cards" },
+  { value: "list", key: "view.list" },
+];
+
+/** Заголовки таблицы: тот же словарь, что и у кнопок, но своим ключом. */
+const TABLE_COLUMNS: readonly { id: string; key: BoardKey }[] = [
+  { id: "title", key: "table.col.title" },
+  { id: "salary", key: "table.col.salary" },
+  { id: "details", key: "table.col.details" },
+  { id: "published", key: "table.col.published" },
+];
 
 /**
  * Группировки в порядке чтения. Ключ словаря, а не подпись: подпись зависит от
@@ -110,6 +135,25 @@ export function isVacancyGroup(value: string): value is VacancyGroupKey {
 
 export function isVacancySort(value: string): value is VacancySortKey {
   return (SORT_KEYS as string[]).includes(value);
+}
+
+const VIEW_KEYS = VIEW_ROWS.map((row) => row.value);
+
+/** `?v=` из адреса проверяется, а не принимается на веру. */
+export function isVacancyView(value: string): value is VacancyViewKey {
+  return (VIEW_KEYS as string[]).includes(value);
+}
+
+/** «Таблица», «Карточки», «Список» — подписи кнопок на языке страницы. */
+export function vacancyViews(lang: Lang): { value: VacancyViewKey; label: string }[] {
+  const t = binder(lang, boardDict);
+  return VIEW_ROWS.map((row) => ({ value: row.value, label: t(row.key) }));
+}
+
+/** Подписи колонок таблицы: те же правила, что у групп и сортировок. */
+export function vacancyTableColumns(lang: Lang): { id: string; label: string }[] {
+  const t = binder(lang, boardDict);
+  return TABLE_COLUMNS.map((column) => ({ id: column.id, label: t(column.key) }));
 }
 
 /** Порядок опыта — тот же, что в выпадающем фильтре карты, а не алфавит. */

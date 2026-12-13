@@ -6,6 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import type { VacancyItem } from "../src/lib/vacancy-board";
 import {
+  DEFAULT_VACANCY_VIEW,
   ageInDays,
   boardCountLabel,
   compareVacancies,
@@ -15,10 +16,13 @@ import {
   isFresh,
   isVacancyGroup,
   isVacancySort,
+  isVacancyView,
   rubMid,
   vacancyBoard,
   vacancyGroups,
   vacancySorts,
+  vacancyTableColumns,
+  vacancyViews,
 } from "../src/lib/vacancy-board";
 
 const SNAPSHOT = "2026-12-07";
@@ -220,6 +224,46 @@ describe("поиск и подписи", () => {
  * перевод. Ключи (`role`, `salary-lt100`, `role-данные`) при этом одни на два
  * языка: по ним скрипт находит уже отрендеренные колонки.
  */
+describe("виды доски", () => {
+  test("кнопки идут в порядке table, cards, list, дефолт — cards", () => {
+    expect(vacancyViews("ru").map((view) => view.value)).toEqual(["table", "cards", "list"]);
+    expect(vacancyViews("en").map((view) => view.value)).toEqual(
+      vacancyViews("ru").map((view) => view.value),
+    );
+    expect(DEFAULT_VACANCY_VIEW).toBe("cards");
+  });
+
+  test("вид из адреса проверяется по списку, а не принимается на веру", () => {
+    for (const key of ["table", "cards", "list"]) expect(isVacancyView(key)).toBe(true);
+    expect(isVacancyView("grid")).toBe(false);
+    expect(isVacancyView("")).toBe(false);
+  });
+
+  test("подписи кнопок и колонок таблицы переведены, ключи колонок одни", () => {
+    expect(vacancyViews("ru").map((view) => view.label)).toEqual([
+      "Таблица",
+      "Карточки",
+      "Список",
+    ]);
+    expect(vacancyViews("en").map((view) => view.label)).toEqual(["Table", "Cards", "List"]);
+    expect(vacancyTableColumns("ru").map((column) => column.id)).toEqual([
+      "title",
+      "salary",
+      "details",
+      "published",
+    ]);
+    expect(vacancyTableColumns("en").map((column) => column.id)).toEqual(
+      vacancyTableColumns("ru").map((column) => column.id),
+    );
+    expect(vacancyTableColumns("en").map((column) => column.label)).toEqual([
+      "Job",
+      "Salary range",
+      "Company · city · role · experience",
+      "Published",
+    ]);
+  });
+});
+
 describe("подписи на двух языках", () => {
   const label = (
     lang: "ru" | "en",

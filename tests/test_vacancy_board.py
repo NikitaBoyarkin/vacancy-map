@@ -64,6 +64,25 @@ class VacancyBoardTest(unittest.TestCase):
     def test_default_panel_is_the_board(self):
         self.assertEqual("board", PANEL.findall(self.html)[0][1])
 
+    def test_board_tools_live_in_the_board_panel(self):
+        """Инструменты — в правом верхнем углу панели, а не в рейле вкладок.
+
+        К выравниванию по правому краю тест не придирается: он держит смысл — блок
+        меняет только доску, лежит над ней и прячется вместе с её панелью.
+        """
+        panel = self.slices.get("board", "")
+        self.assertIn(
+            'data-tab-extra="board"', panel, "инструменты уехали из панели доски"
+        )
+        self.assertIn('class="board-head"', panel, "шапка доски исчезла")
+        tools = panel.find('data-tab-extra="board"')
+        board = panel.find('id="vacancy-board"')
+        self.assertLess(tools, board, "инструменты должны быть над доской")
+        sidebar = self.html[: self.html.find('data-tab-panel="board"')]
+        self.assertNotIn(
+            'data-tab-extra="board"', sidebar, "инструменты остались в левой колонке"
+        )
+
     def test_board_holds_every_vacancy_of_the_snapshot(self):
         self.assertIn("board", self.slices, "нет панели доски")
         cards = self.slices["board"].count(CARD)
@@ -116,6 +135,61 @@ class VacancyBoardTest(unittest.TestCase):
         ):
             with self.subTest(field=field):
                 self.assertIn(field, card)
+
+
+class VacancyViewSwitchTest(unittest.TestCase):
+    """Переключатель вида — три кнопки над доской, дефолт — серверный вид.
+
+    Гейт читает собранные страницы: `section-tabs.ts` и скрипт доски молча
+    выходят при расхождении разметки, поэтому «кнопка есть в шаблоне» — не
+    доказательство. По порядку и `aria-pressed` видно, что без JS читатель
+    получит тот же вид, который отрисовал сервер.
+    """
+
+    PAGES = {
+        "ru": PAGE,
+        "en": DOCS / "en" / "vacancy" / "index.html",
+    }
+    VIEW_BUTTON = re.compile(r'<button\b[^>]*class="view-btn"[^>]*>([^<]*)</button>')
+    BOARD_TAG = re.compile(r'<[^>]*\bid="vacancy-board"[^>]*>')
+
+    @staticmethod
+    def _attr(tag: str, name: str) -> str:
+        found = re.search(rf'\b{name}="([^"]*)"', tag)
+        return found.group(1) if found else ""
+
+    def test_buttons_are_in_reading_order_and_cards_is_pressed(self):
+        expected = {
+            "ru": [("table", "Таблица"), ("cards", "Карточки"), ("list", "Список")],
+            "en": [("table", "Table"), ("cards", "Cards"), ("list", "List")],
+        }
+        for lang, path in self.PAGES.items():
+            with self.subTest(lang=lang):
+                self.assertTrue(path.exists(), f"нет собранной страницы {path}")
+                raw = path.read_text(encoding="utf-8")
+                matches = list(self.VIEW_BUTTON.finditer(raw))
+                actual = [
+                    (self._attr(match.group(0), "data-view"), match.group(1).strip())
+                    for match in matches
+                ]
+                self.assertEqual(expected[lang], actual, "кнопки вида разошлись")
+                pressed = [
+                    self._attr(match.group(0), "data-view")
+                    for match in matches
+                    if self._attr(match.group(0), "aria-pressed") == "true"
+                ]
+                self.assertEqual(["cards"], pressed, "активен не серверный вид")
+                boards = self.BOARD_TAG.findall(raw)
+                self.assertEqual(1, len(boards), "доска без атрибута вида")
+                self.assertEqual("cards", self._attr(boards[0], "data-view"))
+
+    def test_group_is_labelled(self):
+        for lang, path in self.PAGES.items():
+            with self.subTest(lang=lang):
+                raw = path.read_text(encoding="utf-8")
+                self.assertIn('id="vacancy-view"', raw)
+                self.assertIn('id="vacancy-view-label"', raw)
+                self.assertIn('aria-labelledby="vacancy-view-label"', raw)
 
 
 if __name__ == "__main__":
