@@ -6,6 +6,7 @@ import "../styles/shell.css";
 import SiteNav from "../components/SiteNav.astro";
 import SiteSidebar from "../components/SiteSidebar.astro";
 import OutboundLinks from "../components/OutboundLinks.astro";
+import DevSourcePanel from "../components/DevSourcePanel.astro";
 import { snapshotDate, stats } from "../lib/site";
 import { dataset } from "../lib/schema";
 import { canonicalUrl, href, langFromPath, type Lang } from "../i18n/lang";
@@ -254,5 +255,7 @@ const blocks = Array.isArray(jsonLd)
       import { initAnalytics } from "../scripts/analytics.ts";
       initAnalytics();
     </script>
+    {/* Плашка «какой файл это рисует» — только в `astro dev`, в сборку не попадает. */}
+    <DevSourcePanel />
   </body>
 </html>

@@ -1,0 +1,173 @@
+---
+// Dev-only: which file renders this page — one click to copy its path, one to open
+// it in Zed.
+//
+// Never shipped, and that is enforced by construction rather than by a flag: the
+// markup, the style and the script all live inside the `source &&` branch, and
+// `source` is only computed when `import.meta.env.DEV` is true — which Astro folds
+// to `false` at build time. `is:inline` is load-bearing: a plain `<script>`/`<style>`
+// is hoisted into every page's bundle regardless of the branch above it, while
+// `is:inline` is emitted exactly where it is written, so a `false` branch emits
+// nothing.
+//
+// "Only me" rides on two gates: the build gate above (a built site has no panel at
+// all) and the hostname gate in the script below — `astro dev --host` would
+// otherwise show it to anyone on the LAN.
+import { BASE_SLASH } from "../i18n/lang";
+import { sourceForPath } from "../lib/dev-source";
+
+const source = import.meta.env.DEV ? sourceForPath(Astro.url.pathname) : null;
+
+// `редктировать` goes through the dev server, not through a `zed://` link: the
+// server's `/__open-in-editor` runs whatever `LAUNCH_EDITOR` says (`zed-open` for
+// `bun run dev`), and that opens the file as a tab in the window of its own git
+// project. `zed://file…` would open a fresh single-file window every time.
+const openEndpoint = `${BASE_SLASH}__open-in-editor`;
+---
+
+{
+  source && (
+    <>
+      <div
+        class="dev-source"
+        data-dev-source
+        data-file={source.abs}
+        data-open-endpoint={openEndpoint}
+      >
+        <span class="dev-source-tag">DEV</span>
+        <code class="dev-source-path" title={source.abs}>
+          {source.rel}
+        </code>
+        <button class="dev-source-copy" type="button">
+          скопировать
+        </button>
+        <button class="dev-source-edit" type="button">
+          редактировать
+        </button>
+      </div>
+
+      {/* Bottom-left on purpose: the map's legend sits bottom-right on a desktop
+          frame and the drawer owns the whole left edge only while it is open. */}
+      <style is:inline>
+        .dev-source {
+          position: fixed;
+          inset-block-end: calc(var(--space-4) + env(safe-area-inset-bottom));
+          inset-inline-start: max(var(--space-4), env(safe-area-inset-left));
+          z-index: var(--z-panel);
+          display: flex;
+          align-items: center;
+          gap: var(--space-2);
+          max-width: min(34rem, calc(100vw - 2 * var(--space-4)));
+          padding: var(--space-2) var(--space-3);
+          border: 1px dashed var(--border-color);
+          border-radius: var(--radius-md);
+          background: var(--background-secondary);
+          font-family: var(--font-mono);
+          font-size: 0.72rem;
+          line-height: 1.3;
+        }
+        .dev-source-tag {
+          flex: none;
+          color: var(--text-accent);
+          font-weight: 600;
+          letter-spacing: 0.04em;
+        }
+        .dev-source-path {
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          font-family: inherit;
+          /* Selectable by hand too, for the case where the clipboard API is blocked. */
+          user-select: all;
+        }
+        .dev-source-copy,
+        .dev-source-edit {
+          flex: none;
+          padding: 0;
+          border: 0;
+          background: none;
+          color: var(--text-accent);
+          font: inherit;
+          cursor: pointer;
+          text-decoration: underline;
+          text-underline-offset: 2px;
+        }
+        .dev-source-copy:focus-visible,
+        .dev-source-edit:focus-visible {
+          outline: 2px solid var(--text-accent);
+          outline-offset: 2px;
+        }
+        /* Phones: the path truncates to its tail, which is the informative half. */
+        @media (max-width: 767px) {
+          .dev-source {
+            inset-inline-end: max(var(--space-4), env(safe-area-inset-right));
+          }
+        }
+      </style>
+
+      <script is:inline>
+        (() => {
+          const panel = document.querySelector('[data-dev-source]');
+          if (!panel) return;
+
+          // A dev server bound to the LAN (`--host`) must not hand this to a guest.
+          const IS_LOCAL = /^(localhost|127\.0\.0\.1|::1|\[::1\]|0\.0\.0\.0)$/.test(
+            window.location.hostname,
+          );
+          if (!IS_LOCAL) {
+            panel.remove();
+            return;
+          }
+
+          const file = panel.dataset.file || '';
+          const endpoint = panel.dataset.openEndpoint || '/__open-in-editor';
+          const copyButton = panel.querySelector('.dev-source-copy');
+          const editButton = panel.querySelector('.dev-source-edit');
+
+          const copyText = async (text) => {
+            try {
+              await navigator.clipboard.writeText(text);
+              return true;
+            } catch {
+              // The clipboard API needs a secure context and permission; localhost
+              // is secure, but a blocked prompt still lands here.
+              const area = document.createElement('textarea');
+              area.value = text;
+              area.setAttribute('readonly', '');
+              area.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+              document.body.append(area);
+              area.select();
+              const ok = document.execCommand('copy');
+              area.remove();
+              return ok;
+            }
+          };
+
+          const flash = (button, text) => {
+            button.textContent = text;
+            window.setTimeout(() => {
+              button.textContent = button === copyButton ? 'скопировать' : 'редактировать';
+            }, 1200);
+          };
+
+          copyButton.addEventListener('click', async () => {
+            flash(copyButton, (await copyText(file)) ? 'скопировано' : 'не вышло');
+          });
+
+          editButton.addEventListener('click', async () => {
+            flash(editButton, 'открываю…');
+            try {
+              const response = await fetch(`${endpoint}?file=${encodeURIComponent(file)}`);
+              flash(editButton, response.ok ? 'открыто' : 'не вышло');
+            } catch {
+              // The dev server went away between render and click: fall back to the
+              // OS scheme, which still opens the file — only in a window of its own.
+              window.location.href = `zed://file${encodeURI(file)}`;
+            }
+          });
+        })();
+      </script>
+    </>
+  )
+}
