@@ -20,6 +20,7 @@
  */
 
 import type { CompanyEntry } from "./aggregates";
+import type { IndustryId } from "../data/industries";
 import type { Lang } from "../i18n/lang";
 import { binder } from "../i18n/t";
 import { company as companyDict } from "../i18n/dict/company";
@@ -34,7 +35,7 @@ export type { CompanyEntry };
 /** Склонения живут в `plural.ts`: те же формы нужны доске вакансий. */
 export { companiesWord, vacanciesWord };
 
-export type CompanyGroupKey = "size" | "median" | "coverage" | "letter" | "none";
+export type CompanyGroupKey = "size" | "median" | "coverage" | "industry" | "letter" | "none";
 
 export type CompanySortKey =
   | "vacancies-desc"
@@ -48,6 +49,7 @@ export const COMPANY_GROUPS: readonly { value: CompanyGroupKey; key: CompanyKey 
   { value: "size", key: "group.size" },
   { value: "median", key: "group.median" },
   { value: "coverage", key: "group.coverage" },
+  { value: "industry", key: "group.industry" },
   { value: "letter", key: "group.letter" },
   { value: "none", key: "group.none" },
 ];
@@ -149,6 +151,22 @@ const COVERAGE_BANDS: readonly Band[] = [
   { id: "coverage-75", upTo: Number.POSITIVE_INFINITY },
 ];
 
+/**
+ * Порядок колонок отрасли. Тип взят из кураторской карты, поэтому новую
+ * отрасль нельзя забыть здесь: `astro check` укажет на пропущенный id.
+ * Неизвестный id (старый снимок) уходит в конец, а не ломает доску.
+ */
+const INDUSTRY_ORDER: readonly IndustryId[] = [
+  "finance",
+  "it",
+  "retail",
+  "telecom",
+  "industrial",
+  "public",
+  "media",
+  "other",
+];
+
 /** Подпись полосы по её `id`: `band.median-100-150`. */
 function bandLabel(lang: Lang, id: string): string {
   return binder(lang, companyDict)(`band.${id}` as CompanyKey);
@@ -196,6 +214,17 @@ export function describeCompanyGroup(
     case "coverage": {
       const { band, order } = bandOf(COVERAGE_BANDS, coverageOf(entry));
       return { id: band.id, label: bandLabel(lang, band.id), order };
+    }
+    case "industry": {
+      // Отрасль проставлена на сборке в `companyIndex()`; карточка несёт её в
+      // `data-industry`, чтобы клиентский скрипт переставлял те же узлы.
+      const at = INDUSTRY_ORDER.indexOf(entry.industry);
+      const bandId = at === -1 ? "industry-other" : `industry-${entry.industry}`;
+      return {
+        id: bandId,
+        label: bandLabel(lang, bandId),
+        order: at === -1 ? INDUSTRY_ORDER.length : at,
+      };
     }
     case "letter": {
       const first = entry.company.trim().charAt(0).toLocaleUpperCase("ru");

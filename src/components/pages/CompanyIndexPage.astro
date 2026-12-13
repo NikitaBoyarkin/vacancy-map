@@ -201,6 +201,7 @@ const jsonLd = [
                     data-n={item.n}
                     data-salary={item.withSalary}
                     data-median={item.median ?? ""}
+                    data-industry={item.industry}
                   >
                     <span class="company-card-top">
                       <span class="company-name">{item.company}</span>
@@ -253,6 +254,7 @@ const jsonLd = [
     type CompanySortKey,
   } from "../../lib/company-board";
   import { rank } from "../../lib/search";
+  import type { IndustryId } from "../../data/industries";
   import { isLang } from "../../i18n/lang";
   import { binder } from "../../i18n/t";
   import { company as companyDict } from "../../i18n/dict/company";
@@ -291,6 +293,7 @@ const jsonLd = [
         median: card.dataset.median ? Number(card.dataset.median) : null,
         withSalary: Number(card.dataset.salary ?? 0),
         share: 0,
+        industry: (card.dataset.industry ?? "other") as IndustryId,
       };
       byEntry.set(entry, card);
       return entry;

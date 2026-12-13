@@ -10,6 +10,7 @@
 """
 
 import hashlib
+import html
 import json
 import re
 import unittest
@@ -305,6 +306,74 @@ class BuiltCompanyPicker(unittest.TestCase):
                 counts,
                 sorted(counts, reverse=True),
                 f"{page}: пункты идут не по убыванию числа вакансий",
+            )
+
+
+@unittest.skipUnless((DOCS / "company").exists(), "нет собранного docs/")
+class BuiltCompanyIndustry(unittest.TestCase):
+    """Группировка по отрасли обязана доехать до собранной страницы.
+
+    Отрасли нет в снимке: она живёт в кураторской карте `src/data/industries.ts`
+    и доходит до доски атрибутом `data-industry`. Если карту обновили, а сборку
+    нет — `docs/` молча показывает прошлую отрасль, поэтому здесь карта из
+    исходника сверяется с карточками обеих языковых сборок.
+    """
+
+    GROUP_SELECT = re.compile(r'<select id="company-group"[^>]*>(.*?)</select>', re.S)
+    OPTION = re.compile(r'<option value="([^"]*)"[^>]*>(.*?)</option>', re.S)
+    CARD = re.compile(r'<a class="company-card"([^>]*)>', re.S)
+    ATTR = re.compile(r'data-(company|industry)="([^"]*)"')
+
+    def pages(self) -> list[tuple[Path, str]]:
+        return [
+            (DOCS / "company" / "index.html", "По отрасли"),
+            (DOCS / "en" / "company" / "index.html", "By industry"),
+        ]
+
+    def curated(self) -> dict[str, str]:
+        text = (ROOT / "src" / "data" / "industries.ts").read_text(encoding="utf-8")
+        return dict(re.findall(r'^\s+"(.+)":\s+"([a-z]+)",?$', text, re.M))
+
+    def cards(self, page: Path) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for match in self.CARD.finditer(page.read_text(encoding="utf-8")):
+            attrs = dict(self.ATTR.findall(match.group(1)))
+            out[html.unescape(attrs.get("company", ""))] = attrs.get("industry", "")
+        return out
+
+    def test_group_select_offers_industry_on_both_languages(self) -> None:
+        for page, label in self.pages():
+            text = page.read_text(encoding="utf-8")
+            match = self.GROUP_SELECT.search(text)
+            self.assertIsNotNone(match, f"{page}: нет селекта группировки доски")
+            options = {
+                value: text.strip()
+                for value, text in self.OPTION.findall(match.group(1))
+            }
+            self.assertEqual(
+                options.get("industry"), label, f"{page}: нет опции «{label}»"
+            )
+
+    def test_every_card_carries_the_curated_industry(self) -> None:
+        curated = self.curated()
+        self.assertEqual(len(curated), 42, "кураторская карта разошлась с доской")
+        for page, _ in self.pages():
+            cards = self.cards(page)
+            self.assertEqual(len(cards), 42, f"{page}: на доске не 42 компании")
+            self.assertEqual(
+                set(cards),
+                set(curated),
+                f"{page}: компании доски не совпадают с картой",
+            )
+            for company, industry in cards.items():
+                self.assertEqual(
+                    industry,
+                    curated[company],
+                    f"{page}: у «{company}» отрасль не из кураторской карты",
+                )
+            self.assertIn("other", cards.values(), f"{page}: нет компании без отрасли")
+            self.assertGreaterEqual(
+                len(set(cards.values())), 6, f"{page}: отрасли схлопнулись в одну-две"
             )
 
 

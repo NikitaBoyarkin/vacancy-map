@@ -4,6 +4,12 @@
  * читатель смотрит первым, а сортировка — что он читает первым внутри группы.
  */
 import { describe, expect, test } from "bun:test";
+import {
+  COMPANY_INDUSTRY,
+  INDUSTRY_IDS,
+  industryOf,
+  type IndustryId,
+} from "../src/data/industries";
 import type { CompanyEntry } from "../src/lib/aggregates";
 import {
   boardCountLabel,
@@ -26,10 +32,12 @@ const entry = (over: Partial<CompanyEntry>): CompanyEntry => ({
   median: null,
   withSalary: 0,
   share: 0,
+  industry: "it" as IndustryId,
   ...over,
 });
 
 const names = (list: CompanyEntry[]) => list.map((row) => row.company);
+const INDUSTRY_ORDER_END = INDUSTRY_IDS.length;
 
 describe("границы групп", () => {
   test("число вакансий: 3–5, 6–10, 11+", () => {
@@ -74,6 +82,65 @@ describe("границы групп", () => {
     expect(groups.length).toBe(1);
     expect(groups[0].label).toBe("");
     expect(groups[0].items.length).toBe(2);
+  });
+});
+
+describe("отрасль", () => {
+  test("группа — id и подпись из словаря, порядок из карты", () => {
+    const finance = describeCompanyGroup(entry({ industry: "finance" }), "industry");
+    const other = describeCompanyGroup(entry({ industry: "other" }), "industry");
+    expect(finance.id).toBe("industry-finance");
+    expect(finance.label).toBe("Финансы и страхование");
+    expect(finance.order).toBe(0);
+    expect(other.id).toBe("industry-other");
+    expect(other.order).toBe(INDUSTRY_IDS.indexOf("other"));
+    expect(describeCompanyGroup(entry({ industry: "finance" }), "industry", "en").label).toBe(
+      "Finance and insurance",
+    );
+  });
+
+  test("неизвестная отрасль уходит в «Другое», а не ломает доску", () => {
+    const unknown = describeCompanyGroup(
+      entry({ industry: "bogus" as IndustryId }),
+      "industry",
+    );
+    expect(unknown.id).toBe("industry-other");
+    expect(unknown.order).toBe(INDUSTRY_ORDER_END);
+  });
+
+  test("колонки идут по списку отраслей, а не по размеру", () => {
+    const groups = companyBoard(
+      [
+        entry({ company: "Ozon", industry: "retail", n: 31 }),
+        entry({ company: "СБЕР", industry: "finance", n: 27 }),
+        entry({ company: "МТС", industry: "telecom", n: 8 }),
+        entry({ company: "Ozon 2", industry: "retail", n: 3 }),
+      ],
+      "industry",
+      "vacancies-desc",
+    );
+    expect(groups.map((group) => group.key)).toEqual([
+      "industry-finance",
+      "industry-retail",
+      "industry-telecom",
+    ]);
+    expect(groups[1].items.map((row) => row.company)).toEqual(["Ozon", "Ozon 2"]);
+    expect(groups.reduce((sum, group) => sum + group.vacancies, 0)).toBe(69);
+  });
+
+  test("кураторская карта покрывает доску и не содержит мусорных id", () => {
+    // 42 работодателя с тремя и более вакансиями — размер текущей доски.
+    // Новый работодатель без разметки уйдёт в `other`, но coverage-тест
+    // собранной страницы покажет `data-industry="other"` и станет видимым.
+    expect(Object.keys(COMPANY_INDUSTRY).length).toBe(42);
+    for (const [company, industry] of Object.entries(COMPANY_INDUSTRY)) {
+      expect(company.length).toBeGreaterThan(0);
+      expect(INDUSTRY_IDS).toContain(industry);
+      expect(industryOf(company)).toBe(industry);
+    }
+    expect(industryOf("  Ozon  ")).toBe("retail");
+    expect(industryOf("Новая компания")).toBe("other");
+    expect(industryOf("Без компании")).toBe("other");
   });
 });
 
@@ -174,6 +241,7 @@ describe("подписи", () => {
 
   test("мусорные ключи отсекаются", () => {
     expect(isCompanyGroup("size")).toBe(true);
+    expect(isCompanyGroup("industry")).toBe(true);
     expect(isCompanyGroup("bogus")).toBe(false);
     expect(isCompanySort("median-desc")).toBe(true);
     expect(isCompanySort("bogus")).toBe(false);
@@ -218,6 +286,7 @@ describe("подписи на английском", () => {
       "By job count",
       "By median range",
       "By salary-range coverage",
+      "By industry",
       "By first letter",
       "No grouping",
     ]);

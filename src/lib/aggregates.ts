@@ -1,3 +1,5 @@
+import { industryOf, type IndustryId } from "../data/industries";
+
 /**
  * Агрегаты для страниц `/role/`, `/company/`, `/changes/`. Здесь только чистые
  * функции поверх массива записей: ни DOM, ни `fs`, ни `astro:content` — поэтому
@@ -297,6 +299,8 @@ export type CompanyEntry = {
   withSalary: number;
   /** Доля от переданного массива, 0..1 (не проценты). */
   share: number;
+  /** Кураторская отрасль из `src/data/industries.ts`, не поле снимка. */
+  industry: IndustryId;
 };
 
 /**
@@ -328,6 +332,7 @@ export function companyIndex(rows: Row[], limit = 60): CompanyEntry[] {
       median: salaryStats(mids)?.median ?? null,
       withSalary: mids.length,
       share: total > 0 ? list.length / total : 0,
+      industry: industryOf(company),
     };
   });
 }

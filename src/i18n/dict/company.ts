@@ -55,6 +55,7 @@ const ru = {
   "group.size": "По числу вакансий",
   "group.median": "По медиане вилки",
   "group.coverage": "По доле с вилкой",
+  "group.industry": "По отрасли",
   "group.letter": "По первой букве",
   "group.none": "Без группировки",
 
@@ -79,6 +80,15 @@ const ru = {
   "band.coverage-25-50": "с вилкой 25–50%",
   "band.coverage-50-75": "с вилкой 50–75%",
   "band.coverage-75": "с вилкой 75% и выше",
+  // Отрасли — кураторская карта из `src/data/industries.ts`, не поле снимка.
+  "band.industry-finance": "Финансы и страхование",
+  "band.industry-it": "IT и интернет",
+  "band.industry-retail": "Ритейл и e-commerce",
+  "band.industry-telecom": "Телеком",
+  "band.industry-industrial": "Промышленность и энергетика",
+  "band.industry-public": "Госсектор",
+  "band.industry-media": "Медиа, туризм и транспорт",
+  "band.industry-other": "Другое",
 
   // Страница работодателя.
   "page.title": "{company} — вакансии аналитика, снимок {date}",
@@ -208,6 +218,7 @@ const en: Record<keyof typeof ru, string> = {
   "group.size": "By job count",
   "group.median": "By median range",
   "group.coverage": "By salary-range coverage",
+  "group.industry": "By industry",
   "group.letter": "By first letter",
   "group.none": "No grouping",
 
@@ -230,6 +241,14 @@ const en: Record<keyof typeof ru, string> = {
   "band.coverage-25-50": "a range in 25–50%",
   "band.coverage-50-75": "a range in 50–75%",
   "band.coverage-75": "a range in 75% or more",
+  "band.industry-finance": "Finance and insurance",
+  "band.industry-it": "IT and internet",
+  "band.industry-retail": "Retail and e-commerce",
+  "band.industry-telecom": "Telecom",
+  "band.industry-industrial": "Industry and energy",
+  "band.industry-public": "Public sector",
+  "band.industry-media": "Media, travel and transport",
+  "band.industry-other": "Other",
 
   "page.title": "{company} — analytics jobs, snapshot {date}",
   "page.description":
