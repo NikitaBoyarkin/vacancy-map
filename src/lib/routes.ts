@@ -46,13 +46,20 @@ export function roleStaticPaths() {
   }));
 }
 
-/** `/vacancy/source/<id>/` — второй источник (карьерный сайт Авито). */
+/** `/vacancy/source/<id>/` — другие источники (карьерные сайты Авито и Хабра). */
 export function sourceStaticPaths() {
   const source = externalVacancies();
   if (!source) return [];
   return source.items.map((item) => ({
     params: { id: String(item.id) },
-    props: { item, others: source.items, generated: source.generated, origin: source.source },
+    props: {
+      item,
+      // «Похожие» и подпись источника — внутри своего источника: строка Авито
+      // не должна вести на карточку Хабра и наоборот.
+      others: source.items.filter((other) => other.source === item.source),
+      generated: source.generated,
+      origin: item.source,
+    },
   }));
 }
 

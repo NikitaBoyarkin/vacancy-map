@@ -1,18 +1,18 @@
 ---
 /**
- * Тело страницы `/vacancy/source/<id>/` — вакансия второго источника
- * (career.avito.com), на обоих языках.
+ * Тело страницы `/vacancy/source/<id>/` — вакансия другого источника
+ * (career.avito.com, career.habr.com), на обоих языках.
  *
- * Почему отдельный маршрут, а не `[id]` вакансий hh: у источника другая модель.
- * У Авито нет ни вилки, ни опыта, ни даты публикации, а текст объявления
- * отдаётся внутри закрытого iframe (`careers.avito.ru`) — открытого описания
- * у нас нет. Запихнуть такие строки в коллекцию `vacancies` значит ослабить
- * схему снимка ради 17 карточек: `experience` пришлось бы расширять
+ * Почему отдельный маршрут, а не `[id]` вакансий hh: у источников другая модель.
+ * У Авито нет ни вилки, ни опыта, ни даты публикации, у Хабра нет опыта, а дата
+ * и город лежат в JSON-LD карточки. Запихнуть такие строки в коллекцию
+ * `vacancies` значит ослабить схему снимка: `experience` пришлось бы расширять
  * значением «не указан», а оно поедет в фильтры, доску и медианы.
  *
- * Поэтому страница честно называет состояния источника: «вилка не названа»,
- * «описание — у источника». Никакого пересказа объявления: текст живёт на
- * сайте работодателя, у нас — факты карточки и ссылка.
+ * Текст объявления показывается дословно, если источник его отдаёт (Авито —
+ * через публичную ручку публикаций, Хабр — из JSON-LD `JobPosting`), и страница
+ * называет состояние словами, если не отдаёт: «описание недоступно». Никакого
+ * пересказа: это текст работодателя, а не наш конспект.
  *
  * Адрес намеренно под `/vacancy/`: читатель ищет вакансию там же, где остальные,
  * а сегмент `source` отделяет чужую модель данных от снимка hh.
@@ -51,8 +51,10 @@ const collected = snapshotDate(lang, generated);
 const title = `${item.title} — ${cityLabel(lang, item.city)}`.slice(0, 60);
 const description = t("source.meta.description", {
   title: item.title,
+  company: item.company,
   city: cityLabel(lang, item.city),
   workplace: workplaceLabel(lang, item.workplace),
+  source: item.source,
   date: collected,
 });
 
@@ -108,6 +110,7 @@ const facts = [
       {t("source.lead", {
         city: cityLabel(lang, item.city),
         workplace: workplaceLabel(lang, item.workplace),
+        source: item.source,
       })}
     </p>
 
@@ -129,7 +132,7 @@ const facts = [
         target="_blank"
         rel="nofollow noopener"
       >
-        {t("source.open")}
+        {t("source.open", { source: item.source })}
       </a>
       <a class="button" href={href(lang, "vacancy/#external")}>{t("source.all")}</a>
     </p>
@@ -165,7 +168,7 @@ const facts = [
             </div>
           ))}
           <p class="source-note">
-            {t("source.description.note", { date: collected })}{" "}
+            {t("source.description.note", { date: collected, source: item.source })}{" "}
             <a href={item.url} rel="nofollow noopener">{item.url}</a>.
           </p>
         </section>

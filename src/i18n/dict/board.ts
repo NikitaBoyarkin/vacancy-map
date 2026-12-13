@@ -66,10 +66,10 @@ const ru = {
     "Ещё {count} {unit} с вилкой в другой валюте: она тоже не входит в медианы, и на доске такие карточки стоят в полосе «без рублёвой вилки».",
   "noSalary.empty": "в этом снимке вилку назвали все",
 
-  "external.heading": "Другие источники: {source}",
+  "external.heading": "Другие источники",
   "external.lead":
-    "{count} {unit} направления «Аналитика данных» с карьерного сайта Авито, снято {date}. Это не снимок hh и не рынок: Авито не публикует вилку, поэтому эти строки не входят ни в медианы, ни в денежные полосы доски. Каждая карточка ведёт на свою страницу с фактами и ссылкой на оригинал.",
-  "external.noSalary": "вилку не публикует",
+    "{count} {unit} с карьерных сайтов работодателей, снято {date}. Это не снимок hh и не рынок: у источников своя модель данных и своя вилка — или её нет, поэтому эти строки не входят ни в медианы, ни в денежные полосы доски. Каждая карточка ведёт на свою страницу с фактами, текстом объявления и ссылкой на оригинал.",
+  "external.noSalary": "вилка — у источника",
 
   "closed.heading": "Закрытые вакансии",
   "closed.lead":
@@ -158,10 +158,10 @@ const en: Record<keyof typeof ru, string> = {
     "Another {count} {unit} name a range in a different currency: that range enters no median either, and on the board these cards sit in the “no ruble range” band.",
   "noSalary.empty": "every job in this snapshot names a range",
 
-  "external.heading": "Other sources: {source}",
+  "external.heading": "Other sources",
   "external.lead":
-    "{count} {unit} from the “Data analytics” track on Avito's careers site, collected {date}. This is neither an hh.ru snapshot nor the market: Avito publishes no salary range, so these rows enter neither medians nor the board's money bands. Every card leads to its own page with the facts and a link to the original.",
-  "external.noSalary": "publishes no salary range",
+    "{count} {unit} from employers' careers sites, collected {date}. This is neither an hh.ru snapshot nor the market: each source has its own data model and its own salary range (or none), so these rows enter neither medians nor the board's money bands. Every card leads to its own page with the facts, the original job text and a link to the source.",
+  "external.noSalary": "salary on the source site",
 
   "closed.heading": "Closed jobs",
   "closed.lead":

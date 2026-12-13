@@ -344,7 +344,7 @@ const jsonLd = collectionPage({
         external && external.items.length > 0 && (
           <div class="section-panel" id="external" data-tab-panel="external">
             <section>
-              <h2>{t("external.heading", { source: external.source })}</h2>
+              <h2>{t("external.heading")}</h2>
               <p>
                 {t("external.lead", {
                   count: external.items.length,
@@ -452,7 +452,7 @@ const jsonLd = collectionPage({
 
   if (board && groupSelect && sortSelect && input && count && empty) {
     // Язык приходит из разметки, а не угадывается по адресу: подписи колонок и
-    // счётчика пересобираются здесь, и «12 of 729» не должен стать «12 из 729».
+    // счётчика пересобираются здесь, и счётчик «выбрано» не должен менять предлог.
     const lang: Lang = isLang(board.dataset.lang) ? board.dataset.lang : "ru";
     const t = binder(lang, boardDict);
 

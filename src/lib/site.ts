@@ -194,11 +194,14 @@ export interface ExternalSource {
   source: string;
   total: number;
   items: ExternalVacancy[];
+  /** По блоку на источник: своя дата съёмки и своё число строк. */
+  sources?: { source: string; generated: string; total: number }[];
 }
 
 /**
- * Второй источник — карьерный сайт Авито. Не рынок и не медиана: у Авито нет
- * вилки, поэтому эти строки живут своей полкой и не входят в статистику hh.
+ * Другие источники — карьерные сайты работодателей (Авито, Хабр). Не рынок и не
+ * медиана: у источников своя модель данных, часть вилку не публикует, поэтому
+ * строки живут своей полкой и не входят в статистику hh.
  */
 export function externalVacancies(): ExternalSource | null {
   const file = path.join(process.cwd(), "public/assets/external.json");

@@ -123,11 +123,18 @@ def snapshots():
 # шаблону не отвечают, и это другой рынок.
 ANALYST_TITLE = ("аналит", "analyst", "анализ")
 # Неаналитические формулировки, которые запрос всё же ищет осознанно.
+# `analytics engineer` / `bi engineer` / `разработчик BI` — это тот же
+# BI-разработчик, только названный по-другому: запрос ловит их лемматизацией
+# («BI-разработчик» ≈ «разработчик BI»), а проверка по подстроке — нет, поэтому
+# без этих трёх форм найденное молча выбрасывалось (замер 2026-12-13: 4 строки).
 ADJACENT_TITLE = (
     "bi-разработ",
     "bi разработ",
+    "разработчик bi",
     "bi developer",
     "bi-developer",
+    "bi engineer",
+    "analytics engineer",
     "product analytics",
     "analytics manager",
     "analytics lead",
@@ -157,33 +164,85 @@ MARKET_ANCHOR = re.compile(
 ASSISTANT_TITLE = re.compile(
     r"^\s*(аналитик-)?(ассистент|помощник|стажёр|стажер)", re.IGNORECASE
 )
+# Системный и бизнес-аналитик — другой рынок (README). Через гейт дыр словаря
+# такие строки просачиваются систематически: у каждой программы лояльности есть
+# свой системный аналитик, а формулировка «аналитик программ лояльности» его
+# лемматизацией ловит. Пропускаем, только если ось всё-таки продуктовая или
+# дата, — тогда это тот же рынок, а не соседний.
+SYSTEM_TITLE = re.compile(r"системн|бизнес-?\s?аналит", re.IGNORECASE)
+SYSTEM_AXIS = re.compile(r"продукт|product|данн|\bdata\b", re.IGNORECASE)
+
+# Режимы гейта: из какой группы пришла строка снимка (см. `PREFIX_GATE`).
+GATE_CANONICAL = "canonical"
+GATE_LEAD = "lead"
+GATE_GAP = "gap"
 
 
-def market_title(name, extra=False):
-    """Название в рынке. `extra=True` — строка лид-запроса.
+def market_title(name, gate=GATE_CANONICAL):
+    """Название в рынке. `gate` — из какой группы пришла строка.
 
-    К обычным строкам канонического запроса гейт не применяется: он не должен
-    выкинуть то, что уже было в рынке. К лид-строкам — применяется целиком:
-    нужна и лид-роль, и продуктовая или дата-ось в названии.
+    - `canonical` (`p…`): хватает того, что заголовок вообще про аналитику.
+      Гейт здесь не должен выкинуть то, что уже было в рынке.
+    - `lead` (`x…`): нужна и лид-роль, и продуктовая или дата-ось в названии —
+      иначе запрос приносит «руководителя отдела аналитиков 1С».
+    - `gap` (`z…`): заголовок той же роли другим словом. Управленческую форму
+      без оси отдаём лид-группе, а не тащим мимо её гейта: формулировка
+      «аналитик лояльности» лемматизацией ловит и «Руководитель аналитики
+      лояльности», которого лид-гейт справедливо отклонил бы. Ассистентская и
+      системная строка здесь тоже отсекается — в каноническом снимке эти правила
+      не действуют: гейт `p…` не должен выкинуть то, что уже было в рынке.
     """
     if not analyst_title(name):
         return False
-    if not extra:
+    if gate == GATE_CANONICAL:
         return True
     if ASSISTANT_TITLE.search(name or ""):
         return False
-    return bool(LEAD_TITLE.search(name or "") and MARKET_ANCHOR.search(name or ""))
+    anchored = bool(MARKET_ANCHOR.search(name or ""))
+    if gate == GATE_LEAD:
+        return bool(LEAD_TITLE.search(name or "")) and anchored
+    if SYSTEM_TITLE.search(name or "") and not SYSTEM_AXIS.search(name or ""):
+        return False
+    if LEAD_TITLE.search(name or ""):
+        return anchored
+    return True
+
+
+# Префикс файла в `raw/` → гейт названия. Порядок чтения — `sorted()`, то есть
+# `p…` < `x…` < `z…`: строгий лид-гейт читается раньше мягкого `z…`. Вторая
+# страховка от протечки — сам `GATE_GAP`: на лид-заголовке он требует ту же ось,
+# что и `GATE_LEAD`, и добавляет отказы (системный, ассистент), поэтому строго
+# строже. `p…` идёт первым и решает за себя: отклонённая им строка не занимает id,
+# и следующая группа вправе рассмотреть её своим гейтом.
+PREFIX_GATE = {"p": GATE_CANONICAL, "x": GATE_LEAD, "z": GATE_GAP}
+
+
+def gate_for(filename):
+    """Гейт по префиксу файла снимка. Неизвестный префикс — ошибка, а не канон.
+
+    Молчаливый фолбэк в самый мягкий гейт — это дыра: новая группа, чья буква
+    сортируется раньше `x…`, забрала бы у лид-строки дедуп по id и пустила бы в
+    рынок то, что лид-гейт отклонил. Поэтому группа без строки здесь падает
+    сборкой, а не портит медианы.
+    """
+    prefix = filename[:1]
+    if prefix not in PREFIX_GATE:
+        raise ValueError(
+            f"неизвестный префикс снимка {filename!r}: добавьте его в PREFIX_GATE "
+            "в data/build_web.py (и в collect.py рядом с запросом группы)"
+        )
+    return PREFIX_GATE[prefix]
 
 
 def load_snapshot(path):
     seen = {}
     for file in sorted((path / "raw").glob("*.json")):
-        extra = file.name.startswith("x")
+        gate = gate_for(file.name)
         for item in json.loads(file.read_text(encoding="utf-8")):
             vid = item.get("id")
             if not vid or vid in seen:
                 continue
-            if not market_title(item.get("name"), extra):
+            if not market_title(item.get("name"), gate):
                 continue
             seen[vid] = item
     meta = json.loads((path / "meta.json").read_text(encoding="utf-8"))
@@ -234,10 +293,10 @@ def build_history(available, current_ids, generated):
     for path in available:
         date = path.name
         for file in sorted((path / "raw").glob("*.json")):
-            extra = file.name.startswith("x")
+            gate = gate_for(file.name)
             for item in json.loads(file.read_text(encoding="utf-8")):
                 vid = item.get("id")
-                if not vid or not market_title(item.get("name"), extra):
+                if not vid or not market_title(item.get("name"), gate):
                     continue
                 entry = seen.get(vid)
                 if entry is None:
@@ -281,22 +340,47 @@ def build_history(available, current_ids, generated):
 
 
 def build_external(root, generated):
-    """Второй источник: вакансии карьерного сайта Авито.
+    """Другие источники: вакансии карьерных сайтов, а не снимка hh.
 
-    Собирает `data/collect_avito.py` в `data/avito/<дата>.json`; здесь они
-    превращаются в публичный ассет. Вилки у Авито нет по определению — сайт её
-    не публикует, — поэтому строки источника не входят ни в медианы, ни в
-    денежные полосы доски: у них своя полка «Другие источники».
+    Сейчас их два — Авито (`data/avito/`) и Хабр (`data/habr/`), по файлу на
+    источник и дату. Строки всех источников складываются в один ассет: полка
+    «Другие источники» одна, а `source` в каждой строке говорит, откуда она.
+    В рынок эти строки не входят ни счётчиком, ни медианой: у источников другая
+    модель данных (своя дата, свой формат, часто нет вилки), и складывать её с
+    hh значило бы сравнивать разные единицы.
     """
-    folder = root / "data" / "avito"
-    files = sorted(folder.glob("*.json")) if folder.exists() else []
-    if not files:
+    sources = []
+    for folder in ("avito", "habr"):
+        files = (
+            sorted((root / "data" / folder).glob("*.json"))
+            if (root / "data" / folder).exists()
+            else []
+        )
+        if not files:
+            continue
+        latest = json.loads(files[-1].read_text(encoding="utf-8"))
+        items = [
+            item for item in (latest.get("items") or []) if item.get("id") is not None
+        ]
+        if not items:
+            continue
+        sources.append(
+            {
+                "source": latest.get("source") or folder,
+                "generated": latest.get("collected") or generated,
+                "total": len(items),
+                "items": items,
+            }
+        )
+    if not sources:
         return None
-    latest = json.loads(files[-1].read_text(encoding="utf-8"))
-    items = latest.get("items") or []
+    items = [item for block in sources for item in block["items"]]
     return {
-        "generated": latest.get("collected") or generated,
-        "source": latest.get("source") or "career.avito.com",
+        # Дата снимка полки — самая поздняя из источников: карточка не должна
+        # выдавать свежий Хабр за старую дату Авито.
+        "generated": max(block["generated"] for block in sources),
+        "source": ", ".join(dict.fromkeys(block["source"] for block in sources)),
+        "sources": sources,
         "total": len(items),
         "items": items,
     }

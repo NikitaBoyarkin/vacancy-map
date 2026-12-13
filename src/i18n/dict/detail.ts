@@ -123,32 +123,32 @@ const ru = {
   "graph.summary.reasons": "Связи объяснены: {reasons}.",
   "graph.summary.alone": "Соседей по этим связям в снимке нет: у вакансии остались только хабы.",
 
-  // Второй источник (career.avito.com): у него другая модель данных.
+  // Другие источники (career.avito.com, career.habr.com): у них другая модель данных.
   "source.breadcrumb": "Другие источники",
   "source.meta.description":
-    "Вакансия «{title}», Авито, {city}: {workplace}. Карьерный сайт career.avito.com, снято {date}.",
+    "Вакансия «{title}», {company}, {city}: {workplace}. Источник {source}, снято {date}.",
   "source.salary.none": "не публикуется",
   "source.back": "К другим источникам",
-  "source.lead": "{city} · {workplace} · карьерный сайт Авито",
-  "source.open": "Открыть на career.avito.com",
+  "source.lead": "{city} · {workplace} · {source}",
+  "source.open": "Открыть на {source}",
   "source.all": "Все вакансии источника",
   "source.card.noSalary": "вилку не публикует",
 
   "source.salary.title": "Вилка не названа",
   "source.salary.body":
-    "Авито не публикует зарплату на карьерном сайте — ни вилку, ни «от». Это состояние источника, а не ноль и не «неизвестно»: поэтому вакансия не участвует ни в медианах, ни в денежных полосах",
+    "Источник не отдаёт зарплату в собранной карточке — ни вилку, ни «от». Это состояние источника, а не ноль и не «неизвестно»: поэтому вакансия не участвует ни в медианах, ни в денежных полосах",
   "source.salary.board": "доски",
   "source.salary.tail": ", и здесь нет выведенной вилки.",
 
   "source.description.title": "Описание вакансии",
   "source.description.note":
-    "Текст вакансии — работодатель, получен с career.avito.com {date}. Оригинал:",
+    "Текст вакансии — работодатель, получен с {source} {date}. Оригинал:",
   "source.description.untranslated":
     "Текст работодателя — дословно, без перевода и пересказа: переписать объявление значило бы подменить его своим пересказом.",
 
   "source.unavailable.title": "Описание — у источника",
   "source.unavailable.body":
-    "Ручка описаний Авито не ответила на момент съёмки, поэтому текста объявления у нас нет. Перепечатать его «по смыслу» значило бы переписать объявление работодателя, поэтому страница держит только факты карточки: название, город, формат и дату съёмки. Обязанности и условия — по ссылке на оригинал.",
+    "Источник не отдал текст объявления на момент съёмки, поэтому описания у нас нет. Перепечатать его «по смыслу» значило бы переписать объявление работодателя, поэтому страница держит только факты карточки: название, город, формат и дату съёмки. Обязанности и условия — по ссылке на оригинал.",
   "source.unavailable.experience":
     "Опыт и грейд источник тоже не указывает. Это не «без опыта»: поле просто не заполнено, и подставлять сюда значение из снимка hh было бы выдумкой.",
   "source.unavailable.open": "Открыть оригинал",
@@ -256,29 +256,29 @@ const en: Record<keyof typeof ru, string> = {
 
   "source.breadcrumb": "Other sources",
   "source.meta.description":
-    "{title} at Avito, {city}: {workplace}. Avito careers site, collected {date}.",
+    "{title} at {company}, {city}: {workplace}. Source {source}, collected {date}.",
   "source.salary.none": "not published",
   "source.back": "To other sources",
-  "source.lead": "{city} · {workplace} · Avito careers site",
-  "source.open": "Open on career.avito.com",
+  "source.lead": "{city} · {workplace} · {source}",
+  "source.open": "Open on {source}",
   "source.all": "All jobs from this source",
   "source.card.noSalary": "does not publish a range",
 
   "source.salary.title": "No salary range",
   "source.salary.body":
-    "Avito does not publish a salary on its careers site — neither a range nor a “from”. That is a state of the source, not zero and not “unknown”: the job therefore enters neither the medians nor the money bands of the",
+    "The source does not hand over a salary in the collected card — neither a range nor a “from”. That is a state of the source, not zero and not “unknown”: the job therefore enters neither the medians nor the money bands of the",
   "source.salary.board": "job board",
   "source.salary.tail": ", and no range is derived here.",
 
   "source.description.title": "Job description (original, Russian)",
   "source.description.note":
-    "The posting text is the employer's, collected from career.avito.com on {date}. Original:",
+    "The posting text is the employer's, collected from {source} on {date}. Original:",
   "source.description.untranslated":
     "The employer's text is shown verbatim and is not translated: rewriting an ad would replace it with our own retelling.",
 
   "source.unavailable.title": "Description — at the source",
   "source.unavailable.body":
-    "Avito's description endpoint did not answer at collection time, so we have no posting text. Retyping it “in spirit” would mean rewriting the employer's ad, so the page keeps the facts of the card only: title, city, format and collection date. Responsibilities and terms are behind the link to the original.",
+    "The source did not hand over the posting text at collection time, so we have no description. Retyping it “in spirit” would mean rewriting the employer's ad, so the page keeps the facts of the card only: title, city, format and collection date. Responsibilities and terms are behind the link to the original.",
   "source.unavailable.experience":
     "The source does not state experience or grade either. That is not “no experience”: the field is simply empty, and filling it from the hh snapshot would be invention.",
   "source.unavailable.open": "Open the original",

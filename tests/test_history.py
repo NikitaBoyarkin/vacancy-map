@@ -92,19 +92,37 @@ class ExternalSourceTest(unittest.TestCase):
 
     def setUp(self):
         if self.external is None:
-            self.skipTest("второго источника нет: data/collect_avito.py не запускался")
+            self.skipTest("источников нет: data/collect_avito.py и data/collect_habr.py не запускались")
 
     def test_total_matches_items(self):
         self.assertEqual(self.external["total"], len(self.external["items"]))
 
     def test_items_carry_source_and_url(self):
+        """У каждой строки свой источник, и адрес ведёт на этот же источник.
+
+        Источников больше одного (Авито, Хабр), поэтому проверка не привязана к
+        домену: карточка обязана называть источник и вести на его же страницу,
+        иначе полка «Другие источники» смешает две разные модели данных.
+        """
         broken = [
             item["id"]
             for item in self.external["items"]
-            if item.get("source") != "career.avito.com"
-            or not str(item.get("url", "")).startswith("https://career.avito.com/")
+            if not item.get("source")
+            or not str(item.get("url", "")).startswith("https://")
+            or item["source"] not in item["url"]
         ]
         self.assertEqual([], broken[:10], "карточка без источника или адреса")
+
+    def test_sources_blocks_cover_every_item(self):
+        """Блоки источников — разбивка тех же строк, а не отдельный список."""
+        blocks = self.external.get("sources")
+        if not blocks:
+            self.skipTest("ассет собран старой версией build_web.py")
+        self.assertEqual(len(self.external["items"]), sum(block["total"] for block in blocks))
+        self.assertEqual(
+            {item["source"] for item in self.external["items"]},
+            {block["source"] for block in blocks},
+        )
 
     def test_ids_do_not_collide_with_hh(self):
         """Id второго источника — восьмимиллионный диапазон, hh — 1xxxxxxxx."""

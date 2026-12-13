@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import math
 import statistics
@@ -13,6 +14,19 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "public" / "assets"
 SNAPSHOTS = ROOT / "data" / "snapshots"
 OUT_DIR = ROOT / "reports"
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# Гейт названия и разбор групп — те же, что у сайта: отчёт не должен считать
+# рынком то, что `build_web.py` выбросил (лид-строки 1С, системные аналитики
+# программ лояльности из группы дыр словаря).
+build_web = _load("build_web", ROOT / "data" / "build_web.py")
 
 # Порядок полей в public/assets/vacancies.json (data/build_web.py:250-268)
 (
@@ -113,9 +127,14 @@ def load_snapshot(day: str) -> list[dict]:
         return []
     seen: dict[int, dict] = {}
     for path in sorted(raw_dir.glob("*.json")):
+        gate = build_web.gate_for(path.name)
         for item in json.loads(path.read_text(encoding="utf-8")):
-            if item.get("id") is not None:
-                seen[item["id"]] = item
+            vid = item.get("id")
+            if vid is None or vid in seen:
+                continue
+            if not build_web.market_title(item.get("name"), gate):
+                continue
+            seen[vid] = item
     return list(seen.values())
 
 
@@ -449,10 +468,25 @@ def snapshot_days() -> list[str]:
 
 
 def snapshot_query(day: str) -> str:
+    """Все запросы снимка одной строкой: ряд рвётся, если сменился любой.
+
+    Мало канонического `query`: лид-роли и дыры словаря собираются отдельными
+    запросами, и новая группа меняет состав рынка при том же `query`.
+    """
     meta = SNAPSHOTS / day / "meta.json"
     if not meta.exists():
         return ""
-    return json.loads(meta.read_text(encoding="utf-8")).get("query", "")
+    payload = json.loads(meta.read_text(encoding="utf-8"))
+    return " ".join(
+        filter(
+            None,
+            (
+                payload.get("query", ""),
+                payload.get("leadQuery", ""),
+                payload.get("gapQuery", ""),
+            ),
+        )
+    )
 
 
 def day_stats(day: str) -> tuple[int, int, float | None]:
@@ -485,10 +519,18 @@ def trend() -> list[str]:
 
     current = groups[-1]
     comparable = [group for group in groups if len(group["days"]) >= 2]
+    last_meta = SNAPSHOTS / days[-1] / "meta.json"
+    last = (
+        json.loads(last_meta.read_text(encoding="utf-8")) if last_meta.exists() else {}
+    )
+    formulations = (
+        (last.get("query") or "").count(" OR ") + 1 if last.get("query") else 0
+    )
+    queries = sum(1 for key in ("query", "leadQuery", "gapQuery") if last.get(key))
     out = ["## Динамика", ""]
     out += [
         f"Текущий снимок — **{days[-1]}**; запрос — "
-        f"**{current['query'].count(' OR ') + 1 if current['query'] else '?'} формулировок**.",
+        f"**{formulations or '?'} формулировок в {queries or '?'} запросах**.",
         "",
     ]
 

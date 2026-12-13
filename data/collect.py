@@ -135,6 +135,47 @@ LEAD_TERMS = (
     "head of analytics",
     "директор по аналитике",
 )
+# Шестой проход, замер 2026-12-13: та же роль под другим словом. Выдача выбрана до
+# дна: объединение четырёх групповых запросов (BASE / ADJACENT / TITLE_GAP /
+# TITLE_GAP_2) по отдельности плюс лид-запрос дало ровно те же 807 id, что и
+# канонический OR с лид-срезом, — ноль потерь. Поэтому «больше вакансий» здесь уже не глубина и не страницы, а
+# только формулировки, которых нет ни в одном списке. Замер по 45 кандидатам
+# (2026-12-13; база сравнения — канонический и лид-запрос, снятые в тот же день,
+# иначе свежесть выглядит как дыра) оставил три семейства, где роль та же, а слово
+# другое: клиентский опыт в латинской записи (CX), программы лояльности по-русски
+# (в списке была только английская форма `product analyst in loyalty programs`) и
+# современное название BI-разработчика — `analytics engineer`.
+#
+# Отклонены тем же замером: это другой рынок, а не другая запись (результатов по
+# формулировке / почему не берём):
+#   аналитик-разработчик      36 — 1С, ERP и SAP-программирование: продуктовых
+#                                  гибридов в выдаче единицы, остальное разработка
+#   аналитик DWH              23 — аналитик хранилища, а не продукта: в выдаче
+#                                  «Аналитик DWH (Middle+/Senior)», Data Governance
+#                                  и «Системный аналитик DWH / КХД»
+#   специалист по аналитике   93 — НСИ, управление рисками, ценообразование
+#   антифрод-аналитик         10 — риск-аналитика
+#   аналитик по стратегии      7 — корпоративная стратегия, не продукт
+#   аналитик ценообразования   6 — коммерческое ценообразование и запасы
+#   дата аналитик / data аналитик (229) — 0 новых: лемматизация hh уже сводит их
+#                                  к «аналитик данных»
+#   «ведущий/старший аналитик» без роли (277) — 90 новых названий, но это грейд без
+#                                  оси: в рынке ~5, а нужен второй гейт и правка
+#                                  `/changes/`. Не берём.
+#
+# Как и лид-роли, идут отдельным запросом (`z…` в raw/), а не добавкой к
+# каноническому OR: у hh обрезка ~730 строк на сложный запрос, и шесть новых
+# формулировок в общей скобке выдвинули бы из выборки столько же случайных строк.
+# Гейт — `market_title(..., "gap")` в `build_web.py`: заголовок аналитика входит,
+# управленческая форма без продуктовой или дата-оси — нет (её собирает лид-группа).
+GAP_TERMS = (
+    "cx аналитик",
+    "аналитик лояльности",
+    "аналитик программ лояльности",
+    "analytics engineer",
+    "data analytics engineer",
+    "bi engineer",
+)
 # Проверены и отклонены тем же замером — не потому, что мало вакансий, а потому
 # что выборка чужая (заголовков с формулировкой / из них в рынке):
 #   аналитик маркетплейсов  58 / ~0  — менеджеры-аналитики по продажам на WB/Ozon
@@ -148,6 +189,7 @@ LEAD_TERMS = (
 TERMS = BASE_TERMS + ADJACENT_TERMS + TITLE_GAP_TERMS + TITLE_GAP_TERMS_2
 QUERY = "(" + " OR ".join(f'"{term}"' for term in TERMS) + ")"
 LEAD_QUERY = "(" + " OR ".join(f'"{term}"' for term in LEAD_TERMS) + ")"
+GAP_QUERY = "(" + " OR ".join(f'"{term}"' for term in GAP_TERMS) + ")"
 PERIODS = [1, 3, 7, 30]
 AREA_RUSSIA = 113
 PER_PAGE = 50
@@ -323,27 +365,34 @@ def collect_pages(target, pages, fresh):
     return saved
 
 
-def collect_lead(target, pages, fresh):
-    """Лид-роли отдельным запросом, аддитивно к каноническому снимку.
+def collect_group(target, pages, fresh, query, prefix, label):
+    """Аддитивная группа отдельным запросом: `{prefix}{страница}.json`.
 
-    Файлы `x{страница}.json` `build_web.py` отличает от канонических `p…` и
-    пропускает через более строгий гейт: лид-роль без продуктовой или дата-оси
-    в названии в рынок не входит (см. `LEAD_TERMS`).
+    `build_web.py` отличает файлы группы от канонических `p…` по префиксу и
+    применяет к ним свой гейт (`PREFIX_GATE`). Лид-роли (`x…`) идут через
+    строгий гейт: роль руководителя без продуктовой или дата-оси в названии в
+    рынок не входит. Дыры словаря (`z…`) — через свой (`GATE_GAP`): заголовок
+    аналитика входит, управленческая форма без оси и системный аналитик без
+    продуктовой оси — нет.
+
+    Повторный запуск за ту же дату страницы не скачивает, но и мету не обнуляет:
+    вернувшиеся нули (`pages: 0`) `main` не записывает, поэтому цифры первого
+    прогона остаются, а не превращаются в «0 строк» при живых файлах на диске.
     """
     raw = target / "raw"
     raw.mkdir(parents=True, exist_ok=True)
     saved, rows, total = 0, 0, None
     for page in range(pages):
-        path = raw / f"x{page:02d}.json"
+        path = raw / f"{prefix}{page:02d}.json"
         if path.exists() and not fresh:
             continue
         try:
-            result = fetch_with_retry(search_url(page=page, text=LEAD_QUERY))
+            result = fetch_with_retry(search_url(page=page, text=query))
         except Exception as error:
-            print(f"  ! лид-роли, страница {page}: {error}")
+            print(f"  ! {label}, страница {page}: {error}")
             break
         if not result:
-            print(f"  ! лид-роли, страница {page}: нет состояния")
+            print(f"  ! {label}, страница {page}: нет состояния")
             break
         items = result.get("vacancies") or []
         if not items:
@@ -355,11 +404,25 @@ def collect_lead(target, pages, fresh):
         )
         saved += 1
         rows += len(items)
-        print(f"  лид-роли, страница {page}: {len(items)} из {total}")
-        if (page + 1) * PER_PAGE >= (total or 0):
+        print(f"  {label}, страница {page}: {len(items)} из {total}")
+        # `totalResults` не обязателен: без него останавливаемся только по
+        # пустой странице, а не после первой — иначе группа молча теряет хвост.
+        if isinstance(total, int) and (page + 1) * PER_PAGE >= total:
             break
         pause()
+    if saved == 0:
+        print(f"  ! {label}: новых страниц нет (повторный запуск или сбой сети)")
     return {"total": total, "pages": saved, "rows": rows}
+
+
+def collect_lead(target, pages, fresh):
+    """Лид-роли отдельным запросом, аддитивно к каноническому снимку."""
+    return collect_group(target, pages, fresh, LEAD_QUERY, "x", "лид-роли")
+
+
+def collect_gap(target, pages, fresh):
+    """Дыры словаря отдельным запросом, аддитивно к каноническому снимку."""
+    return collect_group(target, pages, fresh, GAP_QUERY, "z", "дыры словаря")
 
 
 def collect_flow():
@@ -410,6 +473,8 @@ def main():
     print(f"страниц сохранено: {saved}")
     lead = collect_lead(target, args.pages, args.fresh)
     print(f"лид-роли: {lead['rows']} строк, страниц {lead['pages']}")
+    gap = collect_gap(target, args.pages, args.fresh)
+    print(f"дыры словаря: {gap['rows']} строк, страниц {gap['pages']}")
 
     print("Поток по возрасту:")
     totals = collect_flow()
@@ -426,11 +491,16 @@ def main():
             "date": args.date,
             "query": QUERY,
             "leadQuery": LEAD_QUERY,
-            "lead": lead,
+            "gapQuery": GAP_QUERY,
             "periodTotals": totals,
             "flow": flow,
         }
     )
+    # Группа, которая на этом прогоне ничего не скачала (повторный запуск за ту же
+    # дату, обрыв сети), не должна переписывать цифры первого прогона нулями.
+    for key, block in (("lead", lead), ("gap", gap)):
+        if block["pages"] or key not in meta:
+            meta[key] = block
     meta_path.write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
     )

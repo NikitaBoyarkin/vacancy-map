@@ -67,8 +67,11 @@ def run(args, check=True):
 
 
 def pages_collected():
+    """Страницы канонической выдачи. Группы (`x…`, `z…`) — не счётчик глубины:
+    иначе провал канонического запроса проходил бы порог `MIN_PAGES` за счёт
+    удачного лид-среза."""
     snapshot = ROOT / "data" / "snapshots" / datetime.now().strftime("%Y-%m-%d") / "raw"
-    return len(list(snapshot.glob("*.json"))) if snapshot.exists() else 0
+    return len(list(snapshot.glob("p*.json"))) if snapshot.exists() else 0
 
 
 def pending_descriptions():
@@ -209,6 +212,16 @@ def main():
         except Exception as error:
             log(f"Авито не обновился ({error}) — сборка продолжается")
             status["steps"].append({"step": "avito", "error": str(error)[:200]})
+        # Хабр Карьера — второй источник той же полки. Сбор best-effort и по
+        # времени дороже Авито (карточки читаются по одной ради текста), но без
+        # него полка «Другие источники» уезжает в прошлое, а по правилу проекта
+        # она обязана оставаться живой.
+        try:
+            run([sys.executable, "data/collect_habr.py"])
+            status["steps"].append({"step": "habr"})
+        except Exception as error:
+            log(f"Хабр не обновился ({error}) — сборка продолжается")
+            status["steps"].append({"step": "habr", "error": str(error)[:200]})
 
         run([sys.executable, "data/build_web.py"])
         # `/eda/` собирает панели из `vacancies.json` (+ `skills.json`), а

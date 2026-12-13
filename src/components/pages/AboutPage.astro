@@ -84,13 +84,16 @@ const jsonLd = [
 
           <h2>The query</h2>
           <p>
-            One query with <code>OR</code> across 38 phrasings: eight base ones (“продуктовый аналитик”,
+            One query with <code>OR</code> across 40 phrasings: eight base ones (“продуктовый аналитик”,
             “аналитик данных”, “product analyst”, “data analyst”, “аналитик продукта”, “BI аналитик”,
             “веб-аналитик”, “продуктовый аналитик данных”), adjacent roles — marketing, growth and
             CJM analyst, customer experience analyst, BI analyst and BI developer, head and lead of
             product analytics, product data analyst, web analyst — and closed gaps in titles: mobile
             analytics, monetisation, advertising, product metrics and the English spellings of the same
             roles. hh deduplicates its own results, so the map and the counters describe one set.
+            Lead roles and the same roles under another wording (<code>cx аналитик</code>,
+            <code>analytics engineer</code>, loyalty programmes) are collected by separate queries:
+            otherwise hh's result cap would push random rows out of the sample.
           </p>
           <p>
             Systems and business analysts are not in the sample: a separate query for them returns
@@ -222,8 +225,9 @@ const jsonLd = [
             <li>
               <strong>Closed jobs and the second source are not the market.</strong> The “Closed” tab
               shows postings from past snapshots that are no longer current: a collected corpus, not a
-              job offer. The “Other sources” tab is Avito's career site: it does not publish a range, so
-              its rows enter neither medians nor money bands.
+              job offer. The “Other sources” tab collects employers' careers sites (Avito, Habr Career):
+              each has its own data model and its own range or none, so their rows enter neither medians
+              nor money bands.
             </li>
           </ul>
 
@@ -271,13 +275,16 @@ const jsonLd = [
 
           <h2>Запрос</h2>
           <p>
-            Один запрос с <code>OR</code> по 38 формулировкам: восемь базовых («продуктовый аналитик»,
+            Один запрос с <code>OR</code> по 40 формулировкам: восемь базовых («продуктовый аналитик»,
             «аналитик данных», «product analyst», «data analyst», «аналитик продукта», «BI аналитик»,
             «веб-аналитик», «продуктовый аналитик данных»), смежные роли — маркетинговый, growth- и
             CJM-аналитик, аналитик клиентского опыта, BI-аналитик и BI-разработчик, руководитель и лид
             продуктовой аналитики, product data analyst, web analyst — и закрытые дыры в заголовках:
             мобильная аналитика, монетизация, реклама, продуктовые метрики и англоязычные формы тех же
             ролей. hh дедуплицирует выдачу сам, поэтому карта и счётчики описывают одно множество.
+            Лид-роли и те же роли под другим словом (<code>cx аналитик</code>,
+            <code>analytics engineer</code>, программы лояльности) собираются отдельными запросами:
+            иначе обрезка выдачи hh выбросила бы из выборки случайные строки.
           </p>
           <p>
             Системных и бизнес-аналитиков в выборке нет: отдельный запрос на них даёт 1 779 вакансий —
@@ -403,8 +410,9 @@ const jsonLd = [
             <li>
               <strong>Закрытые и второй источник — не рынок.</strong> Вкладка «Закрытые» показывает
               вакансии прошлых снимков, которых больше нет в текущем: это собранный корпус, а не
-              предложение работы. Вкладка «Другие источники» — карьерный сайт Авито: вилку он не
-              публикует, поэтому его строки не входят ни в медианы, ни в денежные полосы.
+              предложение работы. Вкладка «Другие источники» собирает карьерные сайты работодателей
+              (Авито, Хабр Карьера): у каждого своя модель данных и своя вилка — или её нет, — поэтому
+              их строки не входят ни в медианы, ни в денежные полосы.
             </li>
           </ul>
 
