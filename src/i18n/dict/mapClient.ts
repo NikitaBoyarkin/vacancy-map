@@ -49,6 +49,15 @@ const ru = {
     "Снимок {date}. Возраст считается по всем открытым вакансиям hh по тем же запросам, что и карта; медианы — по {total} вакансиям, где указана вилка.",
   "slices.flow":
     "Всего открыто {total} {unit}. За последнюю неделю опубликовано {week}%, остальные висят дольше — рынок обновляется медленно.",
+  "slices.from": "от {value}",
+  "slices.forks": "вилок: {n}",
+  "slices.topShare": "{share}% у одного работодателя",
+  "slices.ceiling":
+    "{label}: медиана на потолке шкалы — читать «от {value}»; выше этой суммы вилок в срезе нет.",
+  "slices.concentrated":
+    "{label}: {topForks} из {forks} вилок — один работодатель «{top}»; медиана {value}, без него {without}.",
+  "slices.baseNote":
+    "Медианы считаются только по вакансиям с вилкой: это выборка работодателей, которые её публикуют, а не весь рынок.",
 
   /* ---------- подсказки над марками ---------- */
   "tip.clickToZoom": "{place} · клик приблизит",
@@ -178,6 +187,15 @@ const en: Record<keyof typeof ru, string> = {
     "Snapshot {date}. Age is counted over every open hh vacancy matching the same queries as the map; medians cover the {total} jobs with a stated salary.",
   "slices.flow":
     "{total} {unit} open in total. {week}% were published in the past week; the rest have been up longer — the market refreshes slowly.",
+  "slices.from": "from {value}",
+  "slices.forks": "{n} ranges",
+  "slices.topShare": "{share}% from one employer",
+  "slices.ceiling":
+    "{label}: the median sits at the scale ceiling — read “from {value}”; no range in this slice goes higher.",
+  "slices.concentrated":
+    "{label}: {topForks} of {forks} ranges come from one employer, “{top}”; median {value} vs {without} without it.",
+  "slices.baseNote":
+    "Medians use only postings with a stated range: a sample of employers who publish it, not the whole market.",
 
   /* ---------- markers ---------- */
   "tip.clickToZoom": "{place} · click to zoom in",

@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LOG = Path.home() / "Library" / "Logs" / "vacancy-map.log"
 STATE_DIR = Path.home() / "Library" / "Application Support" / "vacancy-map"
 STATUS = STATE_DIR / "status.json"
+SNAPSHOTS = ROOT / "data" / "snapshots"
 GIT = "/usr/bin/git"
 # cron has a minimal PATH, so the browser-less site build is invoked by absolute path.
 BUN = str(Path.home() / ".bun" / "bin" / "bun")
@@ -217,11 +218,41 @@ def save_status(payload):
     )
 
 
+def previous_run_warning(path=STATUS, snapshots=SNAPSHOTS, today=None):
+    """Прошлый прогон упал и снимка за тот день нет — сказать об этом вслух.
+
+    `status.json` писался с 09.12, но его никто не читал: сайт молча показывал
+    снимок пятидневной давности. Возраст на странице теперь считает браузер,
+    а здесь мы предупреждаем в логе и в статусе нового прогона — пропущенный
+    день не должен выглядеть как обычный успешный старт.
+    """
+    if not path.exists():
+        return None
+    try:
+        previous = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if previous.get("ok") is not False:
+        return None
+    day = (previous.get("started") or previous.get("finished") or "")[:10]
+    today = today or datetime.now().strftime("%Y-%m-%d")
+    if not day or day == today:
+        return None
+    folder = snapshots / day
+    if folder.exists() and any((folder / "raw").glob("*.json")):
+        return None
+    return f"прошлый прогон {day} не удался, снимка за этот день нет — сайт мог остаться на старой дате"
+
+
 def main():
     started = time.time()
     rotate(LOG)
     log("=== сборка снимка ===")
     status = {"started": stamp(), "ok": False, "steps": []}
+    gap = previous_run_warning()
+    if gap:
+        log(f"ПРЕДУПРЕЖДЕНИЕ: {gap}")
+        status["steps"].append({"step": "previous-status", "warning": gap})
 
     try:
         pages = collect_market()

@@ -42,6 +42,7 @@ import {
 import { companiesWithContacts } from "../lib/contacts";
 import { buildMiniGraph } from "../lib/mini-graph";
 import { salaryStats } from "../lib/aggregates";
+import { caveatFor, sliceNotes, sliceValue } from "../lib/slices";
 import { mapClient } from "../i18n/dict/mapClient";
 import { units } from "../i18n/dict/units";
 import { fmtCurrency, fmtMoney, fmtNumber } from "../i18n/format";
@@ -639,9 +640,9 @@ function fillStats() {
   persist();
 }
 
-function barRow(label, value, ratio, tone) {
+function barRow(label, value, ratio, tone, warn = false) {
   const row = document.createElement("div");
-  row.className = "bar-row";
+  row.className = warn ? "bar-row is-warn" : "bar-row";
   if (tone) row.dataset.tone = tone;
 
   const name = document.createElement("span");
@@ -660,6 +661,17 @@ function barRow(label, value, ratio, tone) {
 
   row.append(name, track, amount);
   return row;
+}
+
+function renderSliceNotes(id, notes) {
+  const block = $(id);
+  block.textContent = "";
+  for (const note of notes) {
+    const line = document.createElement("span");
+    line.className = note.warn ? "note-line is-warn" : "note-line";
+    line.textContent = note.text;
+    block.append(line);
+  }
 }
 
 function renderSlices() {
@@ -689,24 +701,41 @@ function renderSlices() {
     });
   }
 
+  const caveats = dynamics.sliceCaveats || {};
   const maxSalary = Math.max(...(dynamics.roleMedians || []).map((row) => row[2] || 0), 1);
   const roleChart = $("role-chart");
   roleChart.textContent = "";
   for (const [label, count, median] of dynamics.roleMedians || []) {
     if (count < 10) continue;
+    const caveat = caveatFor(caveats.role, label);
     roleChart.append(
-      barRow(label, median ? money(median) : t("chart.noSalaries"), median ? median / maxSalary : 0, "amber")
+      barRow(
+        label,
+        sliceValue(median, caveat?.forks, caveat, money, t),
+        median ? median / maxSalary : 0,
+        "amber",
+        caveat?.warning,
+      )
     );
   }
+  renderSliceNotes("role-note", sliceNotes(caveats.role, "role", money, t));
 
   const expChart = $("exp-chart");
   expChart.textContent = "";
   for (const [label, count, median] of dynamics.expMedians || []) {
     if (!count) continue;
+    const caveat = caveatFor(caveats.exp, label);
     expChart.append(
-      barRow(label, median ? money(median) : t("chart.noSalaries"), median ? median / maxSalary : 0, "blue")
+      barRow(
+        label,
+        sliceValue(median, caveat?.forks, caveat, money, t),
+        median ? median / maxSalary : 0,
+        "blue",
+        caveat?.warning || caveat?.lowerBound,
+      )
     );
   }
+  renderSliceNotes("exp-note", sliceNotes(caveats.exp, "exp", money, t));
 
   const history = dynamics.history || [];
   if (history.length > 1) {

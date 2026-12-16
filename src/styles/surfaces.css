@@ -148,6 +148,23 @@
   font-size: 0.7rem;
 }
 
+/* Медиана роли/опыта может измерять одного работодателя или упираться в
+   потолок шкалы. Метка остаётся рядом с числом, а не только в примечании:
+   столбик читается целиком, даже если примечание не дочитали. */
+.bar-row.is-warn .bar-value .bar-warn {
+  color: var(--state-warn);
+}
+
+.slice-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.slice-note .note-line.is-warn {
+  color: var(--state-warn);
+}
+
 /* ---------- /about reading column ---------- */
 
 .page {

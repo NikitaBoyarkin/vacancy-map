@@ -16,13 +16,23 @@
 """
 
 import json
-import math
 import re
 import statistics
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Файл грузят и как скрипт (`python3 data/eda.py`), и через importlib в тестах —
+# без явного корня общий модуль срезов не находится во втором случае.
+sys.path.insert(0, str(ROOT))
+from data.slice_stats import (  # noqa: E402
+    experience_concentration as _experience_concentration,
+    lower_bound,
+    percentile,
+    role_concentration as _role_concentration,
+)
+
 ASSETS = ROOT / "public" / "assets"
 SKILLS = ROOT / "data" / "skills"
 
@@ -70,13 +80,8 @@ SKILL_PATTERNS = {name: re.compile(pattern) for name, pattern in SKILLS_DICT.ite
 
 
 def pct(values, share):
-    if not values:
-        return None
-    ordered = sorted(values)
-    position = (len(ordered) - 1) * share
-    low, high = math.floor(position), math.ceil(position)
-    value = ordered[low] + (ordered[high] - ordered[low]) * (position - low)
-    return round(value)
+    """Прежнее имя перцентиля: формула живёт в `data/slice_stats.py`."""
+    return percentile(values, share)
 
 
 def salary_block(values):
@@ -215,7 +220,7 @@ def experience_curve(rows, experience):
                 "median": pct(values, 0.5) if len(values) >= MIN_MEDIAN else None,
                 # Больше половины вилок среза стоят на максимуме шкалы: медиана — оценка снизу.
                 "atMax": at_max,
-                "lowerBound": bool(values) and at_max > len(values) / 2,
+                "lowerBound": lower_bound(values, top),
             }
         )
     xs = [row["exp"] for row in rows if row["mid"]]
@@ -228,69 +233,20 @@ def experience_concentration(rows, experience):
 
     «6+ лет» — самый уязвимый срез: 16 из 21 вилки в нём может дать одна
     компания с единой ставкой. Тогда медиана описывает её прайс, а не рынок.
+    Формула общая с главной — `data/slice_stats.py`.
     """
-    out = []
-    for index, label in enumerate(experience):
-        forks = [row for row in rows if row["exp"] == index and row["mid"]]
-        if len(forks) < MIN_MEDIAN:
-            continue
-        counts = Counter(row["company"] for row in forks)
-        top, top_n = counts.most_common(1)[0]
-        without = [row["mid"] for row in forks if row["company"] != top]
-        median = pct([row["mid"] for row in forks], 0.5)
-        median_without = pct(without, 0.5) if len(without) >= MIN_MEDIAN else None
-        out.append(
-            {
-                "label": label,
-                "forks": len(forks),
-                "top": top,
-                "topForks": top_n,
-                "share": round(100 * top_n / len(forks), 1),
-                "median": median,
-                "withoutForks": len(without),
-                "medianWithout": median_without,
-                # Больше половины среза — один работодатель: медиана не рыночная.
-                "warning": top_n > len(forks) / 2,
-                # Даже миноритарный работодатель сдвигает медиану на 10%+ — срез
-                # всё равно нельзя читать как ставку рынка.
-                "material": bool(
-                    median
-                    and median_without
-                    and abs(median_without / median - 1) >= 0.1
-                ),
-            }
-        )
-    return out
+    return _experience_concentration(rows, experience)
 
 
 def employer_concentration(rows, roles):
-    """Доля вилок среза у самого частого работодателя и медиана с ним / без него."""
-    out = []
-    for index, label in enumerate(roles):
-        forks = [row for row in rows if row["role"] == index and row["mid"]]
-        if not forks:
-            continue
-        counts = Counter(row["company"] for row in forks)
-        top, top_n = counts.most_common(1)[0]
-        with_top = [row["mid"] for row in forks]
-        without_top = [row["mid"] for row in forks if row["company"] != top]
-        share = round(100 * top_n / len(forks), 1)
-        out.append(
-            {
-                "role": label,
-                "forks": len(forks),
-                "top": top,
-                "topForks": top_n,
-                "share": share,
-                "median": pct(with_top, 0.5) if len(with_top) >= MIN_MEDIAN else None,
-                "withoutForks": len(without_top),
-                "medianWithout": pct(without_top, 0.5)
-                if len(without_top) >= MIN_MEDIAN
-                else None,
-                "warning": share > 30,
-            }
-        )
-    return out
+    """Доля вилок роли у работодателя; ключ `role` сохранён для `/eda/`."""
+    return [
+        {
+            "role": row["label"],
+            **{key: value for key, value in row.items() if key != "label"},
+        }
+        for row in _role_concentration(rows, roles)
+    ]
 
 
 def skills_block(rows, roles, cache):

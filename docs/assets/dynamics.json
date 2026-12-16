@@ -72,6 +72,119 @@
       450000
     ]
   ],
+  "sliceCaveats": {
+    "role": [
+      {
+        "label": "продуктовый",
+        "forks": 21,
+        "top": "Магер Анастасия Степановна",
+        "topForks": 3,
+        "share": 14.3,
+        "median": 226000,
+        "withoutForks": 18,
+        "medianWithout": 275000,
+        "warning": false
+      },
+      {
+        "label": "данные",
+        "forks": 72,
+        "top": "Алабуга, ОЭЗ ППТ",
+        "topForks": 16,
+        "share": 22.2,
+        "median": 148450,
+        "withoutForks": 56,
+        "medianWithout": 132775,
+        "warning": false
+      },
+      {
+        "label": "BI и веб",
+        "forks": 44,
+        "top": "Всесезонный курорт Манжерок",
+        "topForks": 14,
+        "share": 31.8,
+        "median": 121475,
+        "withoutForks": 30,
+        "medianWithout": 149725,
+        "warning": true
+      },
+      {
+        "label": "системный",
+        "forks": 5,
+        "top": "ЗдравЦифра",
+        "topForks": 1,
+        "share": 20.0,
+        "median": 161025,
+        "withoutForks": 4,
+        "medianWithout": 165262,
+        "warning": false
+      },
+      {
+        "label": "другое",
+        "forks": 41,
+        "top": "Конгресс-отель Ареал",
+        "topForks": 3,
+        "share": 7.3,
+        "median": 110000,
+        "withoutForks": 38,
+        "medianWithout": 107350,
+        "warning": false
+      }
+    ],
+    "exp": [
+      {
+        "label": "без опыта",
+        "forks": 11,
+        "top": "Текс-Мод",
+        "topForks": 1,
+        "share": 9.1,
+        "median": 73450,
+        "withoutForks": 10,
+        "medianWithout": 70625,
+        "warning": false,
+        "material": false,
+        "lowerBound": false
+      },
+      {
+        "label": "1–3 года",
+        "forks": 88,
+        "top": "Магер Анастасия Степановна",
+        "topForks": 3,
+        "share": 3.4,
+        "median": 124300,
+        "withoutForks": 85,
+        "medianWithout": 120000,
+        "warning": false,
+        "material": false,
+        "lowerBound": false
+      },
+      {
+        "label": "3–6 лет",
+        "forks": 62,
+        "top": "Всесезонный курорт Манжерок",
+        "topForks": 14,
+        "share": 22.6,
+        "median": 180800,
+        "withoutForks": 48,
+        "medianWithout": 201700,
+        "warning": false,
+        "material": true,
+        "lowerBound": false
+      },
+      {
+        "label": "6+ лет",
+        "forks": 22,
+        "top": "Алабуга, ОЭЗ ППТ",
+        "topForks": 16,
+        "share": 72.7,
+        "median": 450000,
+        "withoutForks": 6,
+        "medianWithout": 172750,
+        "warning": true,
+        "material": true,
+        "lowerBound": true
+      }
+    ]
+  },
   "history": [
     [
       "2026-11-24",

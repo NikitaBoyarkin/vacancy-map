@@ -14,10 +14,20 @@
 import json
 import re
 import statistics
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Скрипт запускают напрямую и через importlib в тестах — общий модуль срезов
+# должен находиться в обоих случаях.
+sys.path.insert(0, str(ROOT))
+from data.slice_stats import (  # noqa: E402
+    experience_concentration,
+    lower_bound,
+    role_concentration,
+)
+
 SNAPSHOTS = ROOT / "data" / "snapshots"
 AREAS = ROOT / "data" / "geo" / "areas.json"
 ASSETS = ROOT / "public" / "assets"
@@ -599,6 +609,28 @@ def main():
             [label, sum(1 for r in rows if r["exp"] == index), median(subset)]
         )
 
+    # Оговорки к тем же срезам: из общего расчёта с `/eda/`, чтобы главная не
+    # показывала медиану роли или опыта без числа вилок и доли работодателя.
+    caveat_rows = [
+        {
+            "role": ROLES.index(row["role"]),
+            "exp": row["exp"],
+            "company": row["company"],
+            "mid": row["mid"],
+        }
+        for row in rows
+        if row["mid"]
+    ]
+    exp_values = [
+        [row["mid"] for row in caveat_rows if row["exp"] == index]
+        for index in range(len(EXPERIENCE))
+    ]
+    exp_top = max((value for values in exp_values for value in values), default=None)
+    exp_caveats = experience_concentration(caveat_rows, EXPERIENCE)
+    for point in exp_caveats:
+        index = EXPERIENCE.index(point["label"])
+        point["lowerBound"] = lower_bound(exp_values[index], exp_top)
+
     # Пустые снимки (сбор упал) остаются на диске для разбора, но в историю
     # не попадают: график с провалами-нулями читается как обвал рынка.
     history = []
@@ -616,6 +648,10 @@ def main():
         or meta.get("periodTotals", {}).get("30"),
         "roleMedians": role_medians,
         "expMedians": exp_medians,
+        "sliceCaveats": {
+            "role": role_concentration(caveat_rows, ROLES),
+            "exp": exp_caveats,
+        },
         "history": history,
     }
     (ASSETS / "stats.json").write_text(

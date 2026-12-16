@@ -195,7 +195,7 @@ const ru = {
   "cut.format": "Формат работы",
   "cut.nOf": "{withSalary} из {n}",
   "cut.note":
-    "Черта — медиана, полоса — от p25 до p75. Срезы меньше {min} вакансий не показываются.",
+    "Черта — медиана, полоса — от p25 до p75. Срезы меньше {min} вакансий не показываются. Разрывы по формату и городу описательны: после разреза по роли и опыту «премия за удалёнку» не подтверждается.",
   "cut.empty": "В этом срезе нет групп с {min}+ вакансиями.",
 
   /* ---------- роль × формат ---------- */
@@ -417,7 +417,7 @@ const en: Record<keyof typeof ru, string> = {
   "cut.format": "Work format",
   "cut.nOf": "{withSalary} of {n}",
   "cut.note":
-    "The tick is the median, the band runs from p25 to p75. Slices of fewer than {min} jobs are not shown.",
+    "The tick is the median, the band runs from p25 to p75. Slices of fewer than {min} jobs are not shown. Work-format and city gaps are descriptive: split by role and experience, the 'remote premium' does not hold.",
   "cut.empty": "No groups with {min}+ jobs in this slice.",
 
   /* ---------- role × format ---------- */
