@@ -48,6 +48,9 @@
   width: min(560px, 100%);
   max-height: min(86dvh, 760px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color) transparent;
   padding: var(--space-6);
   background: var(--background-secondary);
   border: 1px solid var(--border-color);
@@ -56,6 +59,21 @@
   transition:
     opacity var(--dur-base) var(--ease-out),
     transform var(--dur-base) var(--ease-out);
+}
+
+/* Крестик был абсолютным и уезжал вместе с содержимым: в «Срезах рынка»
+   прокрутка на 374 px уводила его за кадр (y 83 → −291). Sticky + float
+   держат выход в кадре, пока читаешь низ; саму прокрутку выдаёт тонкий
+   скроллбар выше. */
+.modal-card > .close {
+  position: sticky;
+  top: 0;
+  float: right;
+  z-index: 1;
+  margin: 0 0 var(--space-1) var(--space-3);
+  /* Sticky едет поверх столбиков — без плашки крестик в них тонет. */
+  background: var(--background-secondary);
+  border: 1px solid var(--border-color);
 }
 
 /* Enters from 0.96, never from 0 — nothing real appears from nothing — and the

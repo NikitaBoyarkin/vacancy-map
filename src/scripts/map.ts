@@ -460,7 +460,6 @@ async function boot() {
     state.roleNames = data.roles;
     state.grades = data.grades;
     restore();
-    buildCitySelect();
     bindUi();
     bindLayers();
     fillStats();
@@ -477,6 +476,11 @@ async function boot() {
     // Готовность объявляет `draw()` атрибутом `data-rendered` на <html> — это
     // тот же контракт, что читает внешний гейт рендера. Ниже — всё, без чего
     // первый кадр возможен, поэтому всё это идёт после него.
+    // Сортировка 80 городов через `localeCompare(…, "ru")` стоит 39 мс на
+    // первой проверке ICU; `<select>` в закрытой панели кадру не нужен. Но
+    // `restoreFromUrl()` ниже ставит `value` для `?city=`, поэтому списки
+    // должны существовать до него — перенос только за кадр, не за восстановление.
+    buildCitySelect();
     restoreFromUrl();
     openFromHash();
     // Подложка — первая в очереди после кадра, и она не блокирует остальное:

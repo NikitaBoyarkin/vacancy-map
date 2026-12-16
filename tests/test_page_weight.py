@@ -129,6 +129,33 @@ class CriticalPath(unittest.TestCase):
                     "(см. design-plans/2026-12-11-map-fast-start.md)",
                 )
 
+    def test_font_preloads_match_font_face_src(self):
+        """Preload шрифта обязан совпадать с `src` в `@font-face` дословно.
+
+        даже query-строкой. `rubik-latin…woff2?v=2` и `rubik-latin…woff2`
+         — разные ключи кэша: браузер качает 25 КБ дважды, а preload не даёт
+        приоритета запросу, который реально рисует цифры и `₽`. Байтовый
+        бюджет это не ловит — считается один из двух запросов.
+        """
+        css = (ROOT / "public" / "fonts" / "fonts.css").read_text(encoding="utf-8")
+        sources = set(re.findall(r'src:\s*url\("([^"]+)"\)', css))
+        preloaded = set()
+        for match in re.finditer(
+            r'<link\s+rel="preload"[^>]*as="font"[^>]*>', self.html
+        ):
+            href = re.search(r'href="([^"]+)"', match.group(0))
+            if href:
+                # `/vacancy-map/fonts/x.woff2?v=2` → `x.woff2?v=2`.
+                preloaded.add(href.group(1).rsplit("/", 1)[-1])
+        self.assertTrue(preloaded, "в <head> нет preload шрифтов")
+        for url in sorted(preloaded):
+            with self.subTest(font=url):
+                self.assertIn(
+                    url,
+                    sources,
+                    "preload не совпадает с @font-face src: шрифт скачается дважды",
+                )
+
     def test_basemap_preload_yields_to_the_frame(self):
         """Подложка грузится параллельно, но уступает полосу первому кадру.
 

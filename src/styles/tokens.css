@@ -279,8 +279,11 @@
 [data-theme="cyberpunk"] {
   /* TokyoNight **Moon** — the same palette `interview-prep` uses: page #222436,
      panels and cards #1e2030, well #2f334d, gutter seam #3b4261, ink #c8d3f5,
-     faint ink #828bb8, blue accent #82aaff, magenta action #c099ff. Measured on
-     the page: normal 10.26:1, muted 4.61:1, accent 6.66:1. */
+     faint ink lifted to #99a3d4, blue accent #82aaff, magenta action #c099ff.
+     Raw #828bb8 measures 4.61:1 on the page but only 3.72:1 on the well — and
+     chips live on the well, so the muted token carries the 4.5 floor there too.
+     Lifted: 6.22:1 on the page, 6.55 on a card, 5.02 on the well.
+     Accent stays 6.66:1. Держит `tests/test_token_contrast.py`. */
   --background-primary: #222436;
   --background-secondary: #1e2030;
   --card-background: #1e2030;
@@ -289,7 +292,7 @@
   --interactive-hover: #3b4261;
 
   --text-normal: #c8d3f5;
-  --text-muted: #828bb8;
+  --text-muted: #99a3d4;
   --border-color: #3b4261;
   --surface-secondary: #2f334d;
 

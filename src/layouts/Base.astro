@@ -188,9 +188,13 @@ const blocks = Array.isArray(jsonLd)
       type="font/woff2"
       crossorigin
     />
+    {/* `?v=2` обязателен: он должен дословно совпадать с `src` в
+         `public/fonts/fonts.css`. Без query это другой ключ кэша — браузер
+         скачивает один и тот же шрифт дважды, а preload не даёт приоритета.
+         Паритет проверяет `tests/test_page_weight.py`. */}
     <link
       rel="preload"
-      href={`${baseSlash}fonts/rubik-latin-wght-normal.woff2`}
+      href={`${baseSlash}fonts/rubik-latin-wght-normal.woff2?v=2`}
       as="font"
       type="font/woff2"
       crossorigin
