@@ -456,6 +456,7 @@ const jsonLd = collectionPage({
     type VacancyViewKey,
   } from "../../lib/vacancy-board";
   import { rank } from "../../lib/search";
+  import { fmtDate } from "../../i18n/format";
   import { isLang, type Lang } from "../../i18n/lang";
   import { binder } from "../../i18n/t";
   import { board as boardDict } from "../../i18n/dict/board";
@@ -673,7 +674,7 @@ const jsonLd = collectionPage({
             const detailsCell = document.createElement("td");
             detailsCell.textContent = card.querySelector(".vacancy-meta")?.textContent?.trim() ?? "";
             const publishedCell = document.createElement("td");
-            publishedCell.textContent = entry.published;
+            publishedCell.textContent = fmtDate(lang, entry.published);
             row.append(titleCell, salaryCell, detailsCell, publishedCell);
             tbody.append(row);
           }

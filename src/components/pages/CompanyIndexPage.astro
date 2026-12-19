@@ -217,7 +217,7 @@ const jsonLd = [
                         {item.n}
                       </span>
                     </span>
-                    <span class="company-median">
+                    <span class:list={["company-median", { "is-missing": item.median == null }]}>
                       {item.median != null ? money(lang, item.median) : t("index.card.noMedian")}
                       {item.withSalary > 0 && <span class="company-median-n">n = {item.withSalary}</span>}
                     </span>

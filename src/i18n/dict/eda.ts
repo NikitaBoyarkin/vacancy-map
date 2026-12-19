@@ -98,6 +98,7 @@ const ru = {
 
   /* ---------- панель фильтров ---------- */
   "filters.title": "Фильтры",
+  "filters.choices": "Роль, опыт, формат",
   "filters.close": "Закрыть",
   "filters.count": "{n} из {total}",
   "filters.role": "Роль",
@@ -336,6 +337,7 @@ const en: Record<keyof typeof ru, string> = {
 
   /* ---------- filter panel ---------- */
   "filters.title": "Filters",
+  "filters.choices": "Role, experience, format",
   "filters.close": "Close",
   "filters.count": "{n} of {total}",
   "filters.role": "Role",

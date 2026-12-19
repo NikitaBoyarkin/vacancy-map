@@ -108,7 +108,7 @@ const choiceGroups: EdaChoiceGroup[] = [
 <aside class="eda-filters" data-eda-filters hidden>
   {/* Поиск, группировка и сортировка — постоянная строка инструментов. */}
   <div class="section-tools index-tools eda-toolbar">
-    <label class="board-field eda-toolbar-field">
+    <label class="board-field eda-toolbar-field eda-toolbar-search">
       <span>{t("filters.search")}</span>
       <input
         data-eda-query
@@ -184,7 +184,7 @@ const choiceGroups: EdaChoiceGroup[] = [
         <div class="eda-choice-popover">
           <EdaFilterPopover
             client:load
-            triggerLabel={t("filters.title")}
+            triggerLabel={t("filters.choices")}
             closeLabel={t("filters.close")}
             groups={choiceGroups}
           />
@@ -278,6 +278,7 @@ const choiceGroups: EdaChoiceGroup[] = [
 <style>
   .eda-filters {
     position: relative;
+    width: 100%;
     min-width: 0;
     font-size: 0.78rem;
     color: var(--text-muted);
@@ -286,10 +287,19 @@ const choiceGroups: EdaChoiceGroup[] = [
   /* Постоянная строка: поиск, группировка, сортировка и кнопка фильтров. */
   .eda-toolbar {
     align-items: flex-end;
+    width: 100%;
   }
 
   .eda-toolbar-field {
     min-width: 0;
+  }
+
+  /* Поиск — главное поле строки: забирает свободную ширину, чтобы
+     плейсхолдер «Название или компания» не обрезался на середине слова.
+     Селекты держат собственную ширину по содержимому. */
+  .eda-toolbar-search {
+    flex: 1 1 16rem;
+    max-width: 22rem;
   }
 
   .eda-toolbar input[type="search"],
@@ -305,7 +315,7 @@ const choiceGroups: EdaChoiceGroup[] = [
   }
 
   .eda-toolbar input[type="search"] {
-    width: min(16rem, 100%);
+    width: 100%;
   }
 
   .eda-toolbar .board-field > span {
@@ -321,7 +331,7 @@ const choiceGroups: EdaChoiceGroup[] = [
   .eda-filters-more > summary {
     display: flex;
     align-items: baseline;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: var(--space-2);
     min-height: 40px;
     padding: 0.45rem 0.75rem;
@@ -332,6 +342,20 @@ const choiceGroups: EdaChoiceGroup[] = [
     font-weight: 600;
     cursor: pointer;
     list-style: none;
+  }
+
+  /* Счётчик прижат к правому краю, стрелка — за ним: раскрытие читается
+     как у селекта, а не как третья подпись в строке. */
+  .eda-filters-more > summary::after {
+    content: "▾";
+    flex: none;
+    margin-left: var(--space-1);
+    font-size: 0.8em;
+    color: var(--text-muted);
+  }
+
+  .eda-filters-more[open] > summary::after {
+    content: "▴";
   }
 
   .eda-filters-more > summary::-webkit-details-marker {
@@ -350,6 +374,7 @@ const choiceGroups: EdaChoiceGroup[] = [
   }
 
   .eda-filters-count {
+    margin-left: auto;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
   }
@@ -431,5 +456,13 @@ const choiceGroups: EdaChoiceGroup[] = [
   .eda-filters-reset {
     margin-top: var(--space-2);
     text-align: left;
+  }
+
+  /* Активная кнопка выбора без JS — тот же акцент, что у островка:
+     бирюза остаётся краской данных, а не действием. */
+  .eda-filters .chip[aria-pressed="true"] {
+    color: var(--accent-ink);
+    background: var(--text-accent);
+    border-color: var(--text-accent);
   }
 </style>

@@ -248,6 +248,7 @@
   line-height: 1.05;
   letter-spacing: -0.02em;
   margin-bottom: var(--space-3);
+  text-wrap: balance;
 }
 
 /* Лид — не сноска к карточкам. Пока он был `1.05rem` против `--text-body:
@@ -268,6 +269,7 @@
   font-size: var(--text-body);
   color: var(--text-muted);
   margin-bottom: var(--space-8);
+  text-wrap: pretty;
 }
 
 .page h2 {
@@ -276,10 +278,12 @@
   font-weight: 700;
   letter-spacing: -0.01em;
   margin: var(--space-8) 0 var(--space-3);
+  text-wrap: balance;
 }
 
 .page p {
   margin-bottom: var(--space-4);
+  text-wrap: pretty;
 }
 
 .page ul {
