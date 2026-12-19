@@ -82,7 +82,7 @@ export function renderKpi(lang: Lang, view: EdaView): string {
   return [
     `<div class="card-cell"><b>${fmtInt(lang, total)}</b><span>${plural(lang, total, units, "unit.vacancies")}</span></div>`,
     `<div class="card-cell"><b>${money(lang, salary.p50)}</b><span>${t("kpi.median")}</span></div>`,
-    `<div class="card-cell"><b>${iqr}</b><span>${t("kpi.iqr")}</span></div>`,
+    `<div class="card-cell card-cell--range"><b>${iqr}</b><span>${t("kpi.iqr")}</span></div>`,
     `<div class="card-cell"><b>${fmtInt(lang, salary.n)}</b><span>${t("kpi.withRange")}</span></div>`,
   ].join("");
 }

@@ -131,8 +131,21 @@ function syncControls(): void {
   chips.formats.forEach((chip) => {
     chip.setAttribute("aria-pressed", String(filters.formats.includes(chip.dataset.edaFormat ?? "")));
   });
-  if (citySelect) citySelect.value = filters.city;
-  if (companySelect) companySelect.value = filters.company;
+  // Кнопки поповера Base UI не хранят своё состояние: они читают aria-pressed
+  // нативных chip-кнопок по этому сигналу (сброс, переход по URL, клик).
+  panel?.dispatchEvent(new Event("eda:chip-sync"));
+  // Нативный селект остаётся источником истины. Combobox-островки слушают
+  // это событие: без него сброс и переход по URL меняли бы селект, но не поле
+  // поиска Base UI. Обычный `change` здесь не годится — он применил бы фильтр
+  // ещё раз и зациклил бы пересчёт.
+  if (citySelect) {
+    citySelect.value = filters.city;
+    citySelect.dispatchEvent(new Event("eda:select-sync"));
+  }
+  if (companySelect) {
+    companySelect.value = filters.company;
+    companySelect.dispatchEvent(new Event("eda:select-sync"));
+  }
   if (queryInput) queryInput.value = filters.query;
   if (minInput) minInput.value = String(filters.min);
   if (maxInput) maxInput.value = String(filters.max);
@@ -296,28 +309,30 @@ function toggleText(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
 
-chips.roles.forEach((chip) => {
-  chip.addEventListener("click", () => {
-    state.filters.roles = toggle(state.filters.roles, Number(chip.dataset.edaRole));
-    syncControls();
-    commit("chip");
-  });
+/** Один путь переключения оси и для нативных кнопок, и для кнопок поповера. */
+function applyChip(button: HTMLElement): void {
+  if (button.dataset.edaRole !== undefined) {
+    state.filters.roles = toggle(state.filters.roles, Number(button.dataset.edaRole));
+  } else if (button.dataset.edaExp !== undefined) {
+    state.filters.exp = toggle(state.filters.exp, Number(button.dataset.edaExp));
+  } else if (button.dataset.edaFormat !== undefined) {
+    state.filters.formats = toggleText(state.filters.formats, button.dataset.edaFormat ?? "");
+  } else {
+    return;
+  }
+  syncControls();
+  commit("chip");
+}
+
+[...chips.roles, ...chips.exp, ...chips.formats].forEach((chip) => {
+  chip.addEventListener("click", () => applyChip(chip));
 });
 
-chips.exp.forEach((chip) => {
-  chip.addEventListener("click", () => {
-    state.filters.exp = toggle(state.filters.exp, Number(chip.dataset.edaExp));
-    syncControls();
-    commit("chip");
-  });
-});
-
-chips.formats.forEach((chip) => {
-  chip.addEventListener("click", () => {
-    state.filters.formats = toggleText(state.filters.formats, chip.dataset.edaFormat ?? "");
-    syncControls();
-    commit("chip");
-  });
+/* Кнопки Base UI-поповера не вызывают `.click()` на нативных чипах: Base UI
+   счёл бы такой клик «вне поповера» и закрыл его. Вместо этого они шлют своё
+   событие, и состояние меняется тем же `applyChip`. */
+panel?.addEventListener("eda:choice", (event) => {
+  if (event.target instanceof HTMLElement) applyChip(event.target);
 });
 
 citySelect?.addEventListener("change", () => {

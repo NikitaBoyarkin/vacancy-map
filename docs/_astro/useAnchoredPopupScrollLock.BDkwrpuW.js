@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime.BLXQ4ufn.js";import{n as t}from"./react-dom.B8f1kk6f.js";import{c as n,dn as r,un as i}from"./usePositioner.vaY1sMb6.js";var a=e(t(),1),o=20;function s(e,t,s,c){let[l,u]=a.useState(!1);r(()=>{if(!e||!t||s==null){u(!1);return}let n=i(s).documentElement.clientWidth,r=s.offsetWidth;u(n>0&&r>0&&r>=n-o)},[e,t,s]),n(e&&(!t||l),c)}export{s as t};

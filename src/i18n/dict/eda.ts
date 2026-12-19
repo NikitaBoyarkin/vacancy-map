@@ -82,8 +82,23 @@ const ru = {
     "Это снимок {date}, а не временной ряд. hh обновляет выдачу ежедневно.",
   "read.method": "Метод, геокодинг и провенанс",
 
+  /* ---------- оговорки в диалоге (Base UI) ---------- */
+  "caveat.trigger": "Почему цифры с пометкой?",
+  "caveat.tooltip":
+    "Оговорки срезов: концентрация работодателя, покрытие вилками и дата снимка",
+  "caveat.title": "Как читать медиану",
+  "caveat.intro":
+    "Пометка «доля топ-работодателя» означает, что медиану среза держит одна компания. Прочитайте оговорки, прежде чем сравнивать числа.",
+  "caveat.close": "Закрыть",
+  "caveat.footnote": "Тот же текст без JS живёт ниже, в разделе «Как это читать».",
+  "combo.placeholder": "Выберите…",
+  "combo.empty": "Ничего не найдено",
+  "combo.open": "Открыть список",
+  "combo.clear": "Очистить",
+
   /* ---------- панель фильтров ---------- */
   "filters.title": "Фильтры",
+  "filters.close": "Закрыть",
   "filters.count": "{n} из {total}",
   "filters.role": "Роль",
   "filters.exp": "Опыт",
@@ -305,8 +320,23 @@ const en: Record<keyof typeof ru, string> = {
     "This is a snapshot of {date}, not a time series. hh refreshes its results daily.",
   "read.method": "Method, geocoding and provenance",
 
+  /* ---------- caveats in the dialog (Base UI) ---------- */
+  "caveat.trigger": "Why are some figures flagged?",
+  "caveat.tooltip":
+    "Slice caveats: employer concentration, salary coverage and the snapshot date",
+  "caveat.title": "How to read the median",
+  "caveat.intro":
+    "A flagged employer share means one company holds the slice median. Read the caveats before comparing the numbers.",
+  "caveat.close": "Close",
+  "caveat.footnote": "Without JS the same text lives below, in “How to read this”.",
+  "combo.placeholder": "Select…",
+  "combo.empty": "No matches",
+  "combo.open": "Open list",
+  "combo.clear": "Clear",
+
   /* ---------- filter panel ---------- */
   "filters.title": "Filters",
+  "filters.close": "Close",
   "filters.count": "{n} of {total}",
   "filters.role": "Role",
   "filters.exp": "Experience",

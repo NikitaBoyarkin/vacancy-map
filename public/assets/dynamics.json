@@ -1,70 +1,70 @@
 {
-  "generated": "2026-12-13",
+  "generated": "2026-12-18",
   "flow": [
     {
       "label": "до суток",
-      "count": 13,
-      "share": 2
+      "count": 55,
+      "share": 8
     },
     {
       "label": "1–3 дня",
-      "count": 133,
-      "share": 19
-    },
-    {
-      "label": "3–7 дней",
-      "count": 108,
+      "count": 103,
       "share": 16
     },
     {
+      "label": "3–7 дней",
+      "count": 98,
+      "share": 15
+    },
+    {
       "label": "неделя–месяц",
-      "count": 438,
-      "share": 63
+      "count": 393,
+      "share": 61
     }
   ],
-  "flowBase": 692,
+  "flowBase": 649,
   "roleMedians": [
     [
       "продуктовый",
-      167,
+      160,
       226000
     ],
     [
       "данные",
-      264,
-      148450
+      252,
+      143450
     ],
     [
       "BI и веб",
-      155,
-      121475
+      137,
+      144075
     ],
     [
       "системный",
-      21,
-      161025
+      20,
+      163850
     ],
     [
       "другое",
-      94,
-      110000
+      89,
+      124300
     ]
   ],
   "expMedians": [
     [
       "без опыта",
-      28,
+      27,
       73450
     ],
     [
       "1–3 года",
-      289,
+      271,
       124300
     ],
     [
       "3–6 лет",
-      327,
-      180800
+      303,
+      200000
     ],
     [
       "6+ лет",
@@ -76,57 +76,57 @@
     "role": [
       {
         "label": "продуктовый",
-        "forks": 21,
-        "top": "Магер Анастасия Степановна",
+        "forks": 17,
+        "top": "Xsolla",
         "topForks": 3,
-        "share": 14.3,
+        "share": 17.6,
         "median": 226000,
-        "withoutForks": 18,
-        "medianWithout": 275000,
+        "withoutForks": 14,
+        "medianWithout": 206225,
         "warning": false
       },
       {
         "label": "данные",
-        "forks": 72,
+        "forks": 74,
         "top": "Алабуга, ОЭЗ ППТ",
         "topForks": 16,
-        "share": 22.2,
-        "median": 148450,
-        "withoutForks": 56,
-        "medianWithout": 132775,
+        "share": 21.6,
+        "median": 143450,
+        "withoutForks": 58,
+        "medianWithout": 129950,
         "warning": false
       },
       {
         "label": "BI и веб",
-        "forks": 44,
-        "top": "Всесезонный курорт Манжерок",
-        "topForks": 14,
-        "share": 31.8,
-        "median": 121475,
-        "withoutForks": 30,
-        "medianWithout": 149725,
-        "warning": true
+        "forks": 25,
+        "top": "RGW",
+        "topForks": 2,
+        "share": 8.0,
+        "median": 144075,
+        "withoutForks": 23,
+        "medianWithout": 146900,
+        "warning": false
       },
       {
         "label": "системный",
-        "forks": 5,
+        "forks": 4,
         "top": "ЗдравЦифра",
         "topForks": 1,
-        "share": 20.0,
-        "median": 161025,
-        "withoutForks": 4,
-        "medianWithout": 165262,
+        "share": 25.0,
+        "median": 163850,
+        "withoutForks": 3,
+        "medianWithout": 169500,
         "warning": false
       },
       {
         "label": "другое",
-        "forks": 41,
-        "top": "Конгресс-отель Ареал",
-        "topForks": 3,
-        "share": 7.3,
-        "median": 110000,
-        "withoutForks": 38,
-        "medianWithout": 107350,
+        "forks": 37,
+        "top": "ММК МОСИНТРАСТ",
+        "topForks": 4,
+        "share": 10.8,
+        "median": 124300,
+        "withoutForks": 33,
+        "medianWithout": 120000,
         "warning": false
       }
     ],
@@ -134,51 +134,51 @@
       {
         "label": "без опыта",
         "forks": 11,
-        "top": "Текс-Мод",
+        "top": "Аз Снабжение",
         "topForks": 1,
         "share": 9.1,
         "median": 73450,
         "withoutForks": 10,
-        "medianWithout": 70625,
+        "medianWithout": 81925,
         "warning": false,
-        "material": false,
+        "material": true,
         "lowerBound": false
       },
       {
         "label": "1–3 года",
-        "forks": 88,
-        "top": "Магер Анастасия Степановна",
+        "forks": 77,
+        "top": "Uniqbro",
         "topForks": 3,
-        "share": 3.4,
+        "share": 3.9,
         "median": 124300,
-        "withoutForks": 85,
-        "medianWithout": 120000,
+        "withoutForks": 74,
+        "medianWithout": 127125,
         "warning": false,
         "material": false,
         "lowerBound": false
       },
       {
         "label": "3–6 лет",
-        "forks": 62,
-        "top": "Всесезонный курорт Манжерок",
-        "topForks": 14,
-        "share": 22.6,
-        "median": 180800,
-        "withoutForks": 48,
-        "medianWithout": 201700,
+        "forks": 48,
+        "top": "ММК МОСИНТРАСТ",
+        "topForks": 4,
+        "share": 8.3,
+        "median": 200000,
+        "withoutForks": 44,
+        "medianWithout": 206225,
         "warning": false,
-        "material": true,
+        "material": false,
         "lowerBound": false
       },
       {
         "label": "6+ лет",
-        "forks": 22,
+        "forks": 21,
         "top": "Алабуга, ОЭЗ ППТ",
         "topForks": 16,
-        "share": 72.7,
+        "share": 76.2,
         "median": 450000,
-        "withoutForks": 6,
-        "medianWithout": 172750,
+        "withoutForks": 5,
+        "medianWithout": 169500,
         "warning": true,
         "material": true,
         "lowerBound": true
@@ -213,6 +213,10 @@
     [
       "2026-12-13",
       692
+    ],
+    [
+      "2026-12-18",
+      649
     ]
   ]
 }

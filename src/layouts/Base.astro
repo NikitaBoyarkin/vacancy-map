@@ -225,6 +225,11 @@ const blocks = Array.isArray(jsonLd)
     <slot name="head" />
   </head>
   <body>
+    {/* Base UI порталит поповеры в body. Изолированный корень делает страницу
+        отдельным контекстом наложения, поэтому локальный z-index страницы не
+        задавит поповер — как бы ни был устроен z-index внутри неё. См. quick-start
+        Base UI и `src/styles/app.css` (.root). */}
+    <div class="root">
     <a class="skip-link" href="#main">{t("skip.link")}</a>
     <SiteNav lang={lang} />
     <SiteSidebar lang={lang} />
@@ -261,5 +266,6 @@ const blocks = Array.isArray(jsonLd)
     </script>
     {/* Плашка «какой файл это рисует» — только в `astro dev`, в сборку не попадает. */}
     <DevSourcePanel />
+    </div>
   </body>
 </html>

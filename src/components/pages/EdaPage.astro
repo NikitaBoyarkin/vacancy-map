@@ -21,6 +21,7 @@ import path from "node:path";
 import Base from "../../layouts/Base.astro";
 import SectionTabs from "../SectionTabs.astro";
 import EdaFilters from "../EdaFilters.astro";
+import EdaCaveats from "../react/EdaCaveats";
 import { snapshotDate } from "../../lib/site";
 import {
   DEFAULT_STATE,
@@ -53,6 +54,7 @@ import { fmtNumber } from "../../i18n/format";
 import { eda } from "../../i18n/dict/eda";
 import { units } from "../../i18n/dict/units";
 import "../../styles/eda.css";
+import "../../styles/eda-base-ui.css";
 
 interface Props {
   lang: Lang;
@@ -97,6 +99,14 @@ const snapshotLabel = snapshotDate(lang, payload.generated);
 const title = t("page.title");
 const description = t("page.description");
 
+/** Оговорки для диалога — те же строки, что и в прозе «Как это читать». */
+const caveats = [
+  { term: t("read.minority.term"), text: t("read.minority.text") },
+  { term: t("read.gross.term"), text: t("read.gross.text") },
+  { term: t("read.thin.term"), text: t("read.thin.text") },
+  { term: t("read.oneDate.term"), text: t("read.oneDate.text", { date: snapshotLabel }) },
+];
+
 /** Вкладки разделов: `id` совпадает с id панели, порядок — порядок чтения. */
 const TABS = [
   { id: "salary", label: t("tab.salary") },
@@ -122,17 +132,27 @@ const TABS = [
     </a>
 
     <h1>{t("page.h1")}</h1>
-    <p class="page-lead">
-      {t("page.lead", {
-        date: snapshotLabel,
-        total: fmtNumber(lang, view.total),
-        jobs: plural(lang, view.total, units, "unit.vacancies"),
-      })}
-    </p>
 
     {/* Сводка живёт вне вкладок: она отвечает на вопрос «что сейчас в фильтре»,
         в каком бы разделе читатель ни находился. */}
     <div class="card-grid" data-eda-part="kpi" set:html={renderKpi(lang, view)}></div>
+
+    {/* Диалог оговорок — прогрессивное улучшение: без JS под ним остаётся
+        тот же текст в разделе «Как это читать». Тултип только визуальная
+        подсказка к кнопке, все существенные условия — внутри диалога. */}
+    <div class="eda-caveats">
+      <EdaCaveats
+        client:load
+        trigger={t("caveat.trigger")}
+        tooltip={t("caveat.tooltip")}
+        title={t("caveat.title")}
+        intro={t("caveat.intro")}
+        items={caveats}
+        close={t("caveat.close")}
+        footnote={t("caveat.footnote")}
+      />
+    </div>
+
     <p class="eda-empty" data-eda-empty role="status" hidden></p>
 
     {/* Вкладки — прогрессивное улучшение. В HTML лежат все панели и все
@@ -245,6 +265,15 @@ const TABS = [
         </li>
       </ul>
       <p><a href={href(lang, "about/")}>{t("read.method")}</a></p>
+      {/* Лид про снимок и методику читается после оговорок: сначала цифры и
+          условия, потом вводная проза. До гидратации это тот же HTML. */}
+      <p class="page-lead">
+        {t("page.lead", {
+          date: snapshotLabel,
+          total: fmtNumber(lang, view.total),
+          jobs: plural(lang, view.total, units, "unit.vacancies"),
+        })}
+      </p>
     </section>
   </main>
 

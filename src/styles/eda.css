@@ -12,9 +12,48 @@
   width: 100%;
 }
 
+/* KPI-плитки — плотная сводка над разделом, а не витрина: четыре числа
+   должны читаться одним взглядом и не отодвигать кнопку оговорок вниз.
+   Переопределяем общий `.card-grid` только здесь — на /about/, /graph/ и
+   /role/ карточки остаются просторными. */
+.page.eda .card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+
+.page.eda .card-cell {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.page.eda .card-cell b {
+  font-size: 1.25rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.page.eda .card-cell span {
+  font-size: 0.7rem;
+}
+
+/* Межквартильный размах — самая длинная подпись: без отдельного кегля он
+   растягивал плитку по max-content и ломал ряд на узком экране. */
+.page.eda .card-cell--range b {
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
 /* «Как это читать» — проза, а не дашборд: строка на 1800px нечитаема. */
 .eda-read {
   max-width: 46rem;
+}
+
+/* Лид переехал сюда из-под h1: здесь это уже не анонс, а продолжение
+   методики, поэтому он не отбивает такой же большой отступ, как вверху. */
+.eda-read .page-lead {
+  margin: var(--space-4) 0 0;
+  font-size: 0.9rem;
 }
 
 /* Таблица, которая влезла целиком, не должна выглядеть обрезанной: тень у
@@ -23,11 +62,11 @@
   background: none;
 }
 
-/* На очень широком экране колонка разделов чуть шире: 200px хватает селектам,
-   но 240 читаются спокойнее. */
+/* На очень широком экране колонка разделов ещё шире: базовые 240px хватают
+   подписи фильтров, но 280 дают комбобоксам и счётчику запас без переносов. */
 @media (min-width: 1440px) {
   .page.eda .section-body {
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: 280px minmax(0, 1fr);
   }
 }
 

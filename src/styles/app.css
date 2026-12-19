@@ -31,10 +31,15 @@ html {
   background: var(--gradient-page) var(--background-primary);
 }
 
+/* `display: flex` переехал на `.root`: он же — изолированный контекст наложения
+   для Base UI порталов, и flex-потомки (шапка, `.app`, подвал) должны остаться
+   его детьми. Порталы живут в `body` вне `.root`, поэтому рисуются поверх. */
 body {
-  display: flex;
-  flex-direction: column;
+  display: block;
   min-height: 100dvh;
+  /* iOS 26+ Safari показывает содержимое под UI-chrome: absolute-бэкдроп
+     диалога обязан отсчитываться от прокрученного visual viewport. */
+  position: relative;
   /* Transparent on purpose: the page colour sits one level up. */
   background-color: transparent;
   color: var(--text-normal);
@@ -45,6 +50,16 @@ body {
   font-size: var(--text-body);
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
+}
+
+/* См. Base UI quick-start: отдельный стековый контекст для приложения. Порталы
+   поповеров рендерятся в `body` рядом с этим корнем, поэтому локальные слои
+   страницы (липкие панели, оверлей карты) не перебивают их. */
+.root {
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
 }
 
 [hidden] {

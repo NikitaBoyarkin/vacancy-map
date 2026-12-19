@@ -15,6 +15,8 @@
  * перестал бы работать после перевода.
  */
 import type { Lang } from "../i18n/lang";
+import EdaCombobox, { type EdaOption } from "../components/react/EdaCombobox";
+import EdaFilterPopover, { type EdaChoiceGroup } from "../components/react/EdaFilterPopover";
 import { binder } from "../i18n/t";
 import { fmtNumber } from "../i18n/format";
 import { eda } from "../i18n/dict/eda";
@@ -41,6 +43,63 @@ const countLabel = t("filters.count", {
   n: fmtNumber(lang, total),
   total: fmtNumber(lang, total),
 });
+
+/**
+ * Пункт «все» — отдельное значение, а не пустая строка: Base UI считает пустое
+ * значение «ничего не выбрано», а нативному селекту нужно именно "".
+ */
+const ALL = "__all__";
+const comboProps = {
+  allValue: ALL,
+  label: t("filters.city"),
+  placeholder: t("combo.placeholder"),
+  emptyLabel: t("combo.empty"),
+  openLabel: t("combo.open"),
+  clearLabel: t("combo.clear"),
+};
+const cityItems: EdaOption[] = [
+  { value: ALL, label: t("filters.allCities") },
+  ...cities.map((city) => ({
+    value: city.value,
+    label: `${cityLabel(lang, city.value)} · ${city.count}`,
+  })),
+];
+const companyItems: EdaOption[] = [
+  { value: ALL, label: t("filters.allCompanies") },
+  ...companies.map((company) => ({
+    value: company.value,
+    label: `${company.value} · ${company.count}`,
+  })),
+];
+
+/** Три оси в одном поповере: подписи и значения берём из тех же словарей,
+ *  что и нативные кнопки, — перевод не должен разойтись между ними. */
+const choiceGroups: EdaChoiceGroup[] = [
+  {
+    label: t("filters.role"),
+    choices: roles.map((role, index) => ({
+      attr: "data-eda-role",
+      value: String(index),
+      label: roleLabel(lang, role),
+    })),
+  },
+  {
+    label: t("filters.exp"),
+    choices: experience.map((value, index) => ({
+      attr: "data-eda-exp",
+      value: String(index),
+      label: experienceLabel(lang, value),
+    })),
+  },
+  {
+    label: t("filters.format"),
+    choices: FORMATS.map((format) => ({
+      attr: "data-eda-format",
+      value: format,
+      label: workplaceLabel(lang, format),
+    })),
+  },
+];
 ---
 
 <aside class="eda-filters" data-eda-filters hidden>
@@ -53,37 +112,50 @@ const countLabel = t("filters.count", {
     </summary>
 
     <div class="eda-filters-body">
-      <p class="group-label">{t("filters.role")}</p>
-      <div class="chips">
-        {
-          roles.map((role, index) => (
-            <button class="chip" type="button" data-eda-role={index} aria-pressed="false">
-              {roleLabel(lang, role)}
-            </button>
-          ))
-        }
-      </div>
+      {/* До гидратации видны нативные кнопки — страница без JS остаётся
+          рабочим отчётом с теми же фильтрами. Островок прячет их и показывает
+          одну кнопку с поповером, но по-прежнему нажимает их под капотом. */}
+      <div class="eda-choice-groups" data-eda-choice-groups>
+        <p class="group-label">{t("filters.role")}</p>
+        <div class="chips">
+          {
+            roles.map((role, index) => (
+              <button class="chip" type="button" data-eda-role={index} aria-pressed="false">
+                {roleLabel(lang, role)}
+              </button>
+            ))
+          }
+        </div>
 
-      <p class="group-label">{t("filters.exp")}</p>
-      <div class="chips">
-        {
-          experience.map((value, index) => (
-            <button class="chip" type="button" data-eda-exp={index} aria-pressed="false">
-              {experienceLabel(lang, value)}
-            </button>
-          ))
-        }
-      </div>
+        <p class="group-label">{t("filters.exp")}</p>
+        <div class="chips">
+          {
+            experience.map((value, index) => (
+              <button class="chip" type="button" data-eda-exp={index} aria-pressed="false">
+                {experienceLabel(lang, value)}
+              </button>
+            ))
+          }
+        </div>
 
-      <p class="group-label">{t("filters.format")}</p>
-      <div class="chips">
-        {
-          FORMATS.map((format) => (
-            <button class="chip" type="button" data-eda-format={format} aria-pressed="false">
-              {workplaceLabel(lang, format)}
-            </button>
-          ))
-        }
+        <p class="group-label">{t("filters.format")}</p>
+        <div class="chips">
+          {
+            FORMATS.map((format) => (
+              <button class="chip" type="button" data-eda-format={format} aria-pressed="false">
+                {workplaceLabel(lang, format)}
+              </button>
+            ))
+          }
+        </div>
+      </div>
+      <div class="eda-choice-popover">
+        <EdaFilterPopover
+          client:load
+          triggerLabel={t("filters.title")}
+          closeLabel={t("filters.close")}
+          groups={choiceGroups}
+        />
       </div>
 
       <label class="field">
@@ -98,6 +170,15 @@ const countLabel = t("filters.count", {
             ))
           }
         </select>
+        <div class="eda-combobox">
+          <EdaCombobox
+            client:load
+            selectSelector="[data-eda-city]"
+            items={cityItems}
+            {...comboProps}
+            label={t("filters.city")}
+          />
+        </div>
       </label>
 
       <label class="field">
@@ -112,6 +193,15 @@ const countLabel = t("filters.count", {
             ))
           }
         </select>
+        <div class="eda-combobox">
+          <EdaCombobox
+            client:load
+            selectSelector="[data-eda-company]"
+            items={companyItems}
+            {...comboProps}
+            label={t("filters.company")}
+          />
+        </div>
       </label>
 
       <label class="field">
