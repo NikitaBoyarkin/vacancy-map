@@ -158,10 +158,11 @@ const TABS = [
     {/* Вкладки — прогрессивное улучшение. В HTML лежат все панели и все
         якорные ссылки; `SectionTabs` превращает список ссылок в `role="tablist"`
         и прячет неактивные панели. Без JS страница читается сверху вниз.
-        На широком экране меню и фильтры — боковая колонка, на узком — полоса. */}
-    <SectionTabs label={t("page.tabsLabel")} items={TABS}>
+        Фильтры — в правом верхнем углу панелей (`slot="head"`), как инструменты
+        доски `/vacancy/`; слева остаётся только меню разделов. */}
+    <SectionTabs label={t("page.tabsLabel")} items={TABS} wide>
       <EdaFilters
-        slot="side"
+        slot="head"
         {lang}
         roles={payload.roles}
         experience={payload.experience}

@@ -106,75 +106,77 @@ const jsonLd = [
     </p>
 
     {/*
-      Выбор работодателя: одно поле вместо сорока двух кнопок. Значение опции —
-      уже готовый адрес (`href()` учитывает язык и `base`), поэтому скрипту
-      нечего собирать: он переходит по выбранному. Пустая опция — заглушка,
-      без скрипта она остаётся видимой подсказкой, а список работодателей —
-      доской ниже, поэтому `noscript` называет этот путь словами.
+      Все инструменты доски — в правом верхнем углу, одной строкой, как на
+      `/vacancy/`. Выбор работодателя: одно поле вместо сорока двух кнопок.
+      Значение опции — уже готовый адрес (`href()` учитывает язык и `base`),
+      поэтому скрипту нечего собирать: он переходит по выбранному. Пустая
+      опция — заглушка, без скрипта она остаётся видимой подсказкой, а список
+      работодателей — доской ниже, поэтому `noscript` называет этот путь
+      словами. DOM-порядок сохранён: выбор стоит до доски (держит
+      `tests/test_built_pages.py`).
     */}
-    <div class="index-tools board-tools company-pick">
-      <label class="board-field board-field--grow">
-        <span>{t("index.pick.label")}</span>
-        <select id="company-pick" autocomplete="off">
-          <option value="">{t("index.pick.placeholder")}</option>
-          {
-            list.map((item) => (
-              <option value={href(lang, `company/${item.slug}/`)}>
-                {t("index.pick.option", {
-                  company: item.company,
-                  jobs: t("index.card.jobs", {
-                    n: item.n,
-                    vacancies: plural(lang, item.n, units, "unit.vacancies"),
-                  }),
-                })}
-              </option>
-            ))
-          }
-        </select>
-      </label>
-      <noscript>
-        <p class="company-pick-note">{t("index.pick.noscript")}</p>
-      </noscript>
-    </div>
-
-    <div class="index-tools board-tools">
-      <label class="board-field">
-        <span>{t("index.tools.group")}</span>
-        <select id="company-group">
-          {
-            companyGroups(lang).map((option) => (
-              <option value={option.value} selected={option.value === DEFAULT_GROUP}>
-                {option.label}
-              </option>
-            ))
-          }
-        </select>
-      </label>
-      <label class="board-field">
-        <span>{t("index.tools.sort")}</span>
-        <select id="company-sort">
-          {
-            companySorts(lang).map((option) => (
-              <option value={option.value} selected={option.value === DEFAULT_SORT}>
-                {option.label}
-              </option>
-            ))
-          }
-        </select>
-      </label>
-      <label class="board-field board-field--grow">
-        <span>{t("index.tools.search")}</span>
-        <input
-          id="company-filter"
-          type="search"
-          placeholder={t("index.tools.searchPlaceholder")}
-          aria-label={t("index.tools.searchLabel")}
-          autocomplete="off"
-        />
-      </label>
-      <span class="index-count" id="company-count" aria-live="polite">
-        {t("index.count", { shown: list.length, total: list.length })}
-      </span>
+    <div class="section-head">
+      <div class="section-tools index-tools board-tools company-pick">
+        <label class="board-field board-field--grow">
+          <span>{t("index.pick.label")}</span>
+          <select id="company-pick" autocomplete="off">
+            <option value="">{t("index.pick.placeholder")}</option>
+            {
+              list.map((item) => (
+                <option value={href(lang, `company/${item.slug}/`)}>
+                  {t("index.pick.option", {
+                    company: item.company,
+                    jobs: t("index.card.jobs", {
+                      n: item.n,
+                      vacancies: plural(lang, item.n, units, "unit.vacancies"),
+                    }),
+                  })}
+                </option>
+              ))
+            }
+          </select>
+        </label>
+        <label class="board-field">
+          <span>{t("index.tools.group")}</span>
+          <select id="company-group">
+            {
+              companyGroups(lang).map((option) => (
+                <option value={option.value} selected={option.value === DEFAULT_GROUP}>
+                  {option.label}
+                </option>
+              ))
+            }
+          </select>
+        </label>
+        <label class="board-field">
+          <span>{t("index.tools.sort")}</span>
+          <select id="company-sort">
+            {
+              companySorts(lang).map((option) => (
+                <option value={option.value} selected={option.value === DEFAULT_SORT}>
+                  {option.label}
+                </option>
+              ))
+            }
+          </select>
+        </label>
+        <label class="board-field board-field--grow">
+          <span>{t("index.tools.search")}</span>
+          <input
+            id="company-filter"
+            type="search"
+            placeholder={t("index.tools.searchPlaceholder")}
+            aria-label={t("index.tools.searchLabel")}
+            autocomplete="off"
+          />
+        </label>
+        <span class="index-count" id="company-count" aria-live="polite">
+          {t("index.count", { shown: list.length, total: list.length })}
+        </span>
+        <noscript>
+          <p class="company-pick-note">{t("index.pick.noscript")}</p>
+        </noscript>
+      </div>
     </div>
 
     <div class="board-cols" id="company-board">

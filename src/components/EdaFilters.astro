@@ -1,11 +1,14 @@
 ---
 /**
- * Панель фильтров `/eda/` — в левой колонке разделов, рядом с вкладками.
+ * Панель инструментов `/eda/` — в правом верхнем углу панелей, рядом с
+ * вкладками-разделами (`slot="head"` в `SectionTabs`), как инструменты доски
+ * `/vacancy/`. Поиск, группировка и сортировка видны сразу; остальные фильтры
+ * (роль, опыт, формат, город, компания, вилка) лежат под кнопкой «Фильтры».
  *
  * Разметка серверная и без обработчиков: `src/scripts/eda.ts` находит панель по
  * `data-eda-filters`, читает элементы по `data-eda-*` и пересобирает дашборды.
  * Сама панель спрятана (`hidden`), пока скрипт не поднялся: без JS фильтр —
- * это кнопки, которые ничего не делают, и обещать их нельзя. HTML панелей при
+ * это кнопки, которые ничего не делают, и обечать их нельзя. HTML панелей при
  * этом остаётся рабочим — страница читается как отчёт.
  *
  * Язык приходит пропом: подпись на экране переводится (`roleLabel`,
@@ -103,212 +106,281 @@ const choiceGroups: EdaChoiceGroup[] = [
 ---
 
 <aside class="eda-filters" data-eda-filters hidden>
-  <details open>
-    <summary>
-      <span>{t("filters.title")}</span>
-      <span class="eda-filters-count" data-eda-count aria-live="polite">
-        {countLabel}
-      </span>
-    </summary>
+  {/* Поиск, группировка и сортировка — постоянная строка инструментов. */}
+  <div class="section-tools index-tools eda-toolbar">
+    <label class="board-field eda-toolbar-field">
+      <span>{t("filters.search")}</span>
+      <input
+        data-eda-query
+        type="search"
+        placeholder={t("filters.searchPlaceholder")}
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </label>
 
-    <div class="eda-filters-body">
-      {/* До гидратации видны нативные кнопки — страница без JS остаётся
-          рабочим отчётом с теми же фильтрами. Островок прячет их и показывает
-          одну кнопку с поповером, но по-прежнему нажимает их под капотом. */}
-      <div class="eda-choice-groups" data-eda-choice-groups>
-        <p class="group-label">{t("filters.role")}</p>
-        <div class="chips">
-          {
-            roles.map((role, index) => (
-              <button class="chip" type="button" data-eda-role={index} aria-pressed="false">
-                {roleLabel(lang, role)}
-              </button>
-            ))
-          }
+    <label class="board-field eda-toolbar-field">
+      <span>{t("filters.group")}</span>
+      <select data-eda-group>
+        {GROUP_AXES.map((axis) => <option value={axis}>{t(AXIS_KEYS[axis])}</option>)}
+      </select>
+    </label>
+
+    <label class="board-field eda-toolbar-field">
+      <span>{t("filters.sort")}</span>
+      <select data-eda-sort>
+        {GROUP_SORTS.map((sort) => <option value={sort}>{t(SORT_KEYS[sort])}</option>)}
+      </select>
+    </label>
+
+    {/* Остальные фильтры уезжают под кнопку: в строке остаются только те
+        органы, без которых дашборд нельзя пересобрать одним движением. */}
+    <details class="eda-filters-more">
+      <summary>
+        <span>{t("filters.title")}</span>
+        <span class="eda-filters-count" data-eda-count aria-live="polite">
+          {countLabel}
+        </span>
+      </summary>
+
+      <div class="eda-filters-body">
+        {/* До гидратации видны нативные кнопки — страница без JS остаётся
+            рабочим отчётом с теми же фильтрами. Островок прячет их и показывает
+            одну кнопку с поповером, но по-прежнему нажимает их под капотом. */}
+        <div class="eda-choice-groups" data-eda-choice-groups>
+          <p class="group-label">{t("filters.role")}</p>
+          <div class="chips">
+            {
+              roles.map((role, index) => (
+                <button class="chip" type="button" data-eda-role={index} aria-pressed="false">
+                  {roleLabel(lang, role)}
+                </button>
+              ))
+            }
+          </div>
+
+          <p class="group-label">{t("filters.exp")}</p>
+          <div class="chips">
+            {
+              experience.map((value, index) => (
+                <button class="chip" type="button" data-eda-exp={index} aria-pressed="false">
+                  {experienceLabel(lang, value)}
+                </button>
+              ))
+            }
+          </div>
+
+          <p class="group-label">{t("filters.format")}</p>
+          <div class="chips">
+            {
+              FORMATS.map((format) => (
+                <button class="chip" type="button" data-eda-format={format} aria-pressed="false">
+                  {workplaceLabel(lang, format)}
+                </button>
+              ))
+            }
+          </div>
         </div>
-
-        <p class="group-label">{t("filters.exp")}</p>
-        <div class="chips">
-          {
-            experience.map((value, index) => (
-              <button class="chip" type="button" data-eda-exp={index} aria-pressed="false">
-                {experienceLabel(lang, value)}
-              </button>
-            ))
-          }
-        </div>
-
-        <p class="group-label">{t("filters.format")}</p>
-        <div class="chips">
-          {
-            FORMATS.map((format) => (
-              <button class="chip" type="button" data-eda-format={format} aria-pressed="false">
-                {workplaceLabel(lang, format)}
-              </button>
-            ))
-          }
-        </div>
-      </div>
-      <div class="eda-choice-popover">
-        <EdaFilterPopover
-          client:load
-          triggerLabel={t("filters.title")}
-          closeLabel={t("filters.close")}
-          groups={choiceGroups}
-        />
-      </div>
-
-      <label class="field">
-        <span>{t("filters.city")}</span>
-        <select data-eda-city>
-          <option value="">{t("filters.allCities")}</option>
-          {
-            cities.map((city) => (
-              <option value={city.value}>
-                {cityLabel(lang, city.value)} · {city.count}
-              </option>
-            ))
-          }
-        </select>
-        <div class="eda-combobox">
-          <EdaCombobox
+        <div class="eda-choice-popover">
+          <EdaFilterPopover
             client:load
-            selectSelector="[data-eda-city]"
-            items={cityItems}
-            {...comboProps}
-            label={t("filters.city")}
+            triggerLabel={t("filters.title")}
+            closeLabel={t("filters.close")}
+            groups={choiceGroups}
           />
         </div>
-      </label>
 
-      <label class="field">
-        <span>{t("filters.company")}</span>
-        <select data-eda-company>
-          <option value="">{t("filters.allCompanies")}</option>
-          {
-            companies.map((company) => (
-              <option value={company.value}>
-                {company.value} · {company.count}
-              </option>
-            ))
-          }
-        </select>
-        <div class="eda-combobox">
-          <EdaCombobox
-            client:load
-            selectSelector="[data-eda-company]"
-            items={companyItems}
-            {...comboProps}
-            label={t("filters.company")}
-          />
+        <label class="field">
+          <span>{t("filters.city")}</span>
+          <select data-eda-city>
+            <option value="">{t("filters.allCities")}</option>
+            {
+              cities.map((city) => (
+                <option value={city.value}>
+                  {cityLabel(lang, city.value)} · {city.count}
+                </option>
+              ))
+            }
+          </select>
+          <div class="eda-combobox">
+            <EdaCombobox
+              client:load
+              selectSelector="[data-eda-city]"
+              items={cityItems}
+              {...comboProps}
+              label={t("filters.city")}
+            />
+          </div>
+        </label>
+
+        <label class="field">
+          <span>{t("filters.company")}</span>
+          <select data-eda-company>
+            <option value="">{t("filters.allCompanies")}</option>
+            {
+              companies.map((company) => (
+                <option value={company.value}>
+                  {company.value} · {company.count}
+                </option>
+              ))
+            }
+          </select>
+          <div class="eda-combobox">
+            <EdaCombobox
+              client:load
+              selectSelector="[data-eda-company]"
+              items={companyItems}
+              {...comboProps}
+              label={t("filters.company")}
+            />
+          </div>
+        </label>
+
+        <div class="field">
+          <span>{t("filters.salary")} <b data-eda-salary>{tc("salary.any")}</b></span>
+          <div class="range-pair">
+            <input
+              data-eda-min
+              type="range"
+              min="0"
+              max="500000"
+              step="25000"
+              value="0"
+              aria-label={t("filters.salaryFrom")}
+            />
+            <input
+              data-eda-max
+              type="range"
+              min="0"
+              max="500000"
+              step="25000"
+              value="500000"
+              aria-label={t("filters.salaryTo")}
+            />
+          </div>
         </div>
-      </label>
 
-      <label class="field">
-        <span>{t("filters.search")}</span>
-        <input
-          data-eda-query
-          type="search"
-          placeholder={t("filters.searchPlaceholder")}
-          autocomplete="off"
-          spellcheck="false"
-        />
-      </label>
+        <label class="check">
+          <input data-eda-salary-only type="checkbox" />
+          {t("filters.salaryOnly")}
+        </label>
 
-      <div class="field">
-        <span>{t("filters.salary")} <b data-eda-salary>{tc("salary.any")}</b></span>
-        <div class="range-pair">
-          <input
-            data-eda-min
-            type="range"
-            min="0"
-            max="500000"
-            step="25000"
-            value="0"
-            aria-label={t("filters.salaryFrom")}
-          />
-          <input
-            data-eda-max
-            type="range"
-            min="0"
-            max="500000"
-            step="25000"
-            value="500000"
-            aria-label={t("filters.salaryTo")}
-          />
-        </div>
+        <button class="text-button eda-filters-reset" type="button" data-eda-reset hidden>
+          {t("filters.reset")}
+        </button>
+
+        <p class="note">{t("filters.note")}</p>
       </div>
-
-      <label class="check">
-        <input data-eda-salary-only type="checkbox" />
-        {t("filters.salaryOnly")}
-      </label>
-
-      <label class="field">
-        <span>{t("filters.group")}</span>
-        <select data-eda-group>
-          {GROUP_AXES.map((axis) => <option value={axis}>{t(AXIS_KEYS[axis])}</option>)}
-        </select>
-      </label>
-
-      <label class="field">
-        <span>{t("filters.sort")}</span>
-        <select data-eda-sort>
-          {GROUP_SORTS.map((sort) => <option value={sort}>{t(SORT_KEYS[sort])}</option>)}
-        </select>
-      </label>
-
-      <button class="text-button eda-filters-reset" type="button" data-eda-reset hidden>
-        {t("filters.reset")}
-      </button>
-
-      <p class="note">{t("filters.note")}</p>
-    </div>
-  </details>
+    </details>
+  </div>
 </aside>
 
 <style>
   .eda-filters {
+    position: relative;
     min-width: 0;
     font-size: 0.78rem;
     color: var(--text-muted);
   }
 
-  .eda-filters summary {
+  /* Постоянная строка: поиск, группировка, сортировка и кнопка фильтров. */
+  .eda-toolbar {
+    align-items: flex-end;
+  }
+
+  .eda-toolbar-field {
+    min-width: 0;
+  }
+
+  .eda-toolbar input[type="search"],
+  .eda-toolbar select {
+    min-height: 40px;
+    padding: 0.45rem 0.75rem;
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--text-normal);
+    background: var(--card-background);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+  }
+
+  .eda-toolbar input[type="search"] {
+    width: min(16rem, 100%);
+  }
+
+  .eda-toolbar .board-field > span {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+  }
+
+  /* Кнопка остальных фильтров и счётчик в одной плашке. Выравнивание строки
+     задаёт `.section-head` из `ui.css`. Сам `<details>` намеренно не
+     позиционируем: иначе выпадающая панель меряется от кнопки и на узком
+     экране уходит за край. Её контейнер — вся панель `.eda-filters`. */
+
+  .eda-filters-more > summary {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-2);
-    padding: var(--space-1) 0;
-    border-bottom: 1px solid var(--border-color);
+    min-height: 40px;
+    padding: 0.45rem 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--card-background);
     color: var(--text-muted);
     font-weight: 600;
     cursor: pointer;
     list-style: none;
   }
 
-  .eda-filters summary::-webkit-details-marker {
+  .eda-filters-more > summary::-webkit-details-marker {
     display: none;
   }
 
-  .eda-filters summary:hover,
-  .eda-filters details[open] > summary {
+  .eda-filters-more > summary:hover,
+  .eda-filters-more[open] > summary {
     color: var(--text-accent);
+    border-color: var(--text-accent);
+  }
+
+  .eda-filters-more > summary:focus-visible {
+    outline: 2px solid var(--text-accent);
+    outline-offset: 2px;
   }
 
   .eda-filters-count {
     font-weight: 400;
     font-variant-numeric: tabular-nums;
-    color: var(--text-muted);
   }
 
+  /* Выпадающая панель: остальные фильтры не занимают место в строке и не
+     отодвигают графики. На узком экране строка выравнивается по левому краю,
+     поэтому панель прижимается к её левому краю, а не к правому. */
   .eda-filters-body {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    right: 0;
+    z-index: var(--z-dialog);
     display: grid;
-    /* `minmax(0, 1fr)`, а не авто-колонка: селект компании тянется по самой
-       длинной опции (124 символа) и выпихивает всю левую колонку за экран. */
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
-    padding-top: var(--space-3);
+    width: min(22rem, calc(100vw - 2 * var(--space-5)));
+    max-height: min(70dvh, 34rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-3);
+    background: var(--card-background, var(--background-primary));
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 40%);
+  }
+
+  @media (max-width: 1280px) {
+    .eda-filters-body {
+      right: auto;
+      left: 0;
+    }
   }
 
   .eda-filters-body > * {
@@ -316,7 +388,7 @@ const choiceGroups: EdaChoiceGroup[] = [
   }
 
   /* Только поля ввода и селекты: общее `input` растянуло бы чекбокс «Только
-     с вилкой» на всю ширину колонки. */
+     с вилкой» на всю ширину панели. */
   .eda-filters-body select,
   .eda-filters-body input[type="search"],
   .eda-filters-body input[type="range"] {

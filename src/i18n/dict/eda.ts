@@ -45,7 +45,7 @@ const ru = {
   "panel.coverage.title": "Покрытие вилками",
   "panel.groups.title": "Срез по группам",
   "panel.groups.lead":
-    "Одна таблица на выбранную группировку: сколько вакансий в группе, у скольких есть вилка, квартили и не держится ли медиана на одном работодателе. Группировка и сортировка — в панели слева; клик по заголовку сортирует таблицу по этой колонке.",
+    "Одна таблица на выбранную группировку: сколько вакансий в группе, у скольких есть вилка, квартили и не держится ли медиана на одном работодателе. Группировка и сортировка — в правом верхнем углу раздела; клик по заголовку сортирует таблицу по этой колонке.",
   "panel.exp.title": "Опыт и медиана",
   "panel.exp.lead":
     "Медиана вилки по уровням опыта. Столбец — медиана, под ним — сколько вилок стоит за числом; срезы меньше трёх вилок не считаются.",
@@ -283,7 +283,7 @@ const en: Record<keyof typeof ru, string> = {
   "panel.coverage.title": "Salary range coverage",
   "panel.groups.title": "Slice by group",
   "panel.groups.lead":
-    "One table per grouping: how many jobs a group holds, how many of them name a range, the quartiles, and whether the median rests on a single employer. Grouping and sorting live in the panel on the left; clicking a column header sorts the table by it.",
+    "One table per grouping: how many jobs a group holds, how many of them name a range, the quartiles, and whether the median rests on a single employer. Grouping and sorting sit in the top-right toolbar; clicking a column header sorts the table by it.",
   "panel.exp.title": "Experience and the median",
   "panel.exp.lead":
     "Median salary range by experience level. The bar is the median, n beneath it is the number of ranges behind the figure; slices with fewer than three ranges are not computed.",

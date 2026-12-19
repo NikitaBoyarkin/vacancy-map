@@ -212,7 +212,7 @@ const jsonLd = collectionPage({
       {hasPair && <a href={href(lang, "changes/")}>{t("link.changes")}</a>}
     </p>
 
-    <SectionTabs label={t("tabs.label")} items={TABS} sticky={false}>
+    <SectionTabs label={t("tabs.label")} items={TABS} sticky={false} wide>
       <div class="section-panel" id="board" data-tab-panel="board">
         <section>
           {/* Инструменты — в правом верхнем углу панели. `data-tab-extra`

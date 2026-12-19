@@ -203,8 +203,11 @@
 /* Доска `/company/` на всю ширину окна: колонки делят экран, но шапка
    остаётся читаемой колонкой — строка на 1600px читается хуже, чем на 46rem. */
 .page--wide {
+  /* Одна мера поля для шапки и для панелей: `wide`-режим `SectionTabs` снимает
+     только рейл, но сохраняет эти отступы, чтобы крайние ячейки не обрезались. */
+  --page-gutter: clamp(var(--space-5), 3vw, var(--space-10));
   max-width: none;
-  padding-inline: clamp(var(--space-5), 3vw, var(--space-10));
+  padding-inline: var(--page-gutter);
 }
 
 .page--wide h1,

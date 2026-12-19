@@ -439,13 +439,10 @@ async function start(): Promise<void> {
 
   if (panel) {
     panel.hidden = false;
-    const details = panel.querySelector<HTMLDetailsElement>("details");
-    const wide = window.matchMedia("(min-width: 861px)");
-    const syncOpen = () => {
-      if (details) details.open = wide.matches;
-    };
-    wide.addEventListener("change", syncOpen);
-    syncOpen();
+    // Панель — компактная строка в правом верхнем углу: остальные фильтры
+    // открывает сам читатель кнопкой `<details>`, а не ширина окна. Раньше
+    // здесь по `matchMedia` принудительно открывали её на широком экране,
+    // и свернуть её было нельзя.
   }
 
   syncControls();

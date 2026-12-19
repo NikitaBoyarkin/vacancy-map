@@ -542,16 +542,19 @@
   font-weight: 600;
 }
 
-/* Инструменты доски — в правом верхнем углу панели; собственного заголовка и
-   лида у доски больше нет, вкладки остаются в левой колонке разделов. */
-.board-head {
+/* Инструменты панели — в правом верхнем углу. Один приём на три доски:
+   `/vacancy/` (`.board-head`), `/company/` и `/eda/` (`.section-head`).
+   Собственного заголовка у досок нет, вкладки остаются в левой колонке. */
+.board-head,
+.section-head {
   display: flex;
   justify-content: flex-end;
   margin-bottom: var(--space-4);
 }
 
-/* Инструменты доски: вид, три поля и счётчик одной компактной строкой. */
-.vacancy-tools {
+/* Инструменты панели: вид, поля и счётчик одной компактной строкой. */
+.vacancy-tools,
+.section-tools {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -563,11 +566,13 @@
 
 /* Узкий экран: инструменты выравниваются по левому краю доски. */
 @media (max-width: 1280px) {
-  .board-head {
+  .board-head,
+  .section-head {
     justify-content: flex-start;
   }
 
-  .vacancy-tools {
+  .vacancy-tools,
+  .section-tools {
     justify-content: flex-start;
   }
 }
