@@ -891,7 +891,17 @@ mark {
   cursor: grabbing;
 }
 
-.map-svg:focus-visible {
+/* UA-браузер рисует свой `outline` на любом `:focus` SVG, даже когда
+   `:focus-visible` не совпал; без сброса после клика вокруг всей карты
+   оставалась синяя рамка. */
+.map-svg:focus {
+  outline: none;
+}
+
+/* Рамка фокуса — для клавиатуры. После клика указателем `chooseCity` ставит
+   `pointer-focus`: фокус на карте нужен для Esc, а синяя рамка вокруг всего
+   кадра — нет. Первая же клавиша на карте класс снимает. */
+.map-svg:focus-visible:not(.pointer-focus) {
   outline: 2px solid var(--data-warm);
 }
 

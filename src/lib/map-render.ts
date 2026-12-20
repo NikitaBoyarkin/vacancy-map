@@ -298,6 +298,38 @@ export function projectFrame(meta: MapMeta, frame: FrameSize): MapFrame {
 }
 
 /**
+ * Ядро облака точек для кадра города: по каждой оси отбрасываются крайние
+ * `trim` долей точек (по умолчанию 2 %), чтобы одна дальняя геокодировка не
+ * сжимала кадр. Возвращает мировые координаты; `null` — точек нет.
+ */
+export interface CoreBox {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+export function coreBounds(points: readonly Point[], trim = 0.02): CoreBox | null {
+  if (!points.length) return null;
+  const quantile = (values: number[], q: number): number => {
+    const sorted = [...values].sort((a, b) => a - b);
+    const index = Math.min(
+      sorted.length - 1,
+      Math.max(0, Math.round(q * (sorted.length - 1)))
+    );
+    return sorted[index];
+  };
+  const xs = points.map((point) => point[0]);
+  const ys = points.map((point) => point[1]);
+  return {
+    x0: quantile(xs, trim),
+    y0: quantile(ys, trim),
+    x1: quantile(xs, 1 - trim),
+    y1: quantile(ys, 1 - trim),
+  };
+}
+
+/**
  * Радиус кружка города: `clamp(3.5 + 2.2·√n, 4, 26)`.
  *
  * Площадь растёт с числом вакансий, но не безгранично: Москва (468) упирается

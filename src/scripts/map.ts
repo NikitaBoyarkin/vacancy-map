@@ -62,6 +62,7 @@ import {
   NARROW_WIDTH,
   SALARY_DOT_RADIUS,
   SALARY_COLORS,
+  coreBounds,
   hexbins,
   isOverflow,
   labelLimit,
@@ -116,7 +117,10 @@ let contactCompanies = new Set<string>();
 
 const SAVED_KEY = "vacancy-map.saved.v1";
 const CITY_ZOOM = 3.4;
-const MAX_ZOOM = 140;
+/* Предел зума. 140 не давал московскому кадру заполнить экран: ядро точек
+ * города — около 0.9 мировой единицы, то есть 600+ px масштаба на 1440 px.
+ * Поднят до 640, чтобы `zoomToCity` упирался в кадр, а не в потолок. */
+const MAX_ZOOM = 640;
 
 const state = {
   meta: null,
@@ -215,15 +219,17 @@ function group(parent, id, className) {
 
 /* Сцена собирается один раз: join переиспользует узлы, а CSS гасит
  * неактивный слой по `#map[data-layer]`. Порядок групп — снизу вверх, ровно
- * как в контракте разметки: сетка, города, вакансии, кольца, подписи, фокус. */
+ * как в контракте разметки: сетка, города, кольца км, вакансии, подписи,
+ * фокус. Кольца под марками: иначе подпись «5 км» и пунктир рисовались поверх
+ * кружков-кластеров и читались как чужая подпись марки. */
 function ensureScene() {
   if (scene) return scene;
   const hex = group(mapEl, "hex", "layer layer-density");
   const cities = group(mapEl, "cities");
   const density = group(cities, null, "layer layer-density");
   const salary = group(cities, null, "layer layer-salary");
-  const points = group(mapEl, "points");
   const rings = group(mapEl, "rings");
+  const points = group(mapEl, "points");
   const labels = group(mapEl, "labels");
   const focus = group(mapEl, "focus-ring");
   const ring = svgEl("circle");
@@ -341,18 +347,11 @@ function zoomToCity(name, animate = true) {
   if (!city || !frame) return;
   const index = state.cities.indexOf(city);
   const points = state.filtered.filter((point) => point.city === index);
-  let box = null;
-  for (const point of points) {
-    const { x, y } = point.world;
-    box = box
-      ? {
-          x0: Math.min(box.x0, x),
-          y0: Math.min(box.y0, y),
-          x1: Math.max(box.x1, x),
-          y1: Math.max(box.y1, y),
-        }
-      : { x0: x, y0: y, x1: x, y1: y };
-  }
+  // Кадр — по ядру облака (2–98 % по осям), а не по всему bbox: одна
+  // дальняя геокодировка (92 км от центра Москвы) растягивала bbox вшестеро
+  // и оставляла город крошкой в пустом экране. Выбросы по-прежнему рисуются
+  // и достижимы панорамой.
+  const box = coreBounds(points.map((point) => [point.world.x, point.world.y]));
 
   if (!box) {
     const point = frame.world(city[2], city[1]);
@@ -360,11 +359,11 @@ function zoomToCity(name, animate = true) {
     return;
   }
 
-  const spanX = Math.max(box.x1 - box.x0, 0.6);
-  const spanY = Math.max(box.y1 - box.y0, 0.6);
+  const spanX = Math.max(box.x1 - box.x0, 0.25);
+  const spanY = Math.max(box.y1 - box.y0, 0.25);
   const scale = Math.max(
     9,
-    Math.min(MAX_ZOOM, Math.min(width / (spanX * 1.6), height / (spanY * 1.6)))
+    Math.min(MAX_ZOOM, Math.min(width / (spanX * 1.35), height / (spanY * 1.35)))
   );
   moveTo({ x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, scale }, animate);
 }
@@ -1254,14 +1253,31 @@ function placeTip(px, py) {
   const tip = $("map-tip");
   tip.hidden = false;
   const box = tip.getBoundingClientRect();
+  // Открытая панель выбора занимает правый (широкий кадр) или нижний
+  // (телефон) край `.map-area`. Подсказка обязана остаться в свободной части:
+  // иначе она ныряла под панель и читалась обрезанной («Аналитик да…»).
+  let limitRight = width - 8;
+  let limitBottom = height - 8;
+  const area = $("map-area");
+  const detail = $("detail");
+  if (area.classList.contains("has-panel") && detail) {
+    const areaRect = area.getBoundingClientRect();
+    const panel = detail.getBoundingClientRect();
+    if (panel.width && panel.height) {
+      const panelLeft = panel.left - areaRect.left;
+      const panelTop = panel.top - areaRect.top;
+      if (panelLeft > width * 0.35) limitRight = Math.min(limitRight, panelLeft - 8);
+      else if (panelTop > height * 0.35) limitBottom = Math.min(limitBottom, panelTop - 8);
+    }
+  }
   let left = px + 16;
   let top = py + 16;
-  // У края карты подсказка переезжает на другую сторону курсора, а не
-  // обрезается вьюпортом.
-  if (left + box.width > width - 8) left = px - box.width - 16;
-  if (top + box.height > height - 8) top = py - box.height - 16;
-  tip.style.left = `${Math.round(Math.max(8, left))}px`;
-  tip.style.top = `${Math.round(Math.max(8, top))}px`;
+  // У края свободной части подсказка переезжает на другую сторону курсора,
+  // а не обрезается панелью или вьюпортом.
+  if (left + box.width > limitRight) left = px - box.width - 16;
+  if (top + box.height > limitBottom) top = py - box.height - 16;
+  tip.style.left = `${Math.round(Math.max(8, Math.min(left, limitRight - box.width)))}px`;
+  tip.style.top = `${Math.round(Math.max(8, Math.min(top, limitBottom - box.height)))}px`;
 }
 
 function showTip(marker, px, py) {
@@ -1568,7 +1584,7 @@ function drawCityDensity(cities, named) {
       node.addEventListener("pointerleave", () => applyHover(null, 0, 0));
       node.addEventListener("click", (event) => {
         event.stopPropagation();
-        chooseCity(datum(node).name);
+        chooseCity(datum(node).name, true);
       });
       node.appendChild(svgEl("title"));
       return node;
@@ -1597,7 +1613,7 @@ function drawCityDensity(cities, named) {
       node.addEventListener("pointerleave", () => applyHover(null, 0, 0));
       node.addEventListener("click", (event) => {
         event.stopPropagation();
-        chooseCity(datum(node).name);
+        chooseCity(datum(node).name, true);
       });
       const ring = svgEl("circle");
       ring.setAttribute("class", "ring");
@@ -1657,7 +1673,7 @@ function drawCitySalary(cities) {
       node.addEventListener("pointerleave", () => applyHover(null, 0, 0));
       node.addEventListener("click", (event) => {
         event.stopPropagation();
-        chooseCity(datum(node).name);
+        chooseCity(datum(node).name, true);
       });
       const dot = svgEl("circle");
       dot.setAttribute("class", "dot");
@@ -2023,10 +2039,15 @@ function draw() {
   const cities = aggregateCities();
   const named = namedCities(cities);
   const showCities = view.k < CITY_ZOOM;
-  const bins = hexbins(
-    state.filtered.map((point) => screenOf(point.lng, point.lat)),
-    width <= NARROW_WIDTH ? HEX_SIDE_NARROW : HEX_SIDE
-  );
+  // Гексагоны — агрегат «где ищут» на кадре страны. На городском зуме те же
+  // вакансии уже стоят точками и кружками с числом: сетка под ними дублировала
+  // бы одни и те же марки сплошным пятном.
+  const bins = showCities
+    ? hexbins(
+        state.filtered.map((point) => screenOf(point.lng, point.lat)),
+        width <= NARROW_WIDTH ? HEX_SIDE_NARROW : HEX_SIDE
+      )
+    : [];
 
   drawHex(bins);
   style(scene.cities, "display", showCities ? null : "none");
@@ -2107,7 +2128,7 @@ function nearestCity(px, py, limit = 22) {
 }
 
 /** Город выбран кликом или Enter: фильтр в URL, потом кадр на город. */
-function chooseCity(name) {
+function chooseCity(name, fromPointer = false) {
   if (!name) return;
   state.city = name;
   $("city").value = name;
@@ -2116,11 +2137,15 @@ function chooseCity(name) {
   zoomToCity(name);
   // Клик мышью не оставляет фокус на карте, и Esc после выбора города не
   // срабатывал. Фокус на `#map` возвращает клавиатурный выход и заодно
-  // сообщает скринридеру, где теперь находится пользователь.
+  // сообщает скринридеру, где теперь находится пользователь. После клика
+  // указателем рамка фокуса вокруг всей карты — шум, поэтому класс
+  // `pointer-focus` её выключает до первого нажатия клавиши.
+  mapEl.classList.toggle("pointer-focus", fromPointer);
   mapEl.focus({ preventScroll: true });
 }
 
 function onMapKeydown(event) {
+  mapEl.classList.remove("pointer-focus");
   const key = event.key;
   if (key === "ArrowRight" || key === "ArrowDown") {
     event.preventDefault();
@@ -2920,7 +2945,7 @@ function bindUi() {
     if (!view || view.k >= CITY_ZOOM) return;
     const rect = mapEl.getBoundingClientRect();
     const hit = nearestCity(event.clientX - rect.left, event.clientY - rect.top);
-    if (hit) chooseCity(hit.name);
+    if (hit) chooseCity(hit.name, true);
   });
   mapEl.addEventListener("pointerleave", () => applyHover(null, 0, 0));
   mapEl.addEventListener("keydown", onMapKeydown);

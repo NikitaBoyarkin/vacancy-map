@@ -29,6 +29,7 @@ import {
   RADIUS_MIN,
   SALARY_COLORS,
   SALARY_DOMAIN,
+  coreBounds,
   hexbins,
   isOverflow,
   labelLimit,
@@ -729,5 +730,34 @@ describe("layoutMarkers — марки не слипаются", () => {
 
   test("пустой вход — пустая раскладка", () => {
     expect(layoutMarkers([])).toEqual([]);
+  });
+});
+
+describe("coreBounds — кадр города по ядру облака", () => {
+  test("крайние точки-выбросы не растягивают кадр", () => {
+    const cloud: Array<[number, number]> = [];
+    for (let i = 0; i < 98; i += 1) cloud.push([100 + (i % 10), 100 + Math.floor(i / 10)]);
+    cloud.push([1000, 100], [100, 1000]);
+    const box = coreBounds(cloud);
+    expect(box).not.toBeNull();
+    // Полный размах — 900 по обеим осям; ядро 2–98 % остаётся в пределах сетки.
+    expect(box!.x1 - box!.x0).toBeLessThan(20);
+    expect(box!.y1 - box!.y0).toBeLessThan(20);
+  });
+
+  test("мало точек — полный размах, а не пустая коробка", () => {
+    expect(coreBounds([[0, 0], [10, 20], [5, 7]])).toEqual({ x0: 0, y0: 0, x1: 10, y1: 20 });
+  });
+
+  test("одна точка — коробка вырождается в неё, пустой вход — null", () => {
+    expect(coreBounds([[7, 9]])).toEqual({ x0: 7, y0: 9, x1: 7, y1: 9 });
+    expect(coreBounds([])).toBeNull();
+  });
+
+  test("детерминизм и независимость от порядка входа", () => {
+    const points: Array<[number, number]> = [
+      [4, 1], [9, 8], [2, 6], [7, 3], [5, 5], [1, 9], [8, 2], [3, 7], [6, 4],
+    ];
+    expect(coreBounds(points)).toEqual(coreBounds([...points].reverse()));
   });
 });

@@ -153,10 +153,11 @@ const jsonLd = [
             <li>
               <strong>Two layers.</strong> A layer is the question the map answers right now, and the
               switch changes not only colour but what the map measures. “Density” answers “where they
-              hire”: a hexagon grid counts postings per cell, named cities get a ring and a label, the
-              dot radius is the number of postings, and Moscow's radius hits the cap and is marked
-              dashed. “Salary” answers “where they pay”: dots are the same size and the colour is the
-              city's median range.
+              hire”: a hexagon grid counts postings per cell (on the country frame — in city zoom the
+              grid gives way to posting dots), named cities get a ring and a label, the dot radius is
+              the number of postings, and Moscow's radius hits the cap and is marked dashed. “Salary”
+              answers “where they pay”: dots are the same size and the colour is the city's median
+              range.
             </li>
             <li>
               <strong>No median is not “cheap”.</strong> A hollow dot in the salary layer means fewer
@@ -166,6 +167,8 @@ const jsonLd = [
             </li>
             <li>
               <strong>A frame, not a third layer.</strong> Close zoom is a scale, not a separate mode:
+              the city frame fits the core of the cloud (2–98 % per axis) so a single far point does
+              not shrink the city, while the outliers stay on the map and remain reachable by panning;
               postings become dots — each at its own point or, where that point is already taken, a
               numbered circle, so no two marks touch — the basemap dims, and rings of 5 and 15 km
               appear from the city centre — at Moscow zoom, administrative borders carry no information
@@ -343,10 +346,10 @@ const jsonLd = [
             <li>
               <strong>Два слоя.</strong> Слой — это вопрос, на который карта отвечает прямо сейчас, и
               переключатель меняет не только цвет, но и то, чем карта меряет. «Плотность» отвечает «где
-              ищут»: сетка гексагонов считает, сколько вакансий попало в ячейку, кольцо и подпись есть у
-              названных городов, радиус кружка — число вакансий, а у Москвы он упирается в предел и
-              помечен пунктиром. «Вилка» отвечает «где платят»: кружки одного размера, цвет — медианной
-              вилке города.
+              ищут»: сетка гексагонов считает, сколько вакансий попало в ячейку (на кадре страны — в
+              городском зуме её сменяют точки вакансий), кольцо и подпись есть у названных городов,
+              радиус кружка — число вакансий, а у Москвы он упирается в предел и помечен пунктиром.
+              «Вилка» отвечает «где платят»: кружки одного размера, цвет — медианной вилке города.
             </li>
             <li>
               <strong>Нет медианы — это не «дёшево».</strong> Полый кружок в слое «вилка» значит, что
@@ -355,10 +358,11 @@ const jsonLd = [
             </li>
             <li>
               <strong>Кадр, а не третий слой.</strong> Ближний зум — это масштаб, а не отдельный режим:
-              вакансии показываются точками — каждая на своей координате, а если место занято, кружком
-              с числом, так что две марки не касаются друг друга; подложка гаснет, а от
-              центра города появляются кольца 5 и 15 км — на московском зуме административные границы уже
-              не несут информации. Врезка — лупа: под курсором она показывает город крупно, а без
+              кадр города вписывает ядро облака (2–98 % по осям), чтобы одна дальняя точка не сжимала
+              город, а сами выбросы остаются на карте и достижимы панорамой; вакансии показываются
+              точками — каждая на своей координате, а если место занято, кружком с числом, так что две
+              марки не касаются друг друга; подложка гаснет, а от центра города появляются кольца 5 и
+              15 км — на московском зуме административные границы уже не несут информации. Врезка — лупа: под курсором она показывает город крупно, а без
               наведения — Москву, которая перевешивает рынок; внутригородская геометрия в общем кружке
               не видна. При приближении лупа показывает город, в который приблизились, а выбранный город
               — важнее соседей.
