@@ -27,6 +27,7 @@ const ru = {
 
   "nav.menu": "Меню разделов",
   "nav.sections": "Разделы сайта",
+  "nav.quick": "Основные разделы",
 
   "search.label": "Поиск по вакансиям",
   "search.placeholder": "Найти",
@@ -86,6 +87,7 @@ const en: Record<keyof typeof ru, string> = {
 
   "nav.menu": "Section menu",
   "nav.sections": "Site sections",
+  "nav.quick": "Main sections",
 
   "search.label": "Search jobs",
   "search.placeholder": "Search",

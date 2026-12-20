@@ -131,6 +131,60 @@
   background: var(--interactive-hover);
 }
 
+/* Быстрые разделы в шапке. Три пилюли, а не девять пунктов: столько влезает в
+   строку рядом со знаком, поиском и темой. Геометрия повторяет `.chip` и
+   `.site-noscript a` — те же скругление, паддинг и размер шрифта, — чтобы
+   шапка не заводила четвёртый класс кнопок.
+
+   Иконка в пилюле — тот же `.icon`, что у поиска и кнопки меню, но 15px:
+   18px рядом с подписью 0.85rem выглядит крупнее букв и держит пилюлю выше
+   строки. Набор путей общий с меню (`src/lib/nav-icons.ts`). */
+.site-sections {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.site-sections a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 30px;
+  padding: 2px var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  background: var(--card-background);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    background var(--dur-fast) ease;
+}
+
+.site-sections .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.site-sections a:hover {
+  color: var(--text-accent);
+  border-color: var(--text-accent);
+}
+
+/* Текущий раздел залит акцентом, а не только цветом текста: в строке из трёх
+   пилюль подчёркивание некуда ставить, и подсветка иначе читалась бы как ховер. */
+.site-sections a[aria-current="page"] {
+  color: var(--accent-ink);
+  background: var(--text-accent);
+  border-color: var(--text-accent);
+}
+
 .site-footer {
   flex: none;
   margin-top: auto;
@@ -212,13 +266,20 @@ html {
   outline-offset: 1px;
 }
 
-/* Полоса `<noscript>` — единственное, что переносится: шапка теперь держит
-   четыре элемента, и на 390px они влезают в одну строку. */
+/* Полоса `<noscript>` — единственное, что переносится: в шапке держится пять
+   элементов (кнопка, знак, три пилюли разделов, поиск, тема), и на 390px они
+   влезают в одну строку только без пилюль. */
 @media (max-width: 900px) {
   .site-nav {
     flex-wrap: wrap;
     row-gap: var(--space-1);
     padding-bottom: var(--space-1);
+  }
+
+  /* Те же три раздела остаются в меню и в `<noscript>`; в шапке на этой ширине
+     они отнимали бы место у поиска — единственного поля на всю страницу. */
+  .site-sections {
+    display: none;
   }
 
   .site-noscript {

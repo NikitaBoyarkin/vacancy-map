@@ -9,6 +9,14 @@
  * 900px. Ссылки всё равно остаются на каждой странице: панель меню всегда в
  * HTML, а `<noscript>` ниже дублирует её полосой для читателя без JS.
  *
+ * Исключение — три раздела, которые читатель ищет из шапки, а не в меню:
+ * доска вакансий, аналитика и компании (`SECTIONS`). Это не откат решения выше:
+ * девять пунктов не влезали на 900px, а три влезают, и именно их открывают с
+ * карты чаще остальных. Подписи, адреса и активность берутся из тех же
+ * `navItems()` и `isNavActive()`, поэтому шапка не разойдётся с меню на первой
+ * же правке списка разделов. Ниже 900px пилюли прячутся: там шапка переносится,
+ * а те же ссылки лежат в панели.
+ *
  * The brand is a `<span>`, not an `<h1>`: the page's own heading is the only
  * h1, and on the map it is visually hidden (the map is the page).
  *
@@ -17,6 +25,7 @@
  * слэш даёт 404 в продакшене.
  */
 import { isNavActive, navItems } from "../lib/site";
+import { NAV_ICONS } from "../lib/nav-icons";
 import { href, type Lang } from "../i18n/lang";
 import { binder } from "../i18n/t";
 import { chrome } from "../i18n/dict/chrome";
@@ -30,6 +39,13 @@ const t = binder(lang, chrome);
 const here = Astro.url.pathname;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const NAV = navItems(lang);
+
+/**
+ * Быстрые разделы в строке шапки. Берутся из `navItems()`, а не пишутся здесь:
+ * подпись, адрес и активность тогда одни и те же в шапке, в меню и в `<noscript>`.
+ */
+const HEADER_KEYS = new Set(["nav.vacancy", "nav.eda", "nav.company"]);
+const SECTIONS = NAV.filter((item) => HEADER_KEYS.has(item.key));
 ---
 
 <header class="site-nav">
@@ -56,6 +72,26 @@ const NAV = navItems(lang);
     <span class="site-brand-name">{t("brand.name")}</span>
     <span class="site-brand-sub">{t("brand.sub")}</span>
   </a>
+
+  {/* Быстрые разделы. В меню они есть, но с карты до них три клика: открыть
+      меню, найти строку, закрыть. Пилюли не дублируют `<noscript>`-полосу —
+      та для читателя без JS, эта для браузера, где меню за кнопкой. Иконка та
+      же, что у пункта меню (`NAV_ICONS`): раздел должен выглядеть одним и тем же
+      объектом в двух местах, иначе «Компании» в шапке читались бы как другой
+      раздел, чем «Компании» в панели. */}
+  <nav class="site-sections" aria-label={t("nav.quick")}>
+    {
+      SECTIONS.map((item) => (
+        <a
+          href={href(lang, item.href)}
+          aria-current={isNavActive(item.href, here, base, lang) ? "page" : undefined}
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS[item.href]} />
+          <span>{item.label}</span>
+        </a>
+      ))
+    }
+  </nav>
 
   {/* Без JS меню не открыть, поэтому разделы дублируются полосой. В браузере с
       JS это содержимое вообще не парсится как разметка — ссылок в DOM нет, и

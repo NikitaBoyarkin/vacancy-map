@@ -1747,6 +1747,7 @@ mark {
   .chip,
   .theme-toggle,
   .nav-toggle,
+  .site-sections a,
   .layers button,
   .tools button {
     min-height: 44px;
