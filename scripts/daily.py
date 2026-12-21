@@ -16,7 +16,7 @@ import json
 import subprocess
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -282,6 +282,16 @@ def main():
         except Exception as error:
             log(f"Хабр не обновился ({error}) — сборка продолжается")
             status["steps"].append({"step": "habr", "error": str(error)[:200]})
+        # Заметки Z-core — те же Другие источники (GeekJob, Telegram, порталы):
+        # полка обязана обновляться и когда сайты недоступны. Шаг best-effort:
+        # vault — личный путь, на другой машине его может не быть.
+        try:
+            since = (datetime.now() - timedelta(days=1)).date().isoformat()
+            run([sys.executable, "data/collect_zcore.py", since])
+            status["steps"].append({"step": "zcore"})
+        except Exception as error:
+            log(f"Z-core не обновился ({error}) — сборка продолжается")
+            status["steps"].append({"step": "zcore", "error": str(error)[:200]})
 
         run([sys.executable, "data/build_web.py"])
         # `/eda/` собирает панели из `vacancies.json` (+ `skills.json`), а

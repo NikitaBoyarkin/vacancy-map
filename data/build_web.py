@@ -361,15 +361,16 @@ def build_history(available, current_ids, generated):
 def build_external(root, generated):
     """Другие источники: вакансии карьерных сайтов, а не снимка hh.
 
-    Сейчас их два — Авито (`data/avito/`) и Хабр (`data/habr/`), по файлу на
-    источник и дату. Строки всех источников складываются в один ассет: полка
+    Сейчас источники — Авито (`data/avito/`), Хабр (`data/habr/`), GeekJob,
+    Telegram и карьерный портал Циана (импорт из Z-core, `data/collect_zcore.py`),
+    по файлу на источник и дату. Строки всех источников складываются в один ассет: полка
     «Другие источники» одна, а `source` в каждой строке говорит, откуда она.
     В рынок эти строки не входят ни счётчиком, ни медианой: у источников другая
     модель данных (своя дата, свой формат, часто нет вилки), и складывать её с
     hh значило бы сравнивать разные единицы.
     """
     sources = []
-    for folder in ("avito", "habr"):
+    for folder in ("avito", "habr", "geekjob", "telegram", "cian"):
         files = (
             sorted((root / "data" / folder).glob("*.json"))
             if (root / "data" / folder).exists()
