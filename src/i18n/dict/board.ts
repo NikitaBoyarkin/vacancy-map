@@ -87,6 +87,8 @@ const ru = {
 
   "card.missingSalary": "вилку не назвали",
   "card.noCompany": "компания не указана",
+  "card.noCity": "город не указан",
+  "card.noSource": "источник не указан",
   "card.from": "от {money}",
   "card.to": "до {money}",
 
@@ -95,6 +97,11 @@ const ru = {
   "group.workplace": "По формату",
   "group.salary": "По вилке",
   "group.age": "По свежести",
+  // Оси разрезов: компания, город и источник — строки снимка, поэтому их
+  // подпись — данные; ключ нужен только для пустого значения.
+  "group.company": "По компании",
+  "group.city": "По городу",
+  "group.source": "По источнику",
 
   "sort.publishedDesc": "Свежие: сначала новые",
   "sort.publishedAsc": "Свежие: сначала старые",
@@ -182,6 +189,8 @@ const en: Record<keyof typeof ru, string> = {
 
   "card.missingSalary": "no salary range",
   "card.noCompany": "company not stated",
+  "card.noCity": "city not listed",
+  "card.noSource": "source not listed",
   "card.from": "from {money}",
   "card.to": "up to {money}",
 
@@ -190,6 +199,9 @@ const en: Record<keyof typeof ru, string> = {
   "group.workplace": "By format",
   "group.salary": "By salary",
   "group.age": "By freshness",
+  "group.company": "By company",
+  "group.city": "By city",
+  "group.source": "By source",
 
   "sort.publishedDesc": "Fresh: newest first",
   "sort.publishedAsc": "Fresh: oldest first",

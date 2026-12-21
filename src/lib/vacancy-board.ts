@@ -1,5 +1,6 @@
 /**
- * Доска вакансий `/vacancy/`: группировки, сортировки и отбор для вкладок.
+ * Доски `/vacancy/`: группировки, сортировки и отбор для «Доски» и четырёх
+ * разрезов — «Свежие», «Без вилки», «Другие источники», «Закрытые».
  *
  * Модуль чистый: ни DOM, ни `fs`, ни `astro:content` — поэтому и сборка, и
  * браузерный скрипт считают группы одними и теми же функциями, а порядок
@@ -22,7 +23,7 @@ import { prepare, rank, type Prepared } from "./search";
 import type { Lang } from "../i18n/lang";
 import { binder } from "../i18n/t";
 import { board as boardDict } from "../i18n/dict/board";
-import { experienceLabel, roleLabel, workplaceLabel } from "../i18n/vocabulary";
+import { experienceLabel, cityLabel, roleLabel, workplaceLabel } from "../i18n/vocabulary";
 
 /** Подмножество полей вакансии, нужное доске. */
 export interface VacancyItem {
@@ -45,9 +46,22 @@ export interface VacancyItem {
   salaryTo: number | null;
   mid: number | null;
   currency: string | null;
+  /**
+   * Источник объявления — только у «Других источников» (`external.json`), у hh
+   * пусто: доска группирует по нему этот разрез («на доске hh» оси источника нет).
+   */
+  source?: string | null;
 }
 
-export type VacancyGroupKey = "role" | "experience" | "workplace" | "salary" | "age";
+export type VacancyGroupKey =
+  | "role"
+  | "experience"
+  | "workplace"
+  | "salary"
+  | "age"
+  | "company"
+  | "city"
+  | "source";
 
 export type VacancySortKey =
   | "published-desc"
@@ -104,6 +118,18 @@ const GROUP_ROWS: readonly GroupRow[] = [
   { value: "age", key: "group.age" },
 ];
 
+/**
+ * Оси доски-разреза, которых нет на основной доске. Компания, город и источник
+ * — строки снимка («Career.avito.com»), подпись — данные, а не словарь; ключи
+ * словаря ниже нужны только для пустого значения («не указано»).
+ * «Роли» у внешних источников нет: их модель данных не различает роли.
+ */
+const SLICE_GROUP_ROWS: readonly GroupRow[] = [
+  { value: "company", key: "group.company" },
+  { value: "city", key: "group.city" },
+  { value: "source", key: "group.source" },
+];
+
 /** Порядки сортировки в том виде, в каком их видит читатель: новые сверху. */
 const SORT_ROWS: readonly { value: VacancySortKey; key: BoardKey }[] = [
   { value: "published-desc", key: "sort.publishedDesc" },
@@ -126,7 +152,81 @@ export function vacancySorts(lang: Lang): { value: VacancySortKey; label: string
   return SORT_ROWS.map((row) => ({ value: row.value, label: t(row.key) }));
 }
 
-const GROUP_KEYS = GROUP_ROWS.map((row) => row.value);
+/** Разрезы-вкладки `/vacancy/`: доски с теми же инструментами, что у «Доски». */
+export type SliceBoardSlice = "fresh" | "no-salary" | "external" | "closed";
+
+/**
+ * Оси каждого разреза — то, что у его строк вообще есть. «Без вилки» не
+ * предлагает денежные оси: сам разрез — отсутствие вилки, и одна полоса
+ * «без рублёвой вилки» ничего не группирует. Внешним источникам недоступны
+ * роль, опыт, деньги и возраст — их нет в их модели данных; их оси — компания,
+ * город, формат и источник. У архива нет оси свежести: все его записи старше
+ * недели, и одна полоса «старше недели» тоже ничего не группирует.
+ */
+const SLICE_GROUP_SET: Record<SliceBoardSlice, readonly VacancyGroupKey[]> = {
+  fresh: ["role", "experience", "workplace", "salary", "age"],
+  "no-salary": ["role", "experience", "workplace", "age"],
+  external: ["company", "city", "workplace", "source"],
+  closed: ["role", "experience", "workplace", "salary"],
+};
+
+/** Денежные и календарные сортировки предлагаются только там, где есть данные. */
+const SLICE_SORT_SET: Record<SliceBoardSlice, readonly VacancySortKey[]> = {
+  fresh: ["published-desc", "published-asc", "salary-desc", "salary-asc", "title", "company"],
+  "no-salary": ["published-desc", "published-asc", "title", "company"],
+  external: ["title", "company"],
+  closed: ["published-desc", "published-asc", "salary-desc", "salary-asc", "title", "company"],
+};
+
+/** Дефолт каждого разреза: источник — ось, которая отвечает «кто это». */
+const SLICE_DEFAULT_GROUP: Record<SliceBoardSlice, VacancyGroupKey> = {
+  fresh: "role",
+  "no-salary": "role",
+  external: "source",
+  closed: "role",
+};
+
+const SLICE_DEFAULT_SORT: Record<SliceBoardSlice, VacancySortKey> = {
+  fresh: "published-desc",
+  "no-salary": "published-desc",
+  external: "title",
+  closed: "published-desc",
+};
+
+type BoardToolOption = { value: string; label: string };
+
+/** Подпись оси: строка снимка у данных, ключ словаря у остальных. */
+function groupLabel(lang: Lang, value: VacancyGroupKey): string {
+  const row = [...GROUP_ROWS, ...SLICE_GROUP_ROWS].find((item) => item.value === value);
+  return row ? binder(lang, boardDict)(row.key) : value;
+}
+
+/**
+ * Инструменты разреза: свой список групп и сортировок и их дефолт — то, под
+ * что собрана серверная разметка вкладки. Клиентский скрипт валидирует
+ * `?*-g=` по этим же спискам, поэтому ось нельзя написать руками в адрес,
+ * если её на разрезе нет.
+ */
+export function sliceBoardTools(slice: SliceBoardSlice, lang: Lang): {
+  groups: BoardToolOption[];
+  sorts: BoardToolOption[];
+  defaultGroup: VacancyGroupKey;
+  defaultSort: VacancySortKey;
+} {
+  const t = binder(lang, boardDict);
+  const sortLabel = (value: VacancySortKey): string => {
+    const row = SORT_ROWS.find((item) => item.value === value);
+    return row ? t(row.key) : value;
+  };
+  return {
+    groups: SLICE_GROUP_SET[slice].map((value) => ({ value, label: groupLabel(lang, value) })),
+    sorts: SLICE_SORT_SET[slice].map((value) => ({ value, label: sortLabel(value) })),
+    defaultGroup: SLICE_DEFAULT_GROUP[slice],
+    defaultSort: SLICE_DEFAULT_SORT[slice],
+  };
+}
+
+const GROUP_KEYS = [...GROUP_ROWS, ...SLICE_GROUP_ROWS].map((row) => row.value);
 const SORT_KEYS = SORT_ROWS.map((row) => row.value);
 
 export function isVacancyGroup(value: string): value is VacancyGroupKey {
@@ -151,10 +251,35 @@ export function vacancyViews(lang: Lang): { value: VacancyViewKey; label: string
 }
 
 /** Подписи колонок таблицы: те же правила, что у групп и сортировок. */
-export function vacancyTableColumns(lang: Lang): { id: string; label: string }[] {
+export function vacancyTableColumns(
+  lang: Lang,
+  { withDate = true }: { withDate?: boolean } = {},
+): { id: string; label: string }[] {
   const t = binder(lang, boardDict);
-  return TABLE_COLUMNS.map((column) => ({ id: column.id, label: t(column.key) }));
+  return TABLE_COLUMNS.filter((column) => withDate || column.id !== "published").map((column) => ({
+    id: column.id,
+    label: t(column.key),
+  }));
 }
+
+/**
+ * Карточки разреза «Другие источники»: к полям доски добавляется только адрес
+ * страницы объявления. Роли, опыта и даты у источника нет — на карточке они
+ * пустые, и доска не предлагает оси, которых нет у данных.
+ */
+export type ExternalSliceItem = VacancyItem & { url: string };
+
+/**
+ * Карточки разреза «Закрытые»: доска считает по сырым полям снимка, а подписи
+ * (вилка словами, даты «в базе до») считает сборка — они уже на языке страницы.
+ */
+export type ClosedSliceItem = VacancyItem & {
+  url: string;
+  salary: string;
+  missing: boolean;
+  lastSeen: string;
+  firstSeen: string;
+};
 
 /** Порядок опыта — тот же, что в выпадающем фильтре карты, а не алфавит. */
 const EXPERIENCE_ORDER: readonly Experience[] = ["без опыта", "1–3 года", "3–6 лет", "6+ лет"];
@@ -268,6 +393,34 @@ export function describeVacancyGroup(
       const at = index === -1 ? AGE_BANDS.length - 1 : index;
       return { id: AGE_BANDS[at].id, label: t(AGE_BANDS[at].key), order: at };
     }
+    case "company": {
+      const value = item.company.trim();
+      // Компания у разреза — данные: группировка по названию работодателя
+      // («Авито», «Хабр») и пустое значение, которое всё же одна группа.
+      return {
+        id: `company-${value || "none"}`,
+        label: value || t("card.noCompany"),
+        order: 0,
+      };
+    }
+    case "city": {
+      const value = item.city.trim();
+      // Город — тот же экзоним, что на карточке: на английской странице группы
+      // получают переводы, а `id` — значение снимка на обоих языках.
+      return {
+        id: `city-${value || "none"}`,
+        label: value ? cityLabel(lang, value) : t("card.noCity"),
+        order: 0,
+      };
+    }
+    case "source": {
+      const value = (item.source ?? "").trim();
+      return {
+        id: `source-${value || "none"}`,
+        label: value || t("card.noSource"),
+        order: 0,
+      };
+    }
   }
 }
 
@@ -311,6 +464,18 @@ export type VacancyBoardGroup = {
 };
 
 /**
+ * Оси, упорядоченные числом вакансий, а не шкалой: у «офис / гибрид» и
+ * источника («career.avito.com») нет естественного места в фиксированном
+ * порядке, поэтому крупная группа идёт первой.
+ */
+const COUNT_SORTED_GROUPS: ReadonlySet<VacancyGroupKey> = new Set([
+  "workplace",
+  "company",
+  "city",
+  "source",
+]);
+
+/**
  * Колонки доски: сортировка по всей выборке, затем нарезка на группы.
  * Формат сортируется по числу вакансий (крупные форматы — первыми), деньги и
  * возраст — по своей шкале, потому что там границы означают порядок, а не ранг.
@@ -342,7 +507,9 @@ export function vacancyBoard(
   }
 
   const groups = [...buckets.values()];
-  if (group === "workplace") {
+  // Строки-оси без естественного места в шкале (формат, компания, город,
+  // источник) упорядочиваются по числу вакансий: крупная группа — первой.
+  if (COUNT_SORTED_GROUPS.has(group)) {
     groups.sort((a, b) => b.vacancies - a.vacancies || a.label.localeCompare(b.label, lang));
   } else {
     groups.sort((a, b) => Number(a.order) - Number(b.order));
@@ -370,8 +537,9 @@ export function vacancySearchIndex(
       city: item.city,
       // Роль, опыт, формат и грейд — не служебные индексы, а подписи карточки:
       // «senior» и «удалённо» ищутся по тем словам, которые видны (грейд — в
-      // подсказке поиска, остальные — прямо в карточке).
-      tags: [item.role, item.experience, item.workplace, item.grade ?? ""],
+      // подсказке поиска, остальные — прямо в карточке). Источник — подпись
+      // карточки «Других источников»: «авито» и «habr» там видны тоже.
+      tags: [item.role, item.experience, item.workplace, item.grade ?? "", item.source ?? ""],
     }),
   );
 }

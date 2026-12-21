@@ -1,0 +1,238 @@
+---
+/**
+ * Доска одного разреза `/vacancy/`: те же инструменты, что у «Доски», но над
+ * своим срезом снимка.
+ *
+ * До этой доски разрезы были списками без инструментов; теперь у каждого
+ * разреза — группировка, сортировка, поиск, счётчик, вкладки групп и три вида,
+ * с той же механикой, что у основной доски (`src/scripts/vacancy-board.ts`).
+ * Имя разреза (`slice`) даёт всем узлам свои `id` (`#fresh-board`,
+ * `#fresh-group`…) и параметрам адреса свой префикс (`?fresh-g=city`), поэтому
+ * пять досок на одной странице не спорят за `#vacancy-board` и `?g=`.
+ *
+ * Оси разреза — те, что у его строк вообще есть (`sliceBoardTools`): у «Без
+ * вилки» нет денежной оси, у «Других источников» нет роли, опыта и даты, у
+ * архива нет оси свежести.
+ *
+ * Три варианта карточки:
+ *  - `card` — «Свежие» и «Без вилки»: штатная `VacancyCard`;
+ *  - `external` — «Другие источники»: карточка ведёт на свою страницу
+ *    `/vacancy/source/<id>/`;
+ *  - `closed` — «Закрытые»: внешняя ссылка на hh с пометкой архива.
+ * `data-*` повторяют поля `VacancyItem` (у внешних источников пустые там, где
+ * поля не существует), плюс `data-source`: скрипт группирует разрез теми же
+ * функциями, что и основную доску.
+ */
+import VacancyCard from "./VacancyCard.astro";
+import {
+  DEFAULT_VACANCY_VIEW,
+  boardCountLabel,
+  sliceBoardTools,
+  vacancyViews,
+  type ClosedSliceItem,
+  type ExternalSliceItem,
+  type SliceBoardSlice,
+  type VacancyBoardGroup,
+} from "../lib/vacancy-board";
+import { type Lang } from "../i18n/lang";
+import { binder } from "../i18n/t";
+import { board } from "../i18n/dict/board";
+import { cityLabel, experienceLabel, roleLabel, workplaceLabel } from "../i18n/vocabulary";
+
+interface Props {
+  lang: Lang;
+  /** Имя разреза: id узлов, параметры адреса и `data-tab-extra` инструментов. */
+  slice: SliceBoardSlice;
+  snapshot: string;
+  /** Серверные колонки — результат `vacancyBoard(разрез, дефолт разреза)`. */
+  groups: VacancyBoardGroup[];
+  variant: "card" | "external" | "closed";
+}
+
+const { lang, slice, snapshot, groups, variant } = Astro.props;
+const t = binder(lang, board);
+const tools = sliceBoardTools(slice, lang);
+// Число строк разреза — свой ответ «сколько там»: вкладка уже показала своё
+// число, счётчик доски обязан с ним совпасть до первого поиска.
+const total = groups.reduce((sum, group) => sum + group.vacancies, 0);
+---
+
+<div class="board-head">
+  {/* Инструменты — в правом верхнем углу панели; `data-tab-extra` прячет их,
+      пока открыта другая вкладка, как у основной доски. */}
+  <div class="vacancy-tools index-tools" data-tab-extra={slice}>
+    <div class="board-field">
+      <span id={`${slice}-view-label`}>{t("view.label")}</span>
+      <div
+        class="view-switch"
+        id={`${slice}-view`}
+        role="group"
+        aria-labelledby={`${slice}-view-label`}
+      >
+        {
+          vacancyViews(lang).map((view) => (
+            <button
+              type="button"
+              class="view-btn"
+              data-view={view.value}
+              aria-pressed={view.value === DEFAULT_VACANCY_VIEW}
+            >
+              {view.label}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+    <label class="board-field">
+      <span>{t("tools.group")}</span>
+      <select id={`${slice}-group`}>
+        {
+          tools.groups.map((option) => (
+            <option value={option.value} selected={option.value === tools.defaultGroup}>
+              {option.label}
+            </option>
+          ))
+        }
+      </select>
+    </label>
+    <label class="board-field">
+      <span>{t("tools.sort")}</span>
+      <select id={`${slice}-sort`}>
+        {
+          tools.sorts.map((option) => (
+            <option value={option.value} selected={option.value === tools.defaultSort}>
+              {option.label}
+            </option>
+          ))
+        }
+      </select>
+    </label>
+    <label class="board-field">
+      <span>{t("tools.search")}</span>
+      <input
+        id={`${slice}-filter`}
+        type="search"
+        placeholder={t("tools.searchPlaceholder")}
+        aria-label={t("tools.searchLabel")}
+        autocomplete="off"
+      />
+    </label>
+    <span class="index-count" id={`${slice}-count`} aria-live="polite">
+      {t("tools.count", { shown: total, total })}
+    </span>
+  </div>
+</div>
+<div
+  class="board-cols vacancy-board"
+  id={`${slice}-board`}
+  data-vacancy-board={slice}
+  data-snapshot={snapshot}
+  data-lang={lang}
+  data-view={DEFAULT_VACANCY_VIEW}
+>
+  {
+    groups.map((group) => (
+      <section class="board-col" data-key={group.key}>
+        <header class="board-col-head">
+          <h3>{group.label}</h3>
+          <span class="board-col-count">{boardCountLabel(lang, group.vacancies)}</span>
+        </header>
+        <div class="board-col-body">
+          {variant === "card" &&
+            group.items.map((item) => (
+              <VacancyCard item={item} {lang} />
+            ))}
+          {variant === "external" &&
+            group.items.map((raw) => {
+              const item = raw as ExternalSliceItem;
+              return (
+                <a
+                  class="vacancy-card"
+                  href={item.url}
+                  data-id={item.id}
+                  data-title={item.title}
+                  data-company={item.company}
+                  data-city={item.city}
+                  data-workplace={item.workplace}
+                  /* У источника нет роли, опыта и даты — пустые поля, а не
+                     чужой «другое»: скрипт не должен находить то, чего нет. */
+                  data-role=""
+                  data-experience=""
+                  data-grade=""
+                  data-published=""
+                  data-mid=""
+                  data-from=""
+                  data-to=""
+                  data-currency=""
+                  data-source={item.source}
+                >
+                  <span class="vacancy-card-top">
+                    <span class="vacancy-title">{item.title}</span>
+                    <span class="vacancy-salary is-missing">{t("external.noSalary")}</span>
+                  </span>
+                  <span class="vacancy-meta">
+                    {[
+                      item.company,
+                      cityLabel(lang, item.city),
+                      workplaceLabel(lang, item.workplace),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  <span class="vacancy-source">{item.source}</span>
+                </a>
+              );
+            })}
+          {variant === "closed" &&
+            group.items.map((raw) => {
+              const item = raw as ClosedSliceItem;
+              return (
+                <a
+                  class="vacancy-card"
+                  href={item.url}
+                  rel="nofollow noopener"
+                  target="_blank"
+                  data-id={item.id}
+                  data-title={item.title}
+                  data-company={item.company}
+                  /* Сырые поля снимка: скрипт группирует «По роли» теми же
+                     полосами и подписями, что и основную доску. */
+                  data-city={item.city}
+                  data-role={item.role}
+                  data-experience={item.experience}
+                  data-workplace={item.workplace}
+                  data-grade=""
+                  data-published={item.published}
+                  data-mid={item.mid ?? ""}
+                  data-from={item.salaryFrom ?? ""}
+                  data-to={item.salaryTo ?? ""}
+                  data-currency={item.currency ?? ""}
+                >
+                  <span class="vacancy-card-top">
+                    <span class="vacancy-title">{item.title}</span>
+                    <span class:list={["vacancy-salary", { "is-missing": item.missing }]}>
+                      {item.salary}
+                    </span>
+                  </span>
+                  <span class="vacancy-meta">
+                    {[
+                      item.company || t("card.noCompany"),
+                      cityLabel(lang, item.city),
+                      roleLabel(lang, item.role),
+                      experienceLabel(lang, item.experience),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  <span class="vacancy-source">
+                    {t("closed.seen", { last: item.lastSeen, first: item.firstSeen })}
+                  </span>
+                </a>
+              );
+            })}
+        </div>
+      </section>
+    ))
+  }
+</div>
+<p class="index-empty" id={`${slice}-empty`} hidden>{t("board.empty")}</p>

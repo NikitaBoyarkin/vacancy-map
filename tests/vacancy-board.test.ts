@@ -18,6 +18,7 @@ import {
   isVacancySort,
   isVacancyView,
   rubMid,
+  sliceBoardTools,
   vacancyBoard,
   vacancyGroups,
   vacancySorts,
@@ -212,7 +213,15 @@ describe("поиск и подписи", () => {
   test("ключи из адреса проверяются, а не принимаются на веру", () => {
     expect(isVacancyGroup("role")).toBe(true);
     expect(isVacancyGroup("salary")).toBe(true);
-    expect(isVacancyGroup("city")).toBe(false);
+    // Оси разрезов — валидные ключи доски (`company`, `city`, `source` есть у
+    // «Других источников»), но основная доска их select не предлагает: движок
+    // валидирует адрес по option-ам конкретной доски, а не по общему списку.
+    expect(isVacancyGroup("city")).toBe(true);
+    expect(vacancyGroups("ru").some((option) => option.value === "city")).toBe(false);
+    expect(
+      sliceBoardTools("no-salary", "ru").groups.some((option) => option.value === "salary"),
+    ).toBe(false);
+    expect(isVacancyGroup("median")).toBe(false);
     expect(isVacancySort("published-desc")).toBe(true);
     expect(isVacancySort("median")).toBe(false);
   });
