@@ -1,292 +1,123 @@
 ---
 /**
- * Фильтры графа для левой колонки разделов.
+ * Тулбар фильтров графа — в правом верхнем углу панелей (`slot="head"` в
+ * `SectionTabs`), по образцу инструментов `/vacancy/`.
  *
- * Панель живёт рядом со списком «Рынок / Вакансии / Как читать», а не в
- * тулбаре своего графа: так фильтры видны вместе с навигацией и не отнимают
- * высоту у самой карты. `data-vg-filters-for` связывает панель с графом, а
- * `data-tab-extra` переключает её вместе с вкладкой (`section-tabs.ts`).
+ * Ось и значение — два селекта, как «Группировка» и «Сортировка» на доске:
+ * первый сужает список значений, второй выбирает одно значение (или «Все»).
+ * Рядом — поиск по узлам и счётчик «N из M», перенесённые из тулбара графа,
+ * чтобы нащ один граф не имел двух полей поиска. Клиент графа
+ * (`VacancyGraph.astro`) находит панель по `data-vg-filters-for` и держит её
+ * состояние вместе с адресом (`?<id>-a`, `?<id>-v`, `?<id>-q`).
  *
- * Разметка серверная: без JS это просто список чекбоксов. Клиент графа
- * (`VacancyGraph.astro`) находит панель по id и применяет фильтр.
+ * `data-tab-extra` переключает панель вместе с вкладкой (`section-tabs.ts`):
+ * у «Рынка» свои оси, у «Вакансий» свои, и висеть одновременно они не должны.
  *
- * Язык приходит пропом, а не выводится из адреса: компонент попадает и в
- * английскую страницу, а своей страницы у него нет. Живое состояние «скрыто N»
- * пишет клиент графа — он берёт язык из адреса (`langFromPath`) и те же ключи
- * словаря раздела.
+ * Разметка серверная: без JS это рабочие селекты и поиск без обработчиков,
+ * а под графом остаётся полный индекс ссылок. Язык приходит пропом: подписи
+ * ищутся в словаре раздела, а ключи значений остаются ключами узлов.
  */
-import { buildGraphFilters, nodeColor, type LegendItem } from "../lib/graph-filters";
+import { buildGraphFilters } from "../lib/graph-filters";
 import type { GraphData } from "../lib/vacancy-graph";
 import type { Lang } from "../i18n/lang";
 import { binder } from "../i18n/t";
 import { graph as graphDict } from "../i18n/dict/graph";
 
 interface Props {
-  /** id графа: `market` или `vacancies`. */
+  /** id графа: `market`, `vacancies`, `companies`, `cities` или `role-…`. */
   id: string;
   graph: GraphData;
-  legend: LegendItem[];
   /** Язык страницы: подписи осей и панели. */
   lang: Lang;
+  searchPlaceholder?: string;
 }
 
-const { id, graph, legend, lang } = Astro.props;
+const { id, graph, lang, searchPlaceholder } = Astro.props;
 const t = binder(lang, graphDict);
 
-const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
-const filters = buildGraphFilters(graph, lang).map((axis) => ({
-  ...axis,
-  values: axis.values.map((value) => {
-    const node = nodeById.get(value.key);
-    return { ...value, color: node ? nodeColor(node, legend) : "#8fa3b8" };
-  }),
-}));
+const axes = buildGraphFilters(graph, lang);
+const values = axes.flatMap((axis) =>
+  axis.values.map((value) => ({
+    ...value,
+    axis: axis.key,
+    label: `${value.label} · ${value.count}`,
+  })),
+);
 ---
 
 <div class="graph-filters" data-vg-filters-for={id} data-tab-extra={id}>
-  <details>
-    <summary>
-      <span>{t("filters.title")}</span>
-      <span class="graph-filters-state" data-vg-filter-state aria-live="polite">{t("filters.stateAll")}</span>
-    </summary>
-
-    <div class="graph-filter-groups">
-      {
-        filters.map((axis) => (
-          <fieldset class="graph-filter-group">
-            <legend>
-              {axis.label} <b>{axis.values.length}</b>
-            </legend>
-            <label class="graph-filter-master" title={t("filters.master")}>
-              <input type="checkbox" checked data-vg-axis={axis.key} />
-              <span>{t("filters.all")}</span>
-            </label>
-            <div class="graph-filter-scroll">
-              <ul class="graph-filter-list">
-                {axis.values.map((value) => (
-                  <li>
-                    <label class="graph-filter-value" title={`${value.label} — ${value.count}`}>
-                      <input type="checkbox" checked data-vg-axis={axis.key} data-vg-value={value.key} />
-                      <i style={`background:${value.color}`} aria-hidden="true" />
-                      <span>{value.label}</span>
-                      <b>{value.count}</b>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-              {/* Полоса прокрутки своя: на macOS нативная оверлейная прячется,
-                  и список из 44 компаний выглядел просто обрезанным. */}
-              <span class="graph-filter-rail" aria-hidden="true">
-                <span class="graph-filter-thumb" data-graph-thumb />
-              </span>
-            </div>
-          </fieldset>
-        ))
-      }
-    </div>
-  </details>
+  <div class="vacancy-tools index-tools graph-tools">
+    {
+      axes.length > 1 && (
+        <label class="board-field">
+          <span>{t("tools.axis")}</span>
+          <select id={`${id}-axis`} data-vg-axis-select>
+            <option value="">{t("tools.axisAll")}</option>
+            {axes.map((axis) => (
+              <option value={axis.key}>{`${axis.label} (${axis.values.length})`}</option>
+            ))}
+          </select>
+        </label>
+      )
+    }
+    <label class="board-field board-field--grow">
+      <span>{t("tools.value")}</span>
+      <select id={`${id}-value`} data-vg-value-select>
+        <option value="">{t("tools.valueAll")}</option>
+        {values.map((value) => (
+          <option value={value.key} data-vg-option-axis={value.axis}>
+            {value.label}
+          </option>
+        ))}
+      </select>
+    </label>
+    <label class="board-field board-field--grow">
+      <span>{t("graph.searchLabel")}</span>
+      <input
+        id={`${id}-search`}
+        type="search"
+        placeholder={searchPlaceholder ?? t("graph.search")}
+        autocomplete="off"
+        spellcheck="false"
+        data-vg-search
+      />
+    </label>
+    <span class="index-count" id={`${id}-count`} data-vg-count aria-live="polite">
+      {t("tools.count", { shown: graph.nodes.length, total: graph.nodes.length })}
+    </span>
+  </div>
 </div>
 
 <style>
+  /* Ширина на всю шапку: `.vacancy-tools` внутри выравнивается вправо на
+     широком экране и влево на узком, как инструменты доски `/vacancy/`. */
   .graph-filters {
-    font-size: 0.78rem;
-    color: var(--text-muted);
-  }
-
-  .graph-filters summary {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.4rem;
-    padding: 0.25rem 0;
-    border-bottom: 1px solid var(--border-color);
-    color: var(--text-muted);
-    cursor: pointer;
-    list-style: none;
-  }
-
-  .graph-filters summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .graph-filters summary:hover,
-  .graph-filters[open] > summary {
-    color: var(--text-accent);
-  }
-
-  .graph-filters-state {
-    font-variant-numeric: tabular-nums;
-    color: var(--text-muted);
-  }
-
-  .graph-filter-groups {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
-    gap: var(--space-3);
-    padding-top: var(--space-3);
-  }
-
-  .graph-filter-group {
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  .graph-filter-group legend {
-    padding: 0;
-    color: var(--text-normal);
-    font-weight: 600;
-  }
-
-  .graph-filter-group legend b {
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    color: var(--text-muted);
-  }
-
-  .graph-filter-master,
-  .graph-filter-value {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    cursor: pointer;
-  }
-
-  .graph-filter-master {
-    margin-top: 0.2rem;
-  }
-
-  .graph-filter-scroll {
-    position: relative;
-    margin-top: 0.35rem;
-  }
-
-  .graph-filter-list {
-    display: grid;
-    gap: 0.15rem;
-    max-height: 11rem;
-    margin: 0;
-    padding: 0 0.6rem 0 0;
-    list-style: none;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    /* Нативная полоса спрятана: её место занимает рельс с бегунком ниже,
-       который видно на всех платформах. */
-    scrollbar-width: none;
-    /* Тени у краёв видны, только когда есть куда скроллить: слой `local` едет
-       с контентом, `scroll` стоит на месте — на краю списка тень пропадает.
-       Цвет — от текста, а не чёрный: на тёмной теме чёрная тень исчезает. */
-    background:
-      linear-gradient(var(--background-primary) 30%, transparent) top / 100% 1rem no-repeat local,
-      linear-gradient(transparent, var(--background-primary) 70%) bottom / 100% 1rem no-repeat local,
-      radial-gradient(farthest-side at 50% 0, color-mix(in srgb, var(--text-normal) 22%, transparent), transparent)
-        top / 100% 0.5rem no-repeat scroll,
-      radial-gradient(
-          farthest-side at 50% 100%,
-          color-mix(in srgb, var(--text-normal) 22%, transparent),
-          transparent
-        )
-        bottom / 100% 0.5rem no-repeat scroll;
-  }
-
-  .graph-filter-list::-webkit-scrollbar {
-    width: 0;
-    height: 0;
-  }
-
-  .graph-filter-rail {
-    position: absolute;
-    top: 2px;
-    right: 0;
-    bottom: 2px;
-    width: 4px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--text-muted) 16%, transparent);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--dur-fast, 120ms) ease;
-  }
-
-  .graph-filter-scroll[data-scrollable="1"] .graph-filter-rail {
-    opacity: 1;
-  }
-
-  .graph-filter-thumb {
-    position: absolute;
-    left: 0;
     width: 100%;
-    height: 14px;
-    border-radius: inherit;
-    background: color-mix(in srgb, var(--text-muted) 70%, transparent);
-  }
-
-  .graph-filter-value span {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 0.85rem;
   }
 
-  .graph-filter-value b {
-    margin-left: auto;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    color: var(--text-muted);
+  .graph-tools {
+    margin: 0;
+    justify-content: flex-end;
   }
 
-  .graph-filter-value i {
-    display: inline-block;
-    flex: none;
-    width: 0.65rem;
-    height: 0.65rem;
-    border-radius: 50%;
+  /* Длинная подпись значения («Компания · 160») задаёт min-content селекта:
+     без `min-width: 0` на поле селект выпирал на 1px за поле страницы на 390. */
+  .graph-tools .board-field {
+    min-width: 0;
+    max-width: 100%;
   }
 
-  .graph-filter-master input,
-  .graph-filter-value input {
-    flex: none;
-    accent-color: var(--text-accent);
+  .graph-tools .board-field select,
+  .graph-tools .board-field input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  @media (max-width: 1280px) {
+    .graph-tools {
+      justify-content: flex-start;
+    }
   }
 </style>
-
-<script>
-  // Раскрытие по ширине: в боковой колонке фильтры видны сразу, на телефоне
-  // свёрнуты — иначе три оси списков уводят граф на экран вниз. `<details>`
-  // остаётся рабочей кнопкой; без скрипта панель просто закрыта.
-  const wide = window.matchMedia("(min-width: 861px)");
-  document.querySelectorAll<HTMLDetailsElement>("[data-vg-filters-for] > details").forEach((details) => {
-    if (wide.matches) details.open = true;
-  });
-
-  // Рельс прокрутки: высота и положение бегунка считаются из размеров списка.
-  // Без этого на macOS список из 44 компаний выглядит обрезанным — нативной
-  // полосы не видно, пока не начнёшь скроллить.
-  document.querySelectorAll<HTMLElement>("[data-vg-filters-for] .graph-filter-scroll").forEach((wrap) => {
-    const list = wrap.querySelector<HTMLElement>(".graph-filter-list");
-    const thumb = wrap.querySelector<HTMLElement>("[data-graph-thumb]");
-    if (!list || !thumb) return;
-
-    const measure = () => {
-      const visible = list.clientHeight;
-      const total = list.scrollHeight;
-      const scrollable = visible > 0 && total > visible + 1;
-      wrap.dataset.scrollable = scrollable ? "1" : "0";
-      if (!scrollable) return;
-      // 2px — зазор рельса сверху и снизу; минимум 14px, чтобы бегунок
-      // оставался заметным на длинном списке.
-      const track = visible - 4;
-      const height = Math.min(track, Math.max(14, Math.round((visible / total) * track)));
-      const max = Math.max(0, track - height);
-      const top = Math.round((list.scrollTop / (total - visible)) * max);
-      thumb.style.height = `${height}px`;
-      thumb.style.transform = `translateY(${top}px)`;
-    };
-
-    list.addEventListener("scroll", measure, { passive: true });
-    // Список меняет высоту при открытии `<details>` и переключении вкладки:
-    // ResizeObserver ловит и то, и другое без слушателя на каждое событие.
-    new ResizeObserver(measure).observe(list);
-    measure();
-  });
-</script>

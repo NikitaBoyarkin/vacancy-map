@@ -249,7 +249,7 @@ const jsonLd = [
 ---
 
 <Base title={title} description={description} path={path} {lang} {jsonLd}>
-  <main id="main" class="page page--graph">
+  <main id="main" class="page page--wide page--graph">
     <Breadcrumbs items={crumbs} {lang} />
     <a class="page-back" href={href(lang, "")}>
       <svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>
@@ -257,59 +257,56 @@ const jsonLd = [
     </a>
 
     <h1>{t("page.heading")}</h1>
-    <p class="page-lead">{t("page.lead", { date: snapshotLabel })}</p>
 
-    <div class="card-grid">
-      <div class="card-cell"><b>{rows.length}</b><span>{t("card.jobs")}</span></div>
-      <div class="card-cell"><b>{ROLE_ORDER.length}</b><span>{t("card.roleHubs")}</span></div>
-      <div class="card-cell"><b>{cities.length}</b><span>{t("card.cityHubs")}</span></div>
-      <div class="card-cell"><b>{companies.length}</b><span>{t("card.companyHubs")}</span></div>
-    </div>
-
-    <section class="graph-links">
-      <h2>{t("links.title")}</h2>
-      <p>{t("links.lead")}</p>
-      <div class="card-grid">
-        <div class="card-cell"><b>{relStats.linked}</b><span>{t("links.linked")}</span></div>
-        <div class="card-cell"><b>{relStats.orphans}</b><span>{t("links.orphans")}</span></div>
-        <div class="card-cell"><b>{relStats.minDegree}</b><span>{t("links.minDegree")}</span></div>
-        <div class="card-cell"><b>{relStats.medianDegree}</b><span>{t("links.medianDegree")}</span></div>
-        <div class="card-cell"><b>{withoutCompanyHub}</b><span>{t("links.withoutCompany")}</span></div>
-      </div>
-      <p class="graph-links-note">
-        {
-          t("links.note", {
-            edges: relStats.edges,
-            company: reasonPairs.company,
-            cityRole: reasonPairs["city-role"],
-          })
-        }
-      </p>
-    </section>
-
-    {/* Разделы — тот же паттерн, что на `/eda/` и `/changes/`: в HTML лежат
-        все три панели и якорные ссылки, `SectionTabs` превращает список в
-        `role="tablist"` и прячет неактивные. Без JS страница читается сверху
-        вниз, `#vacancies` открывает нужную панель, а поиск печати отдаёт всё. */}
-    <SectionTabs label={t("tabs.label")} items={TABS} sticky={false}>
-    {/* Фильтры — в левой колонке рядом с разделами: у «Рынка» свои оси, у
-        «Вакансий» свои, и `section-tabs.ts` показывает только панель активной
-        вкладки. `data-tab-extra` связывает панель с разделом. */}
-    <Fragment slot="side">
-      <GraphFilters id="market" graph={market} legend={marketLegend} {lang} />
+    {/* Разделы — тот же паттерн, что на `/eda/`, `/vacancy/` и `/changes/`:
+        в HTML лежат все панели и якорные ссылки, `SectionTabs` превращает
+        список в `role="tablist"` и прячет неактивные. Без JS страница
+        читается сверху вниз, `#vacancies` открывает нужную панель, а поиск
+        печати отдаёт всё. */}
+    <SectionTabs label={t("tabs.label")} items={TABS} wide>
+    {/* Фильтры — в тулбаре справа вверху панелей, как на доске `/vacancy/`:
+        у «Рынка» свои оси, у «Вакансий» свои, и `section-tabs.ts` показывает
+        только панель активной вкладки. `data-tab-extra` связывает панель с
+        разделом, `data-vg-filters-for` — с графом. */}
+    <Fragment slot="head">
+      <GraphFilters
+        id="market"
+        graph={market}
+        {lang}
+        searchPlaceholder={t("market.searchPlaceholder")}
+      />
       {
         rolePanels.map((panel) => (
-          <GraphFilters id={panel.id} graph={panel.graph} legend={panel.legend} {lang} />
+          <GraphFilters
+            id={panel.id}
+            graph={panel.graph}
+            {lang}
+            searchPlaceholder={t("panel.role.search")}
+          />
         ))
       }
-      <GraphFilters id="companies" graph={companiesGraph} legend={companiesLegend} {lang} />
-      <GraphFilters id="cities" graph={citiesGraph} legend={citiesLegend} {lang} />
-      <GraphFilters id="vacancies" graph={vacancies} legend={vacancyLegend} {lang} />
+      <GraphFilters
+        id="companies"
+        graph={companiesGraph}
+        {lang}
+        searchPlaceholder={t("panel.companies.search")}
+      />
+      <GraphFilters
+        id="cities"
+        graph={citiesGraph}
+        {lang}
+        searchPlaceholder={t("panel.cities.search")}
+      />
+      <GraphFilters
+        id="vacancies"
+        graph={vacancies}
+        {lang}
+        searchPlaceholder={t("vacancies.searchPlaceholder")}
+      />
     </Fragment>
     <div class="section-panel" id="market" data-tab-panel="market">
     <section>
       <h2>{t("market.title")}</h2>
-      <p>{t("market.lead")}</p>
       <VacancyGraph
         id="market"
         graph={market}
@@ -317,7 +314,6 @@ const jsonLd = [
         title={t("market.graphTitle")}
         description={t("market.graphDescription")}
         legend={marketLegend}
-        searchPlaceholder={t("market.searchPlaceholder")}
         {lang}
       />
     </section>
@@ -342,7 +338,6 @@ const jsonLd = [
               title={t("panel.role.graphTitle", { role: roleLabel(lang, panel.role) })}
               description={t("panel.role.graphDescription")}
               legend={panel.legend}
-              searchPlaceholder={t("panel.role.search")}
               {lang}
             />
           </section>
@@ -361,7 +356,6 @@ const jsonLd = [
         title={t("panel.companies.graphTitle")}
         description={t("panel.companies.graphDescription")}
         legend={companiesLegend}
-        searchPlaceholder={t("panel.companies.search")}
         {lang}
       />
     </section>
@@ -378,7 +372,6 @@ const jsonLd = [
         title={t("panel.cities.graphTitle")}
         description={t("panel.cities.graphDescription")}
         legend={citiesLegend}
-        searchPlaceholder={t("panel.cities.search")}
         {lang}
       />
     </section>
@@ -396,7 +389,6 @@ const jsonLd = [
         description={t("vacancies.graphDescription")}
         legend={vacancyLegend}
         labelRim
-        searchPlaceholder={t("vacancies.searchPlaceholder")}
         {lang}
       />
     </section>
@@ -441,21 +433,52 @@ const jsonLd = [
     </p>
     </div>
     </SectionTabs>
+
+    {/* Лид и счётчики снимка — после графов: сначала то, что читатель пришёл
+        посмотреть, потом метод и числа, которые это объясняют. */}
+    <p class="page-lead">{t("page.lead", { date: snapshotLabel })}</p>
+
+    <div class="card-grid">
+      <div class="card-cell"><b>{rows.length}</b><span>{t("card.jobs")}</span></div>
+      <div class="card-cell"><b>{ROLE_ORDER.length}</b><span>{t("card.roleHubs")}</span></div>
+      <div class="card-cell"><b>{cities.length}</b><span>{t("card.cityHubs")}</span></div>
+      <div class="card-cell"><b>{companies.length}</b><span>{t("card.companyHubs")}</span></div>
+    </div>
+
+    <section class="graph-links">
+      <h2>{t("links.title")}</h2>
+      <p>{t("links.lead")}</p>
+      <div class="card-grid">
+        <div class="card-cell"><b>{relStats.linked}</b><span>{t("links.linked")}</span></div>
+        <div class="card-cell"><b>{relStats.orphans}</b><span>{t("links.orphans")}</span></div>
+        <div class="card-cell"><b>{relStats.minDegree}</b><span>{t("links.minDegree")}</span></div>
+        <div class="card-cell"><b>{relStats.medianDegree}</b><span>{t("links.medianDegree")}</span></div>
+        <div class="card-cell"><b>{withoutCompanyHub}</b><span>{t("links.withoutCompany")}</span></div>
+      </div>
+      <p class="graph-links-note">
+        {
+          t("links.note", {
+            edges: relStats.edges,
+            company: reasonPairs.company,
+            cityRole: reasonPairs["city-role"],
+          })
+        }
+      </p>
+    </section>
   </main>
 </Base>
 
 <style>
-  /* `.page` в колоночном body схлопывается к min-content без `width`: боковое
-     меню разделов иначе выпихнуло бы страницу за экран на узком экране.
-     Сама раскладка вкладок живёт в `SectionTabs.astro`. */
-  .page--graph {
-    width: 100%;
-    max-width: 1180px;
-  }
-
+  /* Ширина страницы и поля --page-gutter задаёт `.page--wide` в
+     `surfaces.css`, раскладка вкладок — `SectionTabs.astro` (`wide`). */
   .page--graph h1,
   .page--graph .page-lead {
     max-width: 46rem;
+  }
+
+  /* Лид переехал под графы: отступ сверху отделяет его от полосы вкладок. */
+  .page--graph > .page-lead {
+    margin-top: var(--space-10);
   }
 
   .page--graph .section-panel > section + section {

@@ -13,10 +13,9 @@
  *    страницу и потерял позицию.
  * 3. **Модуль не знает ни одного id раздела.** Группа — это `[data-tabs]`,
  *    внутри неё `[data-tablist]`, ссылки `[data-tab]`, панели
- *    `[data-tab-panel]` и спутники вкладки `[data-tab-extra]` (фильтры в
- *    левой колонке). Разметку и стили даёт
- *    `src/components/SectionTabs.astro`, поэтому вторая страница подключает
- *    файл без изменений.
+ *    `[data-tab-panel]` и спутники вкладки `[data-tab-extra]` (инструменты
+ *    раздела). Разметку и стили даёт `src/components/SectionTabs.astro`,
+ *    поэтому вторая страница подключает файл без изменений.
  */
 
 const WIDE = "(min-width: 861px)";
@@ -27,8 +26,8 @@ groups.forEach((group, groupIndex) => {
   const tablist = group.querySelector<HTMLElement>("[data-tablist]");
   const tabs = [...group.querySelectorAll<HTMLAnchorElement>("[data-tab]")];
   const panels = [...group.querySelectorAll<HTMLElement>("[data-tab-panel]")];
-  // Спутники вкладки в левой колонке (фильтры графа): не панели, поэтому в
-  // счётчик `panels` не входят, но переключаются вместе с разделом.
+  // Спутники вкладки (инструменты раздела): не панели, поэтому в счётчик
+  // `panels` не входят, но переключаются вместе с разделом.
   const extras = [...group.querySelectorAll<HTMLElement>("[data-tab-extra]")];
   if (!tablist || !tabs.length || panels.length !== tabs.length) return;
 
@@ -71,8 +70,8 @@ groups.forEach((group, groupIndex) => {
       // по `#якорю` — и на весь экран рисуется оранжевая рамка вокруг раздела.
     });
 
-    // Спутники раздела — фильтры в левой колонке: у «Рынка» свои оси, у
-    // «Вакансий» свои, и висеть одновременно они не должны.
+    // Спутники раздела — тулбары фильтров: у «Рынка» свои оси, у «Вакансий»
+    // свои, и висеть одновременно они не должны.
     extras.forEach((extra) => {
       extra.hidden = (extra.dataset.tabExtra ?? "") !== id;
     });

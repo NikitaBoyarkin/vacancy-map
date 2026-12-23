@@ -47,8 +47,6 @@ const ru = {
   "tabs.read": "Как читать",
 
   "market.title": "Как связан рынок",
-  "market.lead":
-    "Три оси вокруг рынка: роли, города и компании. Сплошные линии — иерархия «рынок → ось → хаб», пунктир — латеральная связь, посчитанная по вакансиям: компания связана с ролью и городом, город — с ролью. Толщина пунктира — сколько вакансий эту связь подтверждают. Компании подписаны при наведении: все подписи на дуге перекрыли бы друг друга. Фильтры собраны по тем же трём осям: галочка на оси прячет её целиком, галочка на значении — один город или компанию, а число рядом — сколько вакансий за ним стоит. Крупные роли вынесены отдельными вкладками: там та же связь посчитана внутри одной роли, а ниже по списку — срезы по компаниям и городам.",
   "market.graphTitle": "Граф рынка: роли, города и компании",
   "market.graphDescription": "Хабы рынка и латеральные связи, посчитанные по вакансиям снимка.",
   "market.searchPlaceholder": "Найти компанию, город или роль…",
@@ -80,7 +78,7 @@ const ru = {
 
   "vacancies.title": "Все вакансии снимка",
   "vacancies.lead":
-    "{n} листьев в пяти секторах: площадь сектора пропорциональна числу вакансий, цвет — роли. Внутри сектора вакансии идут кольцами, от большей вилки к меньшей. Пунктир между листьями — та же связь, что в блоке «Похожие»: у каждой вакансии не меньше двух соседей внутри своей роли, поэтому лист связан не только с хабом роли. Наведите на точку, чтобы увидеть название, компанию, город и вилку; клик открывает страницу вакансии. Поиск ищет и по названию, и по компании, а Enter переходит по совпадениям. Фильтр ролей гасит роль вместе со всеми её вакансиями — не только хаб.",
+    "{n} листьев в пяти секторах: площадь сектора пропорциональна числу вакансий, цвет — роли. Внутри сектора вакансии идут кольцами, от большей вилки к меньшей. Пунктир между листьями — та же связь, что в блоке «Похожие»: у каждой вакансии не меньше двух соседей внутри своей роли, поэтому лист связан не только с хабом роли. Наведите на точку, чтобы увидеть название, компанию, город и вилку; клик открывает страницу вакансии. Поиск ищет и по названию, и по компании, а Enter переходит по совпадениям. Фильтр ролей гасит роль вместе со всеми её вакансиями — не только хаб; выбор и поиск сохраняются в адресе.",
   "vacancies.graphTitle": "Граф всех вакансий снимка",
   "vacancies.graphDescription":
     "Вакансии снимка, сгруппированные по ролям: цвет и сектор — роль, пунктир — связь с похожими вакансиями.",
@@ -92,7 +90,7 @@ const ru = {
   "read.marketOnly":
     "Рыночный граф не содержит вакансий: там вакансия — не узел, а голос за связь между компанией, городом и ролью. Связи самих вакансий — во вкладке «Вакансии»: у каждой вакансии минимум два соседа-вакансии внутри её роли, а причина связи та же, что в блоке «Похожие» на странице вакансии.",
   "read.filters":
-    "Фильтры стоят в левой колонке рядом с разделами и меняются вместе с вкладкой. Они сгруппированы по осям: галочка на «Городах» убирает все города, галочка на «Москве» — только Москву и её рёбра. Число рядом — вакансии хаба, а «скрыто N» на кнопке — сколько узлов погашено.",
+    "Фильтры стоят в тулбаре справа вверху панели, как на доске вакансий, и меняются вместе с вкладкой. Селект оси сужает список значений, селект значения оставляет только его и гасит остальные узлы вместе с рёбрами; число рядом — вакансии хаба. Счётчик «N из M» показывает, сколько узлов видно, а ось, значение и поиск сохраняются в адресе.",
   "read.focus":
     "«Фокус» подсвечивает узел и его соседей при наведении: на плотном секторе это отвечает, с чем именно связана компания или город.",
   "read.signals": "«Связи по вакансиям» убирает латеральный пунктир и оставляет только иерархию: хаб роли и его листья.",
@@ -125,11 +123,13 @@ const ru = {
   "unit.nodes.few": "узла",
   "unit.nodes.many": "узлов",
 
-  "filters.title": "Фильтры",
-  "filters.all": "Все",
-  "filters.master": "Показать или скрыть всю ось",
-  "filters.stateAll": "все узлы",
-  "filters.stateHidden": "скрыто {n}",
+  "tools.axis": "Ось",
+  "tools.axisAll": "Все оси",
+  "tools.value": "Значение",
+  "tools.valueAll": "Все",
+  "tools.count": "{shown} из {total}",
+
+  "bento.legend": "Легенда",
 
   "graph.search": "Найти узел графа…",
   "graph.searchLabel": "Поиск по узлам графа",
@@ -144,6 +144,8 @@ const ru = {
   "graph.reset": "Сбросить масштаб и положение",
   "graph.fullscreen": "Во весь экран",
   "graph.fullscreenExit": "Выйти из полноэкранного режима",
+  "graph.titles": "Названия",
+  "graph.titlesTitle": "Показать названия вакансий на графе без пересечений",
   "graph.hint":
     "Колесо или пинч — масштаб, перетаскивание — сдвиг, двойной клик — сброс. Enter в поиске переходит по совпадениям. Клик по узлу открывает страницу.",
   "graph.index": "Индекс графа — {n} {nodes}, ссылки без JavaScript",
@@ -153,6 +155,8 @@ const ru = {
 
   "cli.focusOn": "Режим фокуса включён: наведите на узел, чтобы увидеть его связи",
   "cli.focusOff": "Режим фокуса выключен",
+  "cli.titlesOn": "Названия вакансий включены: видны непересекающиеся подписи в кадре",
+  "cli.titlesOff": "Названия вакансий выключены",
   "cli.matches": "Совпадений: {n}. Enter — перейти к первому",
   "cli.nothing": "Ничего не найдено",
   "cli.count": "{i} из {n}",
@@ -191,8 +195,6 @@ const en: Record<keyof typeof ru, string> = {
   "tabs.read": "How to read",
 
   "market.title": "How the market connects",
-  "market.lead":
-    "Three axes around the market: roles, cities and companies. Solid lines are the hierarchy “market → axis → hub”, the dashed line is a lateral link counted from jobs: a company is linked to a role and a city, a city to a role. The thickness of the dash is how many jobs confirm that link. Companies are labelled on hover: every label on the arc would overlap. The filters follow the same three axes: a checkbox on an axis hides it whole, a checkbox on a value hides one city or one company, and the number next to it is how many jobs stand behind it. The large roles have tabs of their own: there the same link is counted inside one role, and below are the company and city slices.",
   "market.graphTitle": "Market graph: roles, cities and companies",
   "market.graphDescription": "Market hubs and the lateral links counted from the snapshot's jobs.",
   "market.searchPlaceholder": "Search a company, city or role…",
@@ -224,7 +226,7 @@ const en: Record<keyof typeof ru, string> = {
 
   "vacancies.title": "Every job in the snapshot",
   "vacancies.lead":
-    "{n} leaves in five sectors: the area of a sector is proportional to the number of jobs, the colour is the role. Inside a sector jobs go in rings, from the higher range to the lower. A dashed line between leaves is the same link as in the “Similar” block: every job has at least two neighbours inside its role, so a leaf is linked not only to the role hub. Hover a dot to see the title, the company, the city and the range; a click opens the job page. Search looks at the title and at the company, and Enter walks the matches. The role filter dims a role together with all its jobs — not just the hub.",
+    "{n} leaves in five sectors: the area of a sector is proportional to the number of jobs, the colour is the role. Inside a sector jobs go in rings, from the higher range to the lower. A dashed line between leaves is the same link as in the “Similar” block: every job has at least two neighbours inside its role, so a leaf is linked not only to the role hub. Hover a dot to see the title, the company, the city and the range; a click opens the job page. Search looks at the title and at the company, and Enter walks the matches. The role filter dims a role together with all its jobs — not just the hub; the choice and the query persist in the URL.",
   "vacancies.graphTitle": "Graph of every job in the snapshot",
   "vacancies.graphDescription":
     "The snapshot's jobs grouped by role: colour and sector are the role, the dashes link a job to similar ones.",
@@ -236,7 +238,7 @@ const en: Record<keyof typeof ru, string> = {
   "read.marketOnly":
     "The market graph holds no jobs: there a job is not a node but a vote for a link between a company, a city and a role. The links of the jobs themselves are in the “Jobs” tab: every job has at least two job neighbours inside its role, and the reason is the same as in the “Similar” block on a job page.",
   "read.filters":
-    "The filters sit in the left column next to the sections and switch with the tab. They are grouped by axis: a checkbox on “Cities” removes every city, a checkbox on “Moscow” only Moscow and its edges. The number next to a value is the hub's jobs, and “N hidden” on the button is how many nodes are dimmed.",
+    "The filters sit in the top-right toolbar of the panel, like on the jobs board, and switch with the tab. The axis select narrows the value list; a chosen value keeps only itself and dims the other nodes and their edges. The number next to a value is the hub's jobs, the “N of M” counter shows how many nodes are visible, and the axis, value and query persist in the URL.",
   "read.focus":
     "“Focus” highlights a node and its neighbours on hover: on a dense sector it answers what exactly a company or a city is linked to.",
   "read.signals": "“Links from jobs” removes the lateral dashes and leaves only the hierarchy: the role hub and its leaves.",
@@ -269,11 +271,13 @@ const en: Record<keyof typeof ru, string> = {
   "unit.nodes.few": "nodes",
   "unit.nodes.many": "nodes",
 
-  "filters.title": "Filters",
-  "filters.all": "All",
-  "filters.master": "Show or hide the whole axis",
-  "filters.stateAll": "all nodes",
-  "filters.stateHidden": "{n} hidden",
+  "tools.axis": "Axis",
+  "tools.axisAll": "All axes",
+  "tools.value": "Value",
+  "tools.valueAll": "All",
+  "tools.count": "{shown} of {total}",
+
+  "bento.legend": "Legend",
 
   "graph.search": "Search a graph node…",
   "graph.searchLabel": "Search graph nodes",
@@ -288,6 +292,8 @@ const en: Record<keyof typeof ru, string> = {
   "graph.reset": "Reset zoom and position",
   "graph.fullscreen": "Full screen",
   "graph.fullscreenExit": "Exit full screen",
+  "graph.titles": "Titles",
+  "graph.titlesTitle": "Show non-overlapping job titles on the graph",
   "graph.hint":
     "Wheel or pinch — zoom, drag — pan, double click — reset. Enter in the search walks the matches. A click on a node opens its page.",
   "graph.index": "Graph index — {n} {nodes}, links without JavaScript",
@@ -297,6 +303,8 @@ const en: Record<keyof typeof ru, string> = {
 
   "cli.focusOn": "Focus mode on: hover a node to see its links",
   "cli.focusOff": "Focus mode off",
+  "cli.titlesOn": "Job titles on: non-overlapping labels in view are shown",
+  "cli.titlesOff": "Job titles off",
   "cli.matches": "Matches: {n}. Press Enter to jump to the first",
   "cli.nothing": "Nothing found",
   "cli.count": "{i} of {n}",

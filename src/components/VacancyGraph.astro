@@ -1,11 +1,14 @@
 ---
 /**
- * Граф знаний: SSR-SVG + тонкий клиент.
+ * Граф знаний на bento-карточке: SSR-SVG + тонкий клиент.
  *
- * Раскладка считается на сборке (`src/lib/graph-layout.ts`), поэтому SVG
+ * Карточка держит шапку с числом узлов, плитку графа и плитку легенды,
+ * как bento-карточки на `/company/` и `/vacancy/`. Раскладка считается на
+ * сборке (`src/lib/graph-layout.ts`), поэтому SVG
  * приходит готовым: без JS читатель видит граф и полный индекс ссылок ниже.
- * Клиент добавляет только то, что требует ввода: зум, пан, поиск, фильтр
- * легенды и подсказки. Никакого fetch и никакой симуляции в покое.
+ * Клиент добавляет только то, что требует ввода: зум, пан, подсказки и отбор
+ * узлов по тулбару фильтров (`GraphFilters.astro`). Никакого fetch и никакой
+ * симуляции в покое.
  *
  * Каждый узел — настоящий `<a>` на существующую страницу. Компании и вакансии
  * подписаны только на hover/focus: 60 подписей на дуге и 704 названия
@@ -39,7 +42,6 @@ interface Props {
   /** Подписи ролей — на внешнем ободе, а не у хаба: в «цветке» вакансий хаб
    *  стоит близко к листьям, и подпись рядом с ним перекрывает точки. */
   labelRim?: boolean;
-  searchPlaceholder?: string;
 }
 
 const {
@@ -51,7 +53,6 @@ const {
   legend,
   lang,
   labelRim = false,
-  searchPlaceholder,
 } = Astro.props;
 
 const t = binder(lang, graphDict);
@@ -76,6 +77,12 @@ const maxRadius = Math.max(
 );
 const isAnchor = (node: GraphNode) =>
   node.anchorLabel ?? (node.kind !== "vacancy" && node.kind !== "company");
+
+/** Листья вакансий подписываются коротко, чтобы подпись не вышла за кадр;
+ *  полное название всегда лежит в `<title>` узла и показывается при наведении. */
+const hasVacancies = nodes.some((node) => node.kind === "vacancy");
+const shortTitle = (label: string, max = 26) =>
+  label.length > max ? `${label.slice(0, max - 1)}…` : label;
 
 /**
  * Подпись снаружи узла, по радиусу от центра: хаб роли в узком секторе
@@ -125,7 +132,7 @@ const indexGroups = legend.map((item) => ({
 }));
 
 /** Узел → значение фильтра. Пустая строка — узел не фильтруется (корень, оси).
- *  Сама панель фильтров живёт в левой колонке разделов (`GraphFilters`). */
+ *  Сама панель фильтров живёт в тулбаре справа вверху (`GraphFilters`). */
 const filterKeyById = new Map(nodes.map((node) => [node.id, filterKeyOf(node)]));
 
 const counts = legend.map((item) => `${item.label}: ${item.count}`).join(", ");
@@ -137,20 +144,37 @@ const srSummary = t("graph.srSummary", {
 });
 ---
 
-<div class="vg" data-vg={id} data-world-w={world.w} data-world-h={world.h}>
-  <div class="vg-bar">
-    <label class="vg-search">
-      <span class="visually-hidden">{t("graph.searchLabel")}</span>
-      <input
-        type="search"
-        placeholder={searchPlaceholder ?? t("graph.search")}
-        autocomplete="off"
-        data-vg-search
-      />
-      <span class="vg-count" data-vg-count title={t("graph.matchesLabel")} aria-hidden="true"></span>
-    </label>
+{/* Bento-карточка: шапка с подписью и числом узлов, граф на отдельной плитке,
+    легенда рядом — тот же язык, что у карточек на `/company/` и `/vacancy/`.
+    Интерактивность целиком остаётся внутри `.vg`: тулбар фильтров живёт
+    справа вверху панели (`GraphFilters`), здесь — камера и индекс. */}
+<figure class="graph-bento">
+  <div class="graph-bento-tile graph-bento-head">
+    <p class="graph-bento-title">{title}</p>
+    <span class="graph-bento-count">
+      {nodes.length} {plural(lang, nodes.length, graphDict, "unit.nodes")}
+    </span>
+  </div>
 
+  <div class="graph-bento-tile graph-bento-canvas">
+    <div class="vg" data-vg={id} data-world-w={world.w} data-world-h={world.h}>
+      {/* Поиск и счётчик живут в тулбаре фильтров (`GraphFilters`), справа
+          вверху панели, как на доске `/vacancy/`. Здесь — только вид. */}
+      <div class="vg-bar">
     <div class="vg-controls" role="group" aria-label={t("graph.controls")}>
+      {
+        hasVacancies && (
+          <button
+            type="button"
+            class="vg-btn vg-btn-text"
+            data-vg-action="titles"
+            aria-pressed="false"
+            title={t("graph.titlesTitle")}
+            aria-label={t("graph.titlesTitle")}
+          >{t("graph.titles")}</button>
+        )
+      }
+
       <button
         type="button"
         class="vg-btn vg-btn-text"
@@ -277,6 +301,16 @@ const srSummary = t("graph.srSummary", {
                       {node.label}
                     </text>
                   )}
+                  {node.kind === "vacancy" && (
+                    <text
+                      class="vg-label vg-leaf-title"
+                      x={label.x}
+                      y={label.y}
+                      text-anchor={label.anchor}
+                    >
+                      {shortTitle(node.label)}
+                    </text>
+                  )}
                 </a>
               );
             })
@@ -319,17 +353,152 @@ const srSummary = t("graph.srSummary", {
       }
     </div>
   </details>
+    </div>
+  </div>
 
-  <p class="visually-hidden">{srSummary}</p>
-  <p class="vg-source">{t("graph.source")}</p>
-</div>
+  <div class="graph-bento-tile graph-bento-legend">
+    <p class="graph-bento-label">{t("bento.legend")}</p>
+    <ul class="graph-bento-legend-list">
+      {
+        legend.map((item) => (
+          <li>
+            <i style={`background:${item.color}`} aria-hidden="true" />
+            <span>{item.label}</span>
+            <b>{item.count}</b>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="graph-bento-source">{t("graph.source")}</p>
+  </div>
+
+  <figcaption class="visually-hidden">{srSummary}</figcaption>
+</figure>
 
 <style is:global>
-  .vg {
-    --vg-label-halo: 4px;
+  /* Bento-карточка: внешняя поверхность + плитки внутри, как на `/company/`.
+     Шапка, граф и горизонтальная легенда идут одной колонкой сверху вниз:
+     «Легенда · Роли 5 · Города 13 · Компании 45» читается под графом целиком,
+     а не в узкой боковой полосе. */
+  .graph-bento {
+    width: 100%;
+    max-width: 980px;
+    margin-inline: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "head"
+      "canvas"
+      "legend";
+    gap: var(--space-2);
+    /* Одно сокращение: отдельные `margin: 0` и `margin-inline: auto`
+       при минификации схлопываются в `margin: 0` и центрирование умирает. */
+    margin: 0 auto;
+    padding: var(--space-2);
+    background: var(--card-background);
     border: 1px solid var(--border-color);
     border-radius: var(--card-radius, 14px);
-    background: var(--card-background);
+  }
+
+  .graph-bento-tile {
+    min-width: 0;
+    padding: 10px 12px;
+    background: var(--background-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+  }
+
+  .graph-bento-head {
+    grid-area: head;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .graph-bento-title {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-normal);
+  }
+
+  .graph-bento-count {
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+
+  .graph-bento-canvas {
+    grid-area: canvas;
+    padding: 0;
+  }
+
+  .graph-bento-legend {
+    grid-area: legend;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .graph-bento-label {
+    margin: 0;
+    font-size: 0.62rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .graph-bento-legend-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.78rem;
+    color: var(--text-normal);
+  }
+
+  .graph-bento-legend-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+  }
+
+  .graph-bento-legend-list i {
+    flex: none;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+  }
+
+  .graph-bento-legend-list span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .graph-bento-legend-list b {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+
+  .graph-bento-source {
+    margin: 0 0 0 auto;
+    max-width: 34ch;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+
+  .vg {
+    --vg-label-halo: 4px;
     overflow: hidden;
   }
 
@@ -343,42 +512,8 @@ const srSummary = t("graph.srSummary", {
     background: var(--surface-secondary);
   }
 
-  .vg-search {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .vg-search input {
-    width: min(22rem, 60vw);
-    padding: 0.5rem 0.7rem;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-full, 999px);
-    background: var(--card-background);
-    color: var(--text-normal);
-    font: inherit;
-    font-size: 0.85rem;
-  }
-
-  .vg-search input:focus-visible {
-    outline: 2px solid var(--border-active);
-    outline-offset: 2px;
-  }
-
-  /* Счётчик живёт рядом с полем и не двигает макет: ширина зарезервирована
-     под самую длинную форму («729 из 729» / «729 of 729»), иначе строка
-     управления прыгает на каждом введённом символе. */
-  .vg-count {
-    min-width: 5.5rem;
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  /* Фильтры живут в левой колонке разделов (`GraphFilters.astro`): тулбар
-     держит только поиск и управление просмотром. */
+  /* Фильтры и поиск живут в тулбаре справа вверху (`GraphFilters.astro`),
+     здесь остаётся только управление просмотром графа. */
   .vg-controls {
     display: flex;
     flex-wrap: wrap;
@@ -603,6 +738,19 @@ const srSummary = t("graph.srSummary", {
     fill: var(--text-accent);
   }
 
+  /* Названия вакансий по умолчанию спрятаны: 663 подписи превратили бы
+     сектор в кашу. Кнопка «Названия» включает только непересекающиеся
+     подписи в кадре (`data-label-on`), полное название остаётся в подсказке. */
+  .vg-node.is-leaf .vg-label.vg-leaf-title {
+    font-size: 10px;
+    fill: var(--text-normal);
+    opacity: 0;
+  }
+
+  .vg[data-titles="1"] .vg-node.is-leaf[data-label-on="1"] .vg-leaf-title {
+    opacity: 0.94;
+  }
+
   .vg-node.is-role .vg-label,
   .vg-node.is-type .vg-label,
   .vg-node.is-root .vg-label {
@@ -738,27 +886,8 @@ const srSummary = t("graph.srSummary", {
     color: var(--text-muted);
   }
 
-  .vg-source {
-    margin: 0;
-    padding: 0 var(--space-3) var(--space-3);
-    color: var(--text-muted);
-    font-size: 0.75rem;
-  }
-
   @media (max-width: 720px) {
-    .vg-search {
-      flex: 1 1 100%;
-      order: 1;
-    }
-    .vg-search input {
-      width: 100%;
-      min-width: 0;
-    }
-    .vg-count {
-      min-width: 0;
-    }
     .vg-controls {
-      order: 2;
       width: 100%;
     }
     .vg-toggle span {
@@ -810,9 +939,12 @@ const srSummary = t("graph.srSummary", {
     const stage = root.querySelector<HTMLElement>("[data-vg-stage]");
     const tip = root.querySelector<HTMLElement>("[data-vg-tip]");
     const live = root.querySelector<HTMLElement>("[data-vg-live]");
-    const search = root.querySelector<HTMLInputElement>("[data-vg-search]");
-    const count = root.querySelector<HTMLElement>("[data-vg-count]");
     const id = root.dataset.vg ?? "";
+    const panel = document.querySelector<HTMLElement>(`[data-vg-filters-for="${id}"]`);
+    const search = panel?.querySelector<HTMLInputElement>("[data-vg-search]") ?? null;
+    const count = panel?.querySelector<HTMLElement>("[data-vg-count]") ?? null;
+    const axisSelect = panel?.querySelector<HTMLSelectElement>("[data-vg-axis-select]") ?? null;
+    const valueSelect = panel?.querySelector<HTMLSelectElement>("[data-vg-value-select]") ?? null;
     if (!svg || !viewport || !stage) return;
 
     // Поисковый индекс узла: подпись из `<title>` — единственное поле, которое
@@ -857,6 +989,68 @@ const srSummary = t("graph.srSummary", {
       neighbours(target).add(source);
     }
 
+    // ---------- Названия вакансий: только непересекающиеся подписи в кадре ----------
+
+    let showTitles = false;
+    const leafNodes = viewer.nodes.filter((node) => node.classList.contains("is-leaf"));
+    const hasLeafTitles = !!root.querySelector(".vg-leaf-title");
+
+    /** При 663 листьях все подписи сразу сливаются. Жадный отбор по кадру
+     *  оставляет только те названия, чьи рамки не пересекаются: при зуме и
+     *  панорамировании набор пересчитывается из тех же узлов DOM. */
+    const updateTitles = () => {
+      if (!hasLeafTitles) return;
+      if (!showTitles) {
+        for (const node of leafNodes) delete node.dataset.labelOn;
+        return;
+      }
+      const rect = svg.getBoundingClientRect();
+      const scale = (rect.width / viewer.worldW || 1) * viewer.k;
+      if (scale <= 0) return;
+      const left = -viewer.tx / viewer.k;
+      const top = -viewer.ty / viewer.k;
+      const right = (viewer.worldW - viewer.tx) / viewer.k;
+      const bottom = (viewer.worldH - viewer.ty) / viewer.k;
+      const fontWorld = 10 / scale;
+      const margin = 4 / scale;
+      const placed: { x1: number; y1: number; x2: number; y2: number }[] = [];
+      // Сначала совпадения поиска, потом точки с большей вилкой (крупнее кольцо).
+      const ordered = [...leafNodes].sort((a, b) => {
+        const hitA = a.dataset.hit === "1" ? 1 : 0;
+        const hitB = b.dataset.hit === "1" ? 1 : 0;
+        if (hitA !== hitB) return hitB - hitA;
+        const rA = Number(a.querySelector(".vg-ring")?.getAttribute("r") ?? 0);
+        const rB = Number(b.querySelector(".vg-ring")?.getAttribute("r") ?? 0);
+        return rB - rA;
+      });
+      for (const node of ordered) {
+        if (node.dataset.hidden === "1" || node.dataset.dim === "1") {
+          delete node.dataset.labelOn;
+          continue;
+        }
+        const x = Number(node.dataset.x ?? 0);
+        const y = Number(node.dataset.y ?? 0);
+        const r = Number(node.querySelector(".vg-ring")?.getAttribute("r") ?? 2.6);
+        if (x < left || x > right || y < top || y > bottom) {
+          delete node.dataset.labelOn;
+          continue;
+        }
+        const text = node.querySelector(".vg-leaf-title")?.textContent?.trim() ?? "";
+        const width = text.length * fontWorld * 0.55 + margin * 2;
+        const height = fontWorld * 1.35 + margin;
+        const yBottom = y - r - 5;
+        const box = { x1: x - width / 2, y1: yBottom - height, x2: x + width / 2, y2: yBottom };
+        const overlaps = placed.some(
+          (p) => box.x1 < p.x2 && box.x2 > p.x1 && box.y1 < p.y2 && box.y2 > p.y1,
+        );
+        if (overlaps) delete node.dataset.labelOn;
+        else {
+          node.dataset.labelOn = "1";
+          placed.push(box);
+        }
+      }
+    };
+
     /** Единственная запись трансформации: `clampPan` не даёт утащить граф за
      *  кадр, поэтому пустой сцены после резкого жеста не бывает. */
     const apply = () => {
@@ -867,6 +1061,7 @@ const srSummary = t("graph.srSummary", {
         "transform",
         `translate(${viewer.tx.toFixed(2)} ${viewer.ty.toFixed(2)}) scale(${viewer.k.toFixed(3)})`,
       );
+      updateTitles();
     };
 
     const setZoom = (k: number, cx: number, cy: number) => {
@@ -1039,7 +1234,15 @@ const srSummary = t("graph.srSummary", {
         if (action === "zoom-in") setZoom(viewer.k * 1.35, viewer.worldW / 2, viewer.worldH / 2);
         else if (action === "zoom-out") setZoom(viewer.k / 1.35, viewer.worldW / 2, viewer.worldH / 2);
         else if (action === "fullscreen") setFullscreen(!root.classList.contains("is-fullscreen"));
-        else resetView();
+        else if (action === "titles") {
+          showTitles = !showTitles;
+          root.dataset.titles = String(showTitles);
+          button.setAttribute("aria-pressed", String(showTitles));
+          updateTitles();
+          if (live) {
+            live.textContent = showTitles ? t("cli.titlesOn") : t("cli.titlesOff");
+          }
+        } else resetView();
       });
     });
 
@@ -1073,36 +1276,56 @@ const srSummary = t("graph.srSummary", {
       }
     });
 
-    // ---------- Фильтры по осям ----------
+    // ---------- Фильтры по осям: ось → значение ----------
 
-    // Панель фильтров живёт в левой колонке разделов (`GraphFilters`), поэтому
-    // ищется по id графа, а не внутри корня. Нет панели — фильтровать нечего.
-    const panel = document.querySelector<HTMLElement>(`[data-vg-filters-for="${id}"]`);
-    // Галочка скрывает значение оси (`data-vg-value` = `data-fkey` узла), а не
-    // весь тип: на рынке 60 компаний, и снять одну дешевле, чем всю ось.
-    const valueInputs = panel ? [...panel.querySelectorAll<HTMLInputElement>("[data-vg-value]")] : [];
-    const axisInputs = panel
-      ? [...panel.querySelectorAll<HTMLInputElement>("[data-vg-axis]:not([data-vg-value])")]
+    // Тулбар фильтров живёт в правом верхнем углу панели (`GraphFilters`),
+    // связь по id графа. Выбранное значение оставляет только его: остальные
+    // значения всех осей гасятся, корень и узлы-оси остаются видимыми.
+    type ValueOption = { key: string; axis: string; label: string };
+    const allOptions: ValueOption[] = valueSelect
+      ? [...valueSelect.options]
+          .filter((option) => option.value)
+          .map((option) => ({
+            key: option.value,
+            axis: option.dataset.vgOptionAxis ?? "",
+            label: option.textContent ?? "",
+          }))
       : [];
-    const filterState = panel?.querySelector<HTMLElement>("[data-vg-filter-state]") ?? null;
     const hiddenNodeIds = new Map<string, boolean>();
     let visibleCount = viewer.nodes.length;
 
-    /** Мастер-галочка: все включены / часть / ни одной. Тристейт показывает
-     *  «часть оси скрыта», иначе «Роли» выглядели бы выключенными целиком. */
-    const syncAxis = (axis: string) => {
-      const master = axisInputs.find((input) => input.dataset.vgAxis === axis);
-      if (!master) return;
-      const values = valueInputs.filter((input) => input.dataset.vgAxis === axis);
-      const on = values.filter((input) => input.checked).length;
-      master.checked = on > 0;
-      master.indeterminate = on > 0 && on < values.length;
+    /** Список значений сужается выбранной осью; «Все» возвращает весь список. */
+    const renderValueOptions = () => {
+      if (!valueSelect) return;
+      const axis = axisSelect?.value ?? "";
+      const chosen = valueSelect.value;
+      const fragment = document.createDocumentFragment();
+      const all = document.createElement("option");
+      all.value = "";
+      all.textContent = t("tools.valueAll");
+      fragment.append(all);
+      for (const option of allOptions) {
+        if (axis && option.axis !== axis) continue;
+        const el = document.createElement("option");
+        el.value = option.key;
+        el.dataset.vgOptionAxis = option.axis;
+        el.textContent = option.label;
+        fragment.append(el);
+      }
+      valueSelect.replaceChildren(fragment);
+      // Прежний выбор мог не войти в новую ось — тогда возвращаемся к «Все».
+      valueSelect.value = [...valueSelect.options].some((option) => option.value === chosen)
+        ? chosen
+        : "";
     };
 
     const updateVisibility = () => {
+      const chosen = valueSelect?.value ?? "";
       const hidden = new Set<string>();
-      for (const input of valueInputs) {
-        if (!input.checked) hidden.add(input.dataset.vgValue ?? "");
+      if (chosen) {
+        for (const option of allOptions) {
+          if (option.key !== chosen) hidden.add(option.key);
+        }
       }
       hiddenNodeIds.clear();
       visibleCount = 0;
@@ -1117,28 +1340,47 @@ const srSummary = t("graph.srSummary", {
         const off = hiddenNodeIds.get(edge.dataset.sid ?? "") || hiddenNodeIds.get(edge.dataset.tid ?? "");
         edge.dataset.off = off ? "1" : "0";
       }
-      for (const axis of new Set(valueInputs.map((input) => input.dataset.vgAxis ?? ""))) syncAxis(axis);
-      if (filterState) {
-        const hiddenCount = viewer.nodes.length - visibleCount;
-        filterState.textContent = hiddenCount
-          ? t("filters.stateHidden", { n: hiddenCount })
-          : t("filters.stateAll");
-      }
       updateSearch();
     };
 
-    // Мастер-галочка оси ставит и снимает все её значения; конкретные
-    // значения остаются точкой входа для «скрыть только Москву».
-    for (const master of axisInputs) {
-      master.addEventListener("change", () => {
-        const axis = master.dataset.vgAxis ?? "";
-        for (const input of valueInputs) {
-          if (input.dataset.vgAxis === axis) input.checked = master.checked;
-        }
-        updateVisibility();
-      });
-    }
-    valueInputs.forEach((input) => input.addEventListener("change", updateVisibility));
+    /** Состояние тулбара в адресе, как `?g/s/f/v` на доске `/vacancy/`:
+     *  префикс по id графа, дефолт не пишется, хеш вкладки сохраняется. */
+    const syncUrl = () => {
+      const url = new URL(location.href);
+      const setOrDrop = (key: string, value: string) => {
+        if (value) url.searchParams.set(key, value);
+        else url.searchParams.delete(key);
+      };
+      setOrDrop(`${id}-a`, axisSelect?.value ?? "");
+      setOrDrop(`${id}-v`, valueSelect?.value ?? "");
+      setOrDrop(`${id}-q`, (search?.value ?? "").trim());
+      history.replaceState(null, "", url);
+    };
+
+    const hasOption = (select: HTMLSelectElement, value: string): boolean =>
+      [...select.options].some((option) => option.value === value);
+    const fromUrl = (key: string): string => new URLSearchParams(location.search).get(key) ?? "";
+    // Параметр принимается, только если значение есть в option-ах этой оси,
+    // как на доске: руками в адрес нельзя включить то, чего у графа нет.
+    const axisParam = axisSelect ? fromUrl(`${id}-a`) : "";
+    if (axisSelect && hasOption(axisSelect, axisParam)) axisSelect.value = axisParam;
+    renderValueOptions();
+    const valueParam = valueSelect ? fromUrl(`${id}-v`) : "";
+    if (valueSelect && hasOption(valueSelect, valueParam)) valueSelect.value = valueParam;
+    const queryParam = fromUrl(`${id}-q`);
+    if (search && queryParam) search.value = queryParam;
+    // Как на доске: неверный параметр откатывается к дефолту и убирается из адреса.
+    if (axisParam || valueParam || queryParam) syncUrl();
+
+    axisSelect?.addEventListener("change", () => {
+      renderValueOptions();
+      updateVisibility();
+      syncUrl();
+    });
+    valueSelect?.addEventListener("change", () => {
+      updateVisibility();
+      syncUrl();
+    });
 
     // ---------- Фильтр латеральных рёбер ----------
 
@@ -1184,7 +1426,8 @@ const srSummary = t("graph.srSummary", {
         }
         for (const edge of viewer.edges) edge.dataset.dim = "0";
         if (live) live.textContent = "";
-        setCount("");
+        setCount(t("tools.count", { shown: visibleCount, total: viewer.nodes.length }));
+        updateTitles();
         return;
       }
       const hits = new Set(rank(nodeIndex, query).items);
@@ -1206,16 +1449,13 @@ const srSummary = t("graph.srSummary", {
         const off = edge.dataset.off === "1" || dimmed;
         edge.dataset.dim = off ? "1" : "0";
       }
-      setCount(
-        matches.length
-          ? t("cli.count", { i: matches.length, n: visibleCount })
-          : t("cli.zero"),
-      );
+      setCount(t("cli.count", { i: matches.length, n: visibleCount }));
       if (live) {
         live.textContent = matches.length
           ? t("cli.matches", { n: matches.length })
           : t("cli.nothing");
       }
+      updateTitles();
     };
 
     const jumpToMatch = (step: number) => {
@@ -1234,7 +1474,13 @@ const srSummary = t("graph.srSummary", {
       }
     };
 
-    search?.addEventListener("input", updateSearch);
+    const onSearchInput = () => {
+      updateSearch();
+      syncUrl();
+    };
+    search?.addEventListener("input", onSearchInput);
+    // Safari очищает `type="search"` крестиком событием `search`, не `input`.
+    search?.addEventListener("search", onSearchInput);
     search?.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && matches.length > 0) {
         event.preventDefault();
@@ -1243,7 +1489,7 @@ const srSummary = t("graph.srSummary", {
       if (event.key === "Escape") {
         event.preventDefault();
         search.value = "";
-        updateSearch();
+        onSearchInput();
         search.blur();
       }
     });
