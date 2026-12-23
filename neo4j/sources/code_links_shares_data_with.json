@@ -1,0 +1,465 @@
+[
+ {
+  "src": "contentconfig_schema",
+  "dst": "src_lib_aggregates_row",
+  "relation": "shares_data_with",
+  "weight": 0.9,
+  "confidence": "INFERRED",
+  "confidence_score": 0.9,
+  "source_file": "src/content.config.ts"
+ },
+ {
+  "src": "pagechanges",
+  "dst": "src_lib_aggregates_row",
+  "relation": "shares_data_with",
+  "weight": 0.6,
+  "confidence": "INFERRED",
+  "confidence_score": 0.6,
+  "source_file": "src/pages/changes/[...slug].astro"
+ },
+ {
+  "src": "pagecompany_slug",
+  "dst": "src_lib_aggregates_row",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro"
+ },
+ {
+  "src": "pageindex",
+  "dst": "src_lib_aggregates_row",
+  "relation": "shares_data_with",
+  "weight": 0.65,
+  "confidence": "INFERRED",
+  "confidence_score": 0.65,
+  "source_file": "src/pages/index.astro"
+ },
+ {
+  "src": "pagerole_index",
+  "dst": "src_lib_aggregates_row",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro"
+ },
+ {
+  "src": "pagerole_role",
+  "dst": "src_lib_aggregates_row",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro"
+ },
+ {
+  "src": "pagevacancy_id",
+  "dst": "src_lib_aggregates_row",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro"
+ },
+ {
+  "src": "src_lib_aggregates_file",
+  "dst": "src_lib_aggregates_row",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/aggregates.ts"
+ },
+ {
+  "src": "src_lib_aggregates_row",
+  "dst": "src_lib_schema_jobrow",
+  "relation": "shares_data_with",
+  "weight": 0.8,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/lib/aggregates.ts"
+ },
+ {
+  "src": "src_lib_compare_file",
+  "dst": "src_lib_compare_comparerow",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/compare.ts"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_compare_comparerow",
+  "relation": "shares_data_with",
+  "weight": 0.8,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/scripts/map.ts"
+ },
+ {
+  "src": "src_components_vacancynote_file",
+  "dst": "src_lib_contacts_contactsfile",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/VacancyNote.astro"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_contacts_contactsfile",
+  "relation": "shares_data_with",
+  "weight": 0.95,
+  "confidence": "EXTRACTED",
+  "confidence_score": 0.95,
+  "source_file": "src/scripts/map.ts"
+ },
+ {
+  "src": "pageabout",
+  "dst": "src_lib_crumbs_crumb",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/about.astro"
+ },
+ {
+  "src": "src_components_breadcrumbs_file",
+  "dst": "src_lib_crumbs_crumb",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/Breadcrumbs.astro"
+ },
+ {
+  "src": "src_components_vacancynote_file",
+  "dst": "src_lib_crumbs_crumb",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/VacancyNote.astro"
+ },
+ {
+  "src": "page404",
+  "dst": "src_lib_filters_querystate",
+  "relation": "shares_data_with",
+  "weight": 0.75,
+  "confidence": "INFERRED",
+  "confidence_score": 0.75,
+  "source_file": "src/pages/404.astro"
+ },
+ {
+  "src": "pageindex",
+  "dst": "src_lib_filters_querystate",
+  "relation": "shares_data_with",
+  "weight": 0.7,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "src/pages/index.astro"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_filters_querystate",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts"
+ },
+ {
+  "src": "src_lib_sort_file",
+  "dst": "src_lib_filters_salarymatches",
+  "relation": "shares_data_with",
+  "weight": 0.75,
+  "confidence": "INFERRED",
+  "confidence_score": 0.75,
+  "source_file": "src/lib/sort.ts"
+ },
+ {
+  "src": "contentconfig_schema",
+  "dst": "src_lib_schema_jobrow",
+  "relation": "shares_data_with",
+  "weight": 0.85,
+  "confidence": "INFERRED",
+  "confidence_score": 0.85,
+  "source_file": "src/content.config.ts"
+ },
+ {
+  "src": "src_lib_schema_file",
+  "dst": "src_lib_schema_jobrow",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/schema.ts"
+ },
+ {
+  "src": "src_lib_schema_jobposting",
+  "dst": "src_lib_schema_jobrow",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/schema.ts"
+ },
+ {
+  "src": "pageeda",
+  "dst": "src_lib_site_stats",
+  "relation": "shares_data_with",
+  "weight": 0.65,
+  "confidence": "INFERRED",
+  "confidence_score": 0.65,
+  "source_file": "src/pages/eda.astro"
+ },
+ {
+  "src": "pagerole_index",
+  "dst": "src_lib_site_stats",
+  "relation": "shares_data_with",
+  "weight": 0.9,
+  "confidence": "INFERRED",
+  "confidence_score": 0.9,
+  "source_file": "src/pages/role/index.astro"
+ },
+ {
+  "src": "pagerole_role",
+  "dst": "src_lib_site_stats",
+  "relation": "shares_data_with",
+  "weight": 0.7,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "src/pages/role/[role].astro"
+ },
+ {
+  "src": "src_lib_site_snapshotpair",
+  "dst": "src_lib_site_stats",
+  "relation": "shares_data_with",
+  "weight": 0.7,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "src/lib/site.ts"
+ },
+ {
+  "src": "src_lib_site_stats",
+  "dst": "contentconfig_schema",
+  "relation": "shares_data_with",
+  "weight": 0.6,
+  "confidence": "INFERRED",
+  "confidence_score": 0.6,
+  "source_file": "src/lib/site.ts"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_site_stats",
+  "relation": "shares_data_with",
+  "weight": 0.8,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/scripts/map.ts"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_sort_sortpoint",
+  "relation": "shares_data_with",
+  "weight": 0.85,
+  "confidence": "INFERRED",
+  "confidence_score": 0.85,
+  "source_file": "src/scripts/map.ts"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "pageindex",
+  "relation": "shares_data_with",
+  "weight": 0.95,
+  "confidence": "EXTRACTED",
+  "confidence_score": 0.95,
+  "source_file": "src/scripts/map.ts"
+ },
+ {
+  "src": "tests_test_claims_freshness",
+  "dst": "buildweb_catalog_pipeline",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "STATS = public/assets/stats.json; DYNAMICS = public/assets/dynamics.json"
+ },
+ {
+  "src": "tests_test_sitemap_parity",
+  "dst": "buildweb_catalog_pipeline",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_sitemap_parity.py",
+  "source_location": "VACANCIES = ROOT / \"public\" / \"assets\" / \"vacancies.json\""
+ },
+ {
+  "src": "tests_test_sitemap_parity",
+  "dst": "vacancynotes_content_notes",
+  "relation": "shares_data_with",
+  "weight": 0.8,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "tests/test_sitemap_parity.py",
+  "source_location": "sitemap /vacancy/<id>/ parity catches orphan notes left in src/content/vacancies"
+ },
+ {
+  "src": "src_components_vacancynote_file",
+  "dst": "src_lib_aggregates_file",
+  "relation": "shares_data_with",
+  "weight": 0.9,
+  "confidence": "EXTRACTED",
+  "confidence_score": 0.9,
+  "source_file": "src/components/VacancyNote.astro"
+ },
+ {
+  "src": "src_components_vacancynote_file",
+  "dst": "src_lib_aggregates_salary_gate",
+  "relation": "shares_data_with",
+  "weight": 0.9,
+  "confidence": "INFERRED",
+  "confidence_score": 0.9,
+  "source_file": "src/components/VacancyNote.astro"
+ },
+ {
+  "src": "companyboard_file",
+  "dst": "companyboard_companyentry",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/company-board.ts"
+ },
+ {
+  "src": "pagecompany_index",
+  "dst": "companyboard_companyentry",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro"
+ },
+ {
+  "src": "pageindex",
+  "dst": "contentconfig_schema",
+  "relation": "shares_data_with",
+  "weight": 0.7,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "src/pages/index.astro"
+ },
+ {
+  "src": "pageog",
+  "dst": "contentconfig_schema",
+  "relation": "shares_data_with",
+  "weight": 0.9,
+  "confidence": "INFERRED",
+  "confidence_score": 0.9,
+  "source_file": "src/pages/og/[...route].ts"
+ },
+ {
+  "src": "buildweb_catalog_pipeline",
+  "dst": "buildcontacts_evidence_gate",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_contacts.py",
+  "source_location": "VACANCIES = ROOT / \"public\" / \"assets\" / \"vacancies.json\"; companies_with_vacancies()"
+ },
+ {
+  "src": "buildweb_catalog_pipeline",
+  "dst": "data_eda_site_aggregates",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "(ASSETS / \"vacancies.json\").read_text()"
+ },
+ {
+  "src": "buildweb_catalog_pipeline",
+  "dst": "makeog_og_card",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/make-og.py",
+  "source_location": "STATS = ROOT / \"public\" / \"assets\" / \"stats.json\""
+ },
+ {
+  "src": "buildweb_catalog_pipeline",
+  "dst": "readmestats_readme_block",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/readme_stats.py",
+  "source_location": "stats.json and dynamics.json read from ASSETS"
+ },
+ {
+  "src": "buildweb_catalog_pipeline",
+  "dst": "vacancynotes_content_notes",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/vacancy-notes.ts",
+  "source_location": "readFileSync(join(ROOT, \"public/assets/vacancies.json\"))"
+ },
+ {
+  "src": "data_collect_hh_snapshot",
+  "dst": "buildweb_catalog_pipeline",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/build_web.py",
+  "source_location": "SNAPSHOTS = ROOT / \"data\" / \"snapshots\"; AREAS = ROOT / \"data\" / \"geo\" / \"areas.json\" (both written by collect.py)"
+ },
+ {
+  "src": "data_collect_hh_snapshot",
+  "dst": "data_enrich_skill_cache",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/enrich.py",
+  "source_location": "snapshot_ids() reads data/snapshots/*/raw/*.json and meta.json"
+ },
+ {
+  "src": "data_enrich_skill_cache",
+  "dst": "data_eda_site_aggregates",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "skills_path = SKILLS / f\"{payload['generated']}.json\""
+ },
+ {
+  "src": "fetchgeo_geojson",
+  "dst": "buildbasemap_mercator_svg",
+  "relation": "shares_data_with",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_basemap.py",
+  "source_location": "SOURCE = ROOT / \"data\" / \"geo\" / \"russia.geojson\""
+ },
+ {
+  "src": "test_contacts_ui",
+  "dst": "buildcontacts_evidence_gate",
+  "relation": "shares_data_with",
+  "weight": 0.8,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "tests/contacts.test.ts",
+  "source_location": "ContactsFile fixture (generated/companies/checked/notes/contacts) mirrors build_contacts.py payload shape"
+ }
+]

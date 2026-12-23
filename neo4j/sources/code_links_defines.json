@@ -1,0 +1,12 @@
+[
+ {
+  "src": "scripts_schedule",
+  "dst": "scripts_schedule_write_plist",
+  "relation": "defines",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/schedule.sh",
+  "source_location": "L31"
+ }
+]

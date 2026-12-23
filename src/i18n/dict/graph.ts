@@ -152,6 +152,8 @@ const ru = {
   "graph.srSummary": "{title}. {description} Узлов: {n}. {counts}.",
   "graph.source":
     "Граф собирается на сборке из коллекции вакансий: узлы без страницы в него не попадают.",
+  "graph.sourceNeo4j":
+    "Связи из Neo4j {server}: {pairs} пар :SIMILAR_TO и агрегаты по вакансиям. Узлы без страницы в граф не попадают.",
 
   "cli.focusOn": "Режим фокуса включён: наведите на узел, чтобы увидеть его связи",
   "cli.focusOff": "Режим фокуса выключен",
@@ -300,6 +302,8 @@ const en: Record<keyof typeof ru, string> = {
   "graph.srSummary": "{title}. {description} Nodes: {n}. {counts}.",
   "graph.source":
     "The graph is built at build time from the vacancy collection: a node without a page never gets in.",
+  "graph.sourceNeo4j":
+    "Links from Neo4j {server}: {pairs} :SIMILAR_TO pairs and job aggregates. Nodes without a page never get in.",
 
   "cli.focusOn": "Focus mode on: hover a node to see its links",
   "cli.focusOff": "Focus mode off",

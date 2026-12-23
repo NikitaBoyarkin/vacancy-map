@@ -1,0 +1,110 @@
+[
+ {
+  "src": "src_lib_compare_file",
+  "dst": "src_lib_compare_percentile",
+  "relation": "implements",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/compare.ts"
+ },
+ {
+  "src": "src_lib_crumbs_file",
+  "dst": "src_lib_crumbs_crumb",
+  "relation": "implements",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/crumbs.ts"
+ },
+ {
+  "src": "src_lib_filters_file",
+  "dst": "src_lib_filters_querystate",
+  "relation": "implements",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/filters.ts"
+ },
+ {
+  "src": "src_lib_filters_file",
+  "dst": "src_lib_filters_salarymatches",
+  "relation": "implements",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/filters.ts"
+ },
+ {
+  "src": "src_lib_schema_file",
+  "dst": "src_lib_schema_dataset",
+  "relation": "implements",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/schema.ts"
+ },
+ {
+  "src": "src_lib_schema_file",
+  "dst": "src_lib_schema_jobposting",
+  "relation": "implements",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/schema.ts"
+ },
+ {
+  "src": "src_lib_search_file",
+  "dst": "src_lib_search_translit",
+  "relation": "implements",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts"
+ },
+ {
+  "src": "src_lib_site_file",
+  "dst": "src_lib_site_stats",
+  "relation": "implements",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/site.ts"
+ },
+ {
+  "src": "src_lib_aggregates_file",
+  "dst": "src_lib_aggregates_salary_gate",
+  "relation": "implements",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/aggregates.ts"
+ },
+ {
+  "src": "src_lib_aggregates_file",
+  "dst": "src_lib_aggregates_slugs",
+  "relation": "implements",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/aggregates.ts"
+ },
+ {
+  "src": "src_lib_site_file",
+  "dst": "src_lib_site_snapshotpair",
+  "relation": "implements",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/site.ts"
+ },
+ {
+  "src": "contentconfig_file",
+  "dst": "contentconfig_schema",
+  "relation": "implements",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/content.config.ts"
+ }
+]

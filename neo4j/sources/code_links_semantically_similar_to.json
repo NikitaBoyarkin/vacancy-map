@@ -1,0 +1,234 @@
+[
+ {
+  "src": "src_lib_aggregates_slugs",
+  "dst": "src_lib_search_translit",
+  "relation": "semantically_similar_to",
+  "weight": 0.9,
+  "confidence": "INFERRED",
+  "confidence_score": 0.9,
+  "source_file": "src/lib/aggregates.ts"
+ },
+ {
+  "src": "tests_test_readme_stats",
+  "dst": "tests_test_claims_freshness",
+  "relation": "semantically_similar_to",
+  "weight": 0.7,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "tests/test_readme_stats.py",
+  "source_location": "two independent guards over README numbers: block equality vs stale-total/date regex sweep"
+ },
+ {
+  "src": "readme_readme_stats_test",
+  "dst": "snapshotfacts_claims_freshness_test",
+  "relation": "semantically_similar_to",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.85,
+  "source_file": "README.md"
+ },
+ {
+  "src": "readme_contact_company_level",
+  "dst": "findings_rec_concentration_guard",
+  "relation": "semantically_similar_to",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "README.md"
+ },
+ {
+  "src": "readme_limitations",
+  "dst": "findings_data_gaps",
+  "relation": "semantically_similar_to",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.85,
+  "source_file": "README.md"
+ },
+ {
+  "src": "edavac_simpson_check",
+  "dst": "findings_mangerok_concentration",
+  "relation": "semantically_similar_to",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.75,
+  "source_file": "reports/eda-vacancy-map-2026-11-29.md"
+ },
+ {
+  "src": "pagechanges",
+  "dst": "src_lib_aggregates_salary_gate",
+  "relation": "semantically_similar_to",
+  "weight": 0.75,
+  "confidence": "INFERRED",
+  "confidence_score": 0.75,
+  "source_file": "src/pages/changes/[...slug].astro"
+ },
+ {
+  "src": "src_lib_compare_file",
+  "dst": "src_lib_aggregates_salary_gate",
+  "relation": "semantically_similar_to",
+  "weight": 0.8,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/lib/compare.ts"
+ },
+ {
+  "src": "src_lib_sort_file",
+  "dst": "src_lib_aggregates_salary_gate",
+  "relation": "semantically_similar_to",
+  "weight": 0.7,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "src/lib/sort.ts"
+ },
+ {
+  "src": "companyboard_file",
+  "dst": "src_lib_filters_file",
+  "relation": "semantically_similar_to",
+  "weight": 0.8,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/lib/company-board.ts"
+ },
+ {
+  "src": "pagerole_role",
+  "dst": "companyboard_plural",
+  "relation": "semantically_similar_to",
+  "weight": 0.9,
+  "confidence": "INFERRED",
+  "confidence_score": 0.9,
+  "source_file": "src/pages/role/[role].astro"
+ },
+ {
+  "src": "pagevacancy_id",
+  "dst": "src_lib_compare_file",
+  "relation": "semantically_similar_to",
+  "weight": 0.7,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "src/pages/vacancy/[id].astro"
+ },
+ {
+  "src": "src_components_vacancynote_file",
+  "dst": "src_lib_compare_file",
+  "relation": "semantically_similar_to",
+  "weight": 0.7,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "src/components/VacancyNote.astro"
+ },
+ {
+  "src": "src_lib_compare_file",
+  "dst": "src_lib_filters_file",
+  "relation": "semantically_similar_to",
+  "weight": 0.85,
+  "confidence": "INFERRED",
+  "confidence_score": 0.85,
+  "source_file": "src/lib/compare.ts"
+ },
+ {
+  "src": "src_lib_compare_file",
+  "dst": "src_lib_site_file",
+  "relation": "semantically_similar_to",
+  "weight": 0.75,
+  "confidence": "INFERRED",
+  "confidence_score": 0.75,
+  "source_file": "src/lib/compare.ts"
+ },
+ {
+  "src": "src_lib_site_file",
+  "dst": "src_lib_contacts_file",
+  "relation": "semantically_similar_to",
+  "weight": 0.7,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "src/lib/site.ts"
+ },
+ {
+  "src": "pagecompany_index",
+  "dst": "src_lib_search_file",
+  "relation": "semantically_similar_to",
+  "weight": 0.7,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "src/pages/company/index.astro"
+ },
+ {
+  "src": "pageeda",
+  "dst": "src_lib_site_file",
+  "relation": "semantically_similar_to",
+  "weight": 0.7,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "src/pages/eda.astro"
+ },
+ {
+  "src": "src_lib_sort_monthformat",
+  "dst": "src_lib_site_file",
+  "relation": "semantically_similar_to",
+  "weight": 0.7,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "src/lib/sort.ts"
+ },
+ {
+  "src": "data_eda_site_aggregates",
+  "dst": "edavacancies_markdown_report",
+  "relation": "semantically_similar_to",
+  "weight": 0.8,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "both compute quantiles/medians with MIN_CELL=5 and MIN_MEDIAN=3; eda.py writes site JSON, eda_vacancies.py writes a markdown report"
+ },
+ {
+  "src": "test_aggregates",
+  "dst": "data_eda_site_aggregates",
+  "relation": "semantically_similar_to",
+  "weight": 0.85,
+  "confidence": "INFERRED",
+  "confidence_score": 0.85,
+  "source_file": "tests/aggregates.test.ts",
+  "source_location": "salaryStats/groupBy n>=3 and n>=5 gates and interpolated percentiles parallel eda.py MIN_MEDIAN/MIN_CELL and pct()"
+ },
+ {
+  "src": "test_compare",
+  "dst": "data_eda_site_aggregates",
+  "relation": "semantically_similar_to",
+  "weight": 0.8,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "tests/compare.test.ts",
+  "source_location": "percentile()/buildCohorts() duplicate eda.py quantile interpolation and MIN_MEDIAN cohort gating in TypeScript"
+ },
+ {
+  "src": "makeog_og_card",
+  "dst": "readmestats_readme_block",
+  "relation": "semantically_similar_to",
+  "weight": 0.7,
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "scripts/make-og.py",
+  "source_location": "both render the same stats.json numbers (total, cities, with_salary, median) into a second output"
+ },
+ {
+  "src": "test_companyboard",
+  "dst": "test_aggregates",
+  "relation": "semantically_similar_to",
+  "weight": 0.6,
+  "confidence": "INFERRED",
+  "confidence_score": 0.6,
+  "source_file": "tests/company-board.test.ts",
+  "source_location": "companyBoard/describeCompanyGroup re-group and order the CompanyEntry rows produced by companyIndex"
+ },
+ {
+  "src": "test_sort",
+  "dst": "test_aggregates",
+  "relation": "semantically_similar_to",
+  "weight": 0.6,
+  "confidence": "INFERRED",
+  "confidence_score": 0.6,
+  "source_file": "tests/sort.test.ts",
+  "source_location": "groupPoints() drops groups below five like groupBy(), with the same median-from-forks rule"
+ }
+]

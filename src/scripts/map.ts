@@ -113,6 +113,8 @@ const asset = (name) => `${base}assets/${name}`;
 // Компании, у которых есть публичный HR-контакт: бейдж в карточке. Отдельный
 // набор, а не поле точки — контакт принадлежит компании, а точек у Ozon 33.
 let contactCompanies = new Set<string>();
+/** Соседи `:SIMILAR_TO` из Neo4j, если сайт собран с NEO4J_URI. */
+let neo4jMini = null;
 
 
 const SAVED_KEY = "vacancy-map.saved.v1";
@@ -489,6 +491,7 @@ async function boot() {
     paintBasemap();
     loadSkills().then(loadEngine);
     loadContacts();
+    loadNeo4jMini();
   } catch (error) {
     console.error(error);
     document.documentElement.dataset.error = error?.message ?? String(error);
@@ -548,6 +551,16 @@ async function loadContacts() {
   // Список уже нарисован без бейджей — перерисовываем, пока в нём нет фокуса:
   // молча выдернуть карточку из-под клавиатуры хуже, чем показать бейдж позже.
   if (!$("list").contains(document.activeElement)) renderList();
+}
+
+/** Соседи мини-графа из Neo4j (`:SIMILAR_TO`), когда файл есть в сборке. */
+async function loadNeo4jMini() {
+  const payload = await optionalJson("neo4j-mini.json", null);
+  if (payload?.source !== "neo4j" || !payload.neighbours) return;
+  neo4jMini = payload.neighbours;
+  const badge = $("mini-graph-source");
+  if (badge) badge.hidden = false;
+  if (state.selected) renderMiniGraph(state.selected);
 }
 
 /** Движок поиска поднимается последним: до него `rank` считает сам. */
@@ -2215,6 +2228,17 @@ function renderMiniGraph(point) {
     return;
   }
 
+  const rawNeighbours = neo4jMini?.[String(point.id)];
+  const byId = new Map(state.points.map((item) => [String(item.id), item]));
+  const neighbours = rawNeighbours
+    ? rawNeighbours
+        .map((entry) => {
+          const candidate = byId.get(String(entry.id));
+          return candidate ? { point: candidate, reason: entry.reason } : null;
+        })
+        .filter(Boolean)
+    : undefined;
+
   const graph = buildMiniGraph({
     seed: {
       id: point.id,
@@ -2228,6 +2252,7 @@ function renderMiniGraph(point) {
     roleName: roleLabel(LANG, state.roleNames[point.role] ?? ""),
     cityName: state.cities[point.city]?.[0] ? placeName(state.cities[point.city][0]) : "",
     lang: LANG,
+    neighbours,
   });
 
   svg.setAttribute("viewBox", `0 0 ${graph.width} ${graph.height}`);

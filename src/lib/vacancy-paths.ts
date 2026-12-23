@@ -17,6 +17,7 @@ import { getCollection } from "astro:content";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildRelated } from "./related";
+import { loadNeo4jMini } from "./neo4j-mini";
 import type { VacancyDescription } from "./description";
 import { cellFor, cityIndex, companyIndex, ROLES, uniqueSlugs, type Row } from "./aggregates";
 
@@ -57,7 +58,9 @@ export async function vacancyStaticPaths() {
   // Латеральные связи считаются один раз на весь билд: `buildRelated` держит
   // двусторонность и объясняет причину («та же компания» и т.д.), а не просто
   // «похоже по названию». Инварианты — в `tests/related.test.ts`.
-  const relatedIndex = buildRelated(rows);
+  const mini = await loadNeo4jMini();
+  const relatedIndex = mini?.related ?? buildRelated(rows);
+  const relatedSource = mini ? `Neo4j ${mini.server} · :RELATED_TO` : undefined;
 
   return rows.map((row) => {
     // Медиана ступени считается один раз на билд, а не на каждый рендер.
@@ -72,6 +75,7 @@ export async function vacancyStaticPaths() {
       props: {
         entry: row.entry,
         related: relatedIndex.get(row.id) ?? [],
+        relatedSource,
         cell,
         // Пути без `base` и без языка: префикс ставит страница через `href()`.
         companyHref: companySlug ? `/company/${companySlug}/` : null,

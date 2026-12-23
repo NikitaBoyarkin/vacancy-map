@@ -482,7 +482,10 @@ const chips = {
           </div>
 
           <div class="bento-tile bento-graph">
-            <p class="bento-label">{t("detail.links")}</p>
+            <p class="bento-label">
+              {t("detail.links")}
+              <span class="badge" id="mini-graph-source" hidden>Neo4j</span>
+            </p>
             <svg
               class="mini-graph"
               id="mini-graph"

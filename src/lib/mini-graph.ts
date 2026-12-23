@@ -137,6 +137,11 @@ export interface BuildMiniGraphInput {
   readonly limit?: number;
   /** Язык подписи хаба и текста для скринридера. По умолчанию русский. */
   readonly lang?: Lang;
+  /** Готовые соседи из Neo4j (`:SIMILAR_TO`); без них считает `pickNeighbours`. */
+  readonly neighbours?: readonly {
+    point: MiniVacancy;
+    reason: "city" | "role" | "company";
+  }[];
 }
 
 export function buildMiniGraph(input: BuildMiniGraphInput): MiniGraph {
@@ -182,7 +187,8 @@ export function buildMiniGraph(input: BuildMiniGraphInput): MiniGraph {
     links.push({ from: "center", to: hub.kind, kind: hub.kind });
   }
 
-  const neighbours = pickNeighbours(seed, pool, limit);
+  const neighbours =
+    input.neighbours?.slice(0, limit) ?? pickNeighbours(seed, pool, limit);
   neighbours.forEach((entry, index) => {
     // Соседи расходятся шире, чем ±26°: подпись верхнего хаба стоит ровно там,
     // куда они попадали при узком веере, и читалась как подпись соседа.

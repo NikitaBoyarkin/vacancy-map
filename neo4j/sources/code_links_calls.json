@@ -1,0 +1,4294 @@
+[
+ {
+  "src": "data_build_web_main",
+  "dst": "data_build_web_clean_city",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/build_web.py",
+  "source_location": "L178"
+ },
+ {
+  "src": "data_build_web_main",
+  "dst": "data_build_web_role_of",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/build_web.py",
+  "source_location": "L214"
+ },
+ {
+  "src": "data_build_web_main",
+  "dst": "data_build_web_grade_of",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/build_web.py",
+  "source_location": "L213"
+ },
+ {
+  "src": "data_build_web_main",
+  "dst": "data_build_web_load_areas",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/build_web.py",
+  "source_location": "L173"
+ },
+ {
+  "src": "data_build_web_main",
+  "dst": "data_build_web_snapshots",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/build_web.py",
+  "source_location": "L155"
+ },
+ {
+  "src": "data_build_web_main",
+  "dst": "data_build_web_load_snapshot",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/build_web.py",
+  "source_location": "L165"
+ },
+ {
+  "src": "data_build_web_gross_mid",
+  "dst": "data_build_web_midpoint",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/build_web.py",
+  "source_location": "L144"
+ },
+ {
+  "src": "data_build_web_main",
+  "dst": "data_build_web_gross_mid",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/build_web.py",
+  "source_location": "L212"
+ },
+ {
+  "src": "data_build_web_main",
+  "dst": "data_build_web_median",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/build_web.py",
+  "source_location": "L238"
+ },
+ {
+  "src": "data_collect_fetch_with_retry",
+  "dst": "data_collect_fetch_json_state",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L84"
+ },
+ {
+  "src": "data_collect_collect_flow",
+  "dst": "data_collect_fetch_with_retry",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L226"
+ },
+ {
+  "src": "data_collect_collect_pages",
+  "dst": "data_collect_fetch_with_retry",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L201"
+ },
+ {
+  "src": "data_collect_collect_flow",
+  "dst": "data_collect_search_url",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L226"
+ },
+ {
+  "src": "data_collect_collect_pages",
+  "dst": "data_collect_search_url",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L201"
+ },
+ {
+  "src": "data_collect_parse_vacancy",
+  "dst": "data_collect_flatten",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L133"
+ },
+ {
+  "src": "data_collect_parse_vacancy",
+  "dst": "data_collect_plain",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L157"
+ },
+ {
+  "src": "data_collect_collect_pages",
+  "dst": "data_collect_parse_vacancy",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L212"
+ },
+ {
+  "src": "data_collect_main",
+  "dst": "data_collect_ensure_areas",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L263"
+ },
+ {
+  "src": "data_collect_collect_flow",
+  "dst": "data_collect_pause",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L231"
+ },
+ {
+  "src": "data_collect_collect_pages",
+  "dst": "data_collect_pause",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L217"
+ },
+ {
+  "src": "data_collect_main",
+  "dst": "data_collect_collect_pages",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L265"
+ },
+ {
+  "src": "data_collect_main",
+  "dst": "data_collect_collect_flow",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L269"
+ },
+ {
+  "src": "data_collect_main",
+  "dst": "data_collect_build_flow",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L270"
+ },
+ {
+  "src": "data_eda_employer_concentration",
+  "dst": "data_eda_pct",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L210"
+ },
+ {
+  "src": "data_eda_experience_curve",
+  "dst": "data_eda_pct",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L180"
+ },
+ {
+  "src": "data_eda_main",
+  "dst": "data_eda_pct",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L249"
+ },
+ {
+  "src": "data_eda_salary_block",
+  "dst": "data_eda_pct",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L82"
+ },
+ {
+  "src": "data_eda_salary_cut",
+  "dst": "data_eda_pct",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L134"
+ },
+ {
+  "src": "data_eda_main",
+  "dst": "data_eda_salary_block",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L260"
+ },
+ {
+  "src": "data_eda_main",
+  "dst": "data_eda_histogram",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L260"
+ },
+ {
+  "src": "data_eda_main",
+  "dst": "data_eda_canonical_skills",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L297"
+ },
+ {
+  "src": "data_eda_main",
+  "dst": "data_eda_format_of",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L234"
+ },
+ {
+  "src": "data_eda_main",
+  "dst": "data_eda_cut",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L272"
+ },
+ {
+  "src": "data_eda_main",
+  "dst": "data_eda_salary_cut",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L261"
+ },
+ {
+  "src": "data_eda_experience_curve",
+  "dst": "data_eda_pearson",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L188"
+ },
+ {
+  "src": "data_eda_main",
+  "dst": "data_eda_coverage_block",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L257"
+ },
+ {
+  "src": "data_eda_main",
+  "dst": "data_eda_experience_curve",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L258"
+ },
+ {
+  "src": "data_eda_main",
+  "dst": "data_eda_employer_concentration",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L259"
+ },
+ {
+  "src": "data_eda_vacancies_describe",
+  "dst": "data_eda_vacancies_quantile",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L52"
+ },
+ {
+  "src": "data_eda_vacancies_distributions",
+  "dst": "data_eda_vacancies_fmt_money",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L233"
+ },
+ {
+  "src": "data_eda_vacancies_segments",
+  "dst": "data_eda_vacancies_fmt_money",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L290"
+ },
+ {
+  "src": "data_eda_vacancies_trend",
+  "dst": "data_eda_vacancies_fmt_money",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L370"
+ },
+ {
+  "src": "data_eda_vacancies_validity",
+  "dst": "data_eda_vacancies_fmt_money",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L202"
+ },
+ {
+  "src": "data_eda_vacancies_distributions",
+  "dst": "data_eda_vacancies_pct",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L238"
+ },
+ {
+  "src": "data_eda_vacancies_profile",
+  "dst": "data_eda_vacancies_pct",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L126"
+ },
+ {
+  "src": "data_eda_vacancies_quality",
+  "dst": "data_eda_vacancies_pct",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L152"
+ },
+ {
+  "src": "data_eda_vacancies_distributions",
+  "dst": "data_eda_vacancies_describe",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L220"
+ },
+ {
+  "src": "data_eda_vacancies_correlations",
+  "dst": "data_eda_vacancies_salary_rows",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L260"
+ },
+ {
+  "src": "data_eda_vacancies_distributions",
+  "dst": "data_eda_vacancies_salary_rows",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L219"
+ },
+ {
+  "src": "data_eda_vacancies_quality",
+  "dst": "data_eda_vacancies_salary_rows",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L160"
+ },
+ {
+  "src": "data_eda_vacancies_segments",
+  "dst": "data_eda_vacancies_salary_rows",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L285"
+ },
+ {
+  "src": "data_eda_vacancies_validity",
+  "dst": "data_eda_vacancies_salary_rows",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L178"
+ },
+ {
+  "src": "data_eda_vacancies_trend",
+  "dst": "data_eda_vacancies_gross_mid",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L367"
+ },
+ {
+  "src": "data_eda_vacancies_main",
+  "dst": "data_eda_vacancies_load_payload",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L401"
+ },
+ {
+  "src": "data_eda_vacancies_trend",
+  "dst": "data_eda_vacancies_load_snapshot",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L366"
+ },
+ {
+  "src": "data_eda_vacancies_main",
+  "dst": "data_eda_vacancies_profile",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L407"
+ },
+ {
+  "src": "data_eda_vacancies_main",
+  "dst": "data_eda_vacancies_quality",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L408"
+ },
+ {
+  "src": "data_eda_vacancies_main",
+  "dst": "data_eda_vacancies_validity",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L409"
+ },
+ {
+  "src": "data_eda_vacancies_main",
+  "dst": "data_eda_vacancies_distributions",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L410"
+ },
+ {
+  "src": "data_eda_vacancies_main",
+  "dst": "data_eda_vacancies_correlations",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L411"
+ },
+ {
+  "src": "data_eda_vacancies_main",
+  "dst": "data_eda_vacancies_segments",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L412"
+ },
+ {
+  "src": "data_eda_vacancies_main",
+  "dst": "data_eda_vacancies_trend",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L413"
+ },
+ {
+  "src": "data_eda_vacancies_main",
+  "dst": "data_eda_vacancies_reproducibility",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L414"
+ },
+ {
+  "src": "data_enrich_main",
+  "dst": "data_enrich_snapshot_ids",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/enrich.py",
+  "source_location": "L71"
+ },
+ {
+  "src": "data_enrich_main",
+  "dst": "data_enrich_fetch_skills",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/enrich.py",
+  "source_location": "L83"
+ },
+ {
+  "src": "scripts_build_basemap_project",
+  "dst": "scripts_build_basemap_mercator",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_basemap.py",
+  "source_location": "L41"
+ },
+ {
+  "src": "scripts_build_basemap_ring_path",
+  "dst": "scripts_build_basemap_project",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_basemap.py",
+  "source_location": "L74"
+ },
+ {
+  "src": "scripts_build_basemap_ring_path",
+  "dst": "scripts_build_basemap_simplify",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_basemap.py",
+  "source_location": "L75"
+ },
+ {
+  "src": "scripts_build_basemap_build",
+  "dst": "scripts_build_basemap_ring_path",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_basemap.py",
+  "source_location": "L103"
+ },
+ {
+  "src": "scripts_build_basemap_build",
+  "dst": "scripts_build_basemap_polygons_of",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_basemap.py",
+  "source_location": "L102"
+ },
+ {
+  "src": "scripts_build_contacts_main",
+  "dst": "scripts_build_contacts_companies_with_vacancies",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_contacts.py",
+  "source_location": "L93"
+ },
+ {
+  "src": "scripts_build_contacts_load",
+  "dst": "scripts_build_contacts_normalise",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_contacts.py",
+  "source_location": "L69"
+ },
+ {
+  "src": "scripts_build_contacts_main",
+  "dst": "scripts_build_contacts_load",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_contacts.py",
+  "source_location": "L93"
+ },
+ {
+  "src": "scripts_daily_main",
+  "dst": "scripts_daily_rotate",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/daily.py",
+  "source_location": "L77"
+ },
+ {
+  "src": "scripts_daily_rotate",
+  "dst": "scripts_daily_stamp",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/daily.py",
+  "source_location": "L38"
+ },
+ {
+  "src": "scripts_daily_log",
+  "dst": "scripts_daily_stamp",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/daily.py",
+  "source_location": "L48"
+ },
+ {
+  "src": "scripts_daily_main",
+  "dst": "scripts_daily_stamp",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/daily.py",
+  "source_location": "L79"
+ },
+ {
+  "src": "scripts_daily_main",
+  "dst": "scripts_daily_log",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/daily.py",
+  "source_location": "L78"
+ },
+ {
+  "src": "scripts_daily_run",
+  "dst": "scripts_daily_log",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/daily.py",
+  "source_location": "L52"
+ },
+ {
+  "src": "scripts_daily_main",
+  "dst": "scripts_daily_run",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/daily.py",
+  "source_location": "L82"
+ },
+ {
+  "src": "scripts_daily_main",
+  "dst": "scripts_daily_pages_collected",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/daily.py",
+  "source_location": "L83"
+ },
+ {
+  "src": "scripts_daily_main",
+  "dst": "scripts_daily_save_status",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/daily.py",
+  "source_location": "L124"
+ },
+ {
+  "src": "scripts_make_og_build_svg",
+  "dst": "scripts_make_og_snapshot_date",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/make-og.py",
+  "source_location": "L57"
+ },
+ {
+  "src": "scripts_make_og_build_svg",
+  "dst": "scripts_make_og_money",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/make-og.py",
+  "source_location": "L56"
+ },
+ {
+  "src": "scripts_make_og_main",
+  "dst": "scripts_make_og_build_svg",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/make-og.py",
+  "source_location": "L94"
+ },
+ {
+  "src": "scripts_readme_stats_render",
+  "dst": "scripts_readme_stats_money",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/readme_stats.py",
+  "source_location": "L40"
+ },
+ {
+  "src": "scripts_readme_stats_render",
+  "dst": "scripts_readme_stats_table",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/readme_stats.py",
+  "source_location": "L43"
+ },
+ {
+  "src": "scripts_readme_stats_build",
+  "dst": "scripts_readme_stats_render",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/readme_stats.py",
+  "source_location": "L98"
+ },
+ {
+  "src": "scripts_readme_stats_main",
+  "dst": "scripts_readme_stats_build",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/readme_stats.py",
+  "source_location": "L107"
+ },
+ {
+  "src": "scripts_schedule_sh__entry",
+  "dst": "scripts_schedule_write_plist",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/schedule.sh",
+  "source_location": "L60"
+ },
+ {
+  "src": "scripts_vacancy_notes_body",
+  "dst": "scripts_vacancy_notes_money",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/vacancy-notes.ts",
+  "source_location": "L189"
+ },
+ {
+  "src": "scripts_vacancy_notes_body",
+  "dst": "scripts_vacancy_notes_pct",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/vacancy-notes.ts",
+  "source_location": "L189"
+ },
+ {
+  "src": "scripts_vacancy_notes_body",
+  "dst": "scripts_vacancy_notes_vacancies",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/vacancy-notes.ts",
+  "source_location": "L195"
+ },
+ {
+  "src": "scripts_vacancy_notes_body",
+  "dst": "scripts_vacancy_notes_rudate",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/vacancy-notes.ts",
+  "source_location": "L188"
+ },
+ {
+  "src": "scripts_vacancy_notes_body",
+  "dst": "scripts_vacancy_notes_median",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/vacancy-notes.ts",
+  "source_location": "L176"
+ },
+ {
+  "src": "scripts_vacancy_notes_loadrows",
+  "dst": "scripts_vacancy_notes_extras",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/vacancy-notes.ts",
+  "source_location": "L117"
+ },
+ {
+  "src": "scripts_vacancy_notes_main",
+  "dst": "scripts_vacancy_notes_loadrows",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/vacancy-notes.ts",
+  "source_location": "L258"
+ },
+ {
+  "src": "scripts_vacancy_notes_main",
+  "dst": "scripts_vacancy_notes_frontmatter",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/vacancy-notes.ts",
+  "source_location": "L262"
+ },
+ {
+  "src": "scripts_vacancy_notes_main",
+  "dst": "scripts_vacancy_notes_body",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/vacancy-notes.ts",
+  "source_location": "L302"
+ },
+ {
+  "src": "scripts_vacancy_notes_main",
+  "dst": "scripts_vacancy_notes_readfrontmatter",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/vacancy-notes.ts",
+  "source_location": "L279"
+ },
+ {
+  "src": "src_components_sitenav_file",
+  "dst": "src_scripts_theme",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/SiteNav.astro"
+ },
+ {
+  "src": "src_lib_aggregates_cellof",
+  "dst": "src_lib_aggregates_salarystats",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/lib/aggregates.ts",
+  "source_location": "L101"
+ },
+ {
+  "src": "src_lib_aggregates_companyindex",
+  "dst": "src_lib_aggregates_salarystats",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/lib/aggregates.ts",
+  "source_location": "L321"
+ },
+ {
+  "src": "src_lib_aggregates_groupby",
+  "dst": "src_lib_aggregates_salarystats",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/lib/aggregates.ts",
+  "source_location": "L175"
+ },
+ {
+  "src": "src_lib_aggregates_salarystats",
+  "dst": "src_lib_aggregates_quantile",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/aggregates.ts",
+  "source_location": "L65"
+ },
+ {
+  "src": "src_lib_aggregates_cellof",
+  "dst": "src_lib_aggregates_rubmids",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/aggregates.ts",
+  "source_location": "L96"
+ },
+ {
+  "src": "src_lib_aggregates_companyindex",
+  "dst": "src_lib_aggregates_rubmids",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/aggregates.ts",
+  "source_location": "L316"
+ },
+ {
+  "src": "src_lib_aggregates_groupby",
+  "dst": "src_lib_aggregates_rubmids",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/aggregates.ts",
+  "source_location": "L170"
+ },
+ {
+  "src": "src_lib_aggregates_cellfor",
+  "dst": "src_lib_aggregates_cellof",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/aggregates.ts",
+  "source_location": "L140"
+ },
+ {
+  "src": "src_lib_aggregates_companyindex",
+  "dst": "src_lib_aggregates_slugify",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/aggregates.ts",
+  "source_location": "L318"
+ },
+ {
+  "src": "src_lib_aggregates_uniqueslugs",
+  "dst": "src_lib_aggregates_slugify",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/aggregates.ts",
+  "source_location": "L260"
+ },
+ {
+  "src": "src_pages_role_role_getstaticpaths",
+  "dst": "src_lib_aggregates_slugify",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro",
+  "source_location": "L37"
+ },
+ {
+  "src": "src_lib_aggregates_shorthash",
+  "dst": "src_lib_aggregates_djb2",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/aggregates.ts",
+  "source_location": "L248"
+ },
+ {
+  "src": "src_lib_aggregates_uniqueslugs",
+  "dst": "src_lib_aggregates_shorthash",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/aggregates.ts",
+  "source_location": "L271"
+ },
+ {
+  "src": "src_lib_aggregates_companyindex",
+  "dst": "src_lib_aggregates_uniqueslugs",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/aggregates.ts",
+  "source_location": "L312"
+ },
+ {
+  "src": "src_pages_role_role_getstaticpaths",
+  "dst": "src_lib_aggregates_uniqueslugs",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro",
+  "source_location": "L35"
+ },
+ {
+  "src": "src_pages_sitemap_xml_get",
+  "dst": "src_lib_aggregates_uniqueslugs",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/sitemap.xml.ts",
+  "source_location": "L33"
+ },
+ {
+  "src": "src_pages_company_slug_getstaticpaths",
+  "dst": "src_lib_aggregates_companyindex",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro",
+  "source_location": "L38"
+ },
+ {
+  "src": "src_pages_sitemap_xml_get",
+  "dst": "src_lib_aggregates_companyindex",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/sitemap.xml.ts",
+  "source_location": "L35"
+ },
+ {
+  "src": "src_lib_company_board_companiesword",
+  "dst": "src_lib_company_board_plural",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/company-board.ts",
+  "source_location": "L74"
+ },
+ {
+  "src": "src_lib_company_board_vacanciesword",
+  "dst": "src_lib_company_board_plural",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/company-board.ts",
+  "source_location": "L78"
+ },
+ {
+  "src": "src_lib_company_board_boardcountlabel",
+  "dst": "src_lib_company_board_companiesword",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/company-board.ts",
+  "source_location": "L238"
+ },
+ {
+  "src": "src_lib_company_board_boardcountlabel",
+  "dst": "src_lib_company_board_vacanciesword",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/company-board.ts",
+  "source_location": "L238"
+ },
+ {
+  "src": "src_lib_company_board_comparecompanies",
+  "dst": "src_lib_company_board_byname",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/company-board.ts",
+  "source_location": "L104"
+ },
+ {
+  "src": "src_lib_company_board_comparecompanies",
+  "dst": "src_lib_company_board_comparenullable",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/company-board.ts",
+  "source_location": "L108"
+ },
+ {
+  "src": "src_lib_company_board_comparecompanies",
+  "dst": "src_lib_company_board_coverageof",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/company-board.ts",
+  "source_location": "L112"
+ },
+ {
+  "src": "src_lib_company_board_describecompanygroup",
+  "dst": "src_lib_company_board_coverageof",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/company-board.ts",
+  "source_location": "L180"
+ },
+ {
+  "src": "src_lib_company_board_companyboard",
+  "dst": "src_lib_company_board_comparecompanies",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/company-board.ts",
+  "source_location": "L212"
+ },
+ {
+  "src": "src_lib_company_board_describecompanygroup",
+  "dst": "src_lib_company_board_bandof",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/company-board.ts",
+  "source_location": "L169"
+ },
+ {
+  "src": "src_lib_company_board_companyboard",
+  "dst": "src_lib_company_board_describecompanygroup",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/company-board.ts",
+  "source_location": "L216"
+ },
+ {
+  "src": "src_lib_compare_comparetable",
+  "dst": "src_lib_compare_formatmoney",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/compare.ts",
+  "source_location": "L118"
+ },
+ {
+  "src": "src_lib_compare_salaryspan",
+  "dst": "src_lib_compare_formatmoney",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/compare.ts",
+  "source_location": "L51"
+ },
+ {
+  "src": "src_lib_compare_comparetable",
+  "dst": "src_lib_compare_salaryspan",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/compare.ts",
+  "source_location": "L117"
+ },
+ {
+  "src": "src_scripts_map_tippay",
+  "dst": "src_lib_compare_salaryspan",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L713"
+ },
+ {
+  "src": "src_lib_compare_buildcohorts",
+  "dst": "src_lib_compare_cohortkey",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/compare.ts",
+  "source_location": "L63"
+ },
+ {
+  "src": "src_lib_compare_comparetable",
+  "dst": "src_lib_compare_cohortkey",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/compare.ts",
+  "source_location": "L120"
+ },
+ {
+  "src": "src_scripts_map_rendercompare",
+  "dst": "src_lib_compare_buildcohorts",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1338"
+ },
+ {
+  "src": "src_lib_compare_comparetable",
+  "dst": "src_lib_compare_percentile",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/compare.ts",
+  "source_location": "L120"
+ },
+ {
+  "src": "src_lib_compare_comparetable",
+  "dst": "src_lib_compare_percentiletone",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/compare.ts",
+  "source_location": "L123"
+ },
+ {
+  "src": "src_scripts_map_rendercompare",
+  "dst": "src_lib_compare_comparetable",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1338"
+ },
+ {
+  "src": "src_scripts_map_exportcomparecsv",
+  "dst": "src_lib_compare_tocsv",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1395"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_lib_contacts_companieswithcontacts",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L268"
+ },
+ {
+  "src": "src_lib_filters_parsefilterparams",
+  "dst": "src_lib_filters_clampsalary",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/filters.ts",
+  "source_location": "L99"
+ },
+ {
+  "src": "src_lib_filters_numberlist",
+  "dst": "src_lib_filters_listof",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/filters.ts",
+  "source_location": "L77"
+ },
+ {
+  "src": "src_lib_filters_parsefilterparams",
+  "dst": "src_lib_filters_listof",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/filters.ts",
+  "source_location": "L108"
+ },
+ {
+  "src": "src_lib_filters_parsefilterparams",
+  "dst": "src_lib_filters_numberparam",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/filters.ts",
+  "source_location": "L97"
+ },
+ {
+  "src": "src_lib_filters_parsefilterparams",
+  "dst": "src_lib_filters_flagparam",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/filters.ts",
+  "source_location": "L111"
+ },
+ {
+  "src": "src_lib_filters_parsefilterparams",
+  "dst": "src_lib_filters_numberlist",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/filters.ts",
+  "source_location": "L106"
+ },
+ {
+  "src": "src_scripts_map_restorefromurl",
+  "dst": "src_lib_filters_parsefilterparams",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1202"
+ },
+ {
+  "src": "src_scripts_map_syncquery",
+  "dst": "src_lib_filters_buildquerystring",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1180"
+ },
+ {
+  "src": "src_scripts_map_applyfilters",
+  "dst": "src_lib_filters_salarymatches",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L529"
+ },
+ {
+  "src": "src_lib_sort_compareby",
+  "dst": "src_lib_filters_comparebysalary",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L141"
+ },
+ {
+  "src": "src_lib_filters_hasactivefilters",
+  "dst": "src_lib_filters_nonempty",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/filters.ts",
+  "source_location": "L198"
+ },
+ {
+  "src": "src_scripts_map_applyfilters",
+  "dst": "src_lib_filters_hasactivefilters",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L553"
+ },
+ {
+  "src": "src_scripts_map_renderlist",
+  "dst": "src_lib_filters_hasactivefilters",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L670"
+ },
+ {
+  "src": "src_lib_schema_collectionpage",
+  "dst": "src_lib_schema_itemlistbody",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/schema.ts",
+  "source_location": "L117"
+ },
+ {
+  "src": "src_lib_schema_itemlist",
+  "dst": "src_lib_schema_itemlistbody",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/schema.ts",
+  "source_location": "L101"
+ },
+ {
+  "src": "pagevacancy_id",
+  "dst": "src_lib_schema_jobposting",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro"
+ },
+ {
+  "src": "src_lib_search_prepare",
+  "dst": "src_lib_search_normalize",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L394"
+ },
+ {
+  "src": "src_lib_search_prepare",
+  "dst": "src_lib_search_wordsof",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L402"
+ },
+ {
+  "src": "src_lib_search_prepare",
+  "dst": "src_lib_search_translitru",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L421"
+ },
+ {
+  "src": "src_lib_search_scoreentry",
+  "dst": "src_lib_search_translitru",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L483"
+ },
+ {
+  "src": "src_lib_search_rank",
+  "dst": "src_lib_search_layouttoru",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L535"
+ },
+ {
+  "src": "src_lib_search_highlightranges",
+  "dst": "src_lib_search_stemru",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L589"
+ },
+ {
+  "src": "src_lib_search_scoreentry",
+  "dst": "src_lib_search_stemru",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L431"
+ },
+ {
+  "src": "src_lib_search_stemsof",
+  "dst": "src_lib_search_stemru",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L314"
+ },
+ {
+  "src": "src_lib_search_prepare",
+  "dst": "src_lib_search_stemsof",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L411"
+ },
+ {
+  "src": "src_lib_search_bestwordin",
+  "dst": "src_lib_search_distancewithin",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L365"
+ },
+ {
+  "src": "src_lib_search_scoreentry",
+  "dst": "src_lib_search_typobudget",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L468"
+ },
+ {
+  "src": "src_lib_search_scoreentry",
+  "dst": "src_lib_search_bestwordin",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L471"
+ },
+ {
+  "src": "src_lib_search_prepare",
+  "dst": "src_lib_search_aliasesfor",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L406"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_lib_search_prepare",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L294"
+ },
+ {
+  "src": "src_lib_search_run",
+  "dst": "src_lib_search_scoreentry",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L501"
+ },
+ {
+  "src": "src_lib_search_rank",
+  "dst": "src_lib_search_run",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L531"
+ },
+ {
+  "src": "src_lib_search_rank",
+  "dst": "src_lib_search_tokenize",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L528"
+ },
+ {
+  "src": "src_scripts_map_applyfilters",
+  "dst": "src_lib_search_rank",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L539"
+ },
+ {
+  "src": "tests_search_test_ids",
+  "dst": "src_lib_search_rank",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/search.test.ts",
+  "source_location": "L54"
+ },
+ {
+  "src": "src_lib_search_highlightranges",
+  "dst": "src_lib_search_foldlengthsafe",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L576"
+ },
+ {
+  "src": "src_scripts_map_appendmarked",
+  "dst": "src_lib_search_highlightranges",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L569"
+ },
+ {
+  "src": "src_lib_site_salarycoverage",
+  "dst": "src_lib_site_stats",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/lib/site.ts",
+  "source_location": "L95"
+ },
+ {
+  "src": "src_pages_sitemap_xml_get",
+  "dst": "src_lib_site_stats",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/sitemap.xml.ts",
+  "source_location": "L25"
+ },
+ {
+  "src": "src_lib_site_salarycoverage",
+  "dst": "src_lib_site_percent",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/site.ts",
+  "source_location": "L96"
+ },
+ {
+  "src": "src_lib_site_navitems",
+  "dst": "src_lib_site_hassnapshotpair",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/site.ts",
+  "source_location": "L120"
+ },
+ {
+  "src": "src_pages_changes_slug_getstaticpaths",
+  "dst": "src_lib_site_hassnapshotpair",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro",
+  "source_location": "L17"
+ },
+ {
+  "src": "src_pages_sitemap_xml_get",
+  "dst": "src_lib_site_hassnapshotpair",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/sitemap.xml.ts",
+  "source_location": "L36"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_lib_sort_issortkey",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1527"
+ },
+ {
+  "src": "src_scripts_map_restorefromurl",
+  "dst": "src_lib_sort_issortkey",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1213"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_lib_sort_isgroupkey",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1533"
+ },
+ {
+  "src": "src_scripts_map_restorefromurl",
+  "dst": "src_lib_sort_isgroupkey",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1214"
+ },
+ {
+  "src": "src_lib_sort_byname",
+  "dst": "src_lib_sort_text",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L94"
+ },
+ {
+  "src": "src_lib_sort_compareby",
+  "dst": "src_lib_sort_text",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L137"
+ },
+ {
+  "src": "src_lib_sort_comparebycity",
+  "dst": "src_lib_sort_text",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L111"
+ },
+ {
+  "src": "src_lib_sort_comparebysaved",
+  "dst": "src_lib_sort_text",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L123"
+ },
+ {
+  "src": "src_lib_sort_describe",
+  "dst": "src_lib_sort_text",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L262"
+ },
+ {
+  "src": "src_lib_sort_compareby",
+  "dst": "src_lib_sort_byname",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L137"
+ },
+ {
+  "src": "src_lib_sort_comparebycity",
+  "dst": "src_lib_sort_byname",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L112"
+ },
+ {
+  "src": "src_lib_sort_comparebyexp",
+  "dst": "src_lib_sort_byname",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L102"
+ },
+ {
+  "src": "src_lib_sort_comparebysaved",
+  "dst": "src_lib_sort_byname",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L124"
+ },
+ {
+  "src": "src_lib_sort_compareby",
+  "dst": "src_lib_sort_comparebyexp",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L158"
+ },
+ {
+  "src": "src_lib_sort_compareby",
+  "dst": "src_lib_sort_comparebycity",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L156"
+ },
+ {
+  "src": "src_lib_sort_compareby",
+  "dst": "src_lib_sort_comparebysaved",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L162"
+ },
+ {
+  "src": "src_lib_sort_sortpoints",
+  "dst": "src_lib_sort_compareby",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L172"
+ },
+ {
+  "src": "src_scripts_map_applyfilters",
+  "dst": "src_lib_sort_sortpoints",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L551"
+ },
+ {
+  "src": "src_lib_sort_grouppoints",
+  "dst": "src_lib_sort_mediansalary",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L291"
+ },
+ {
+  "src": "src_lib_sort_describe",
+  "dst": "src_lib_sort_formatday",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L275"
+ },
+ {
+  "src": "src_lib_sort_grouppoints",
+  "dst": "src_lib_sort_describe",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L296"
+ },
+ {
+  "src": "src_scripts_map_renderlist",
+  "dst": "src_lib_sort_grouppoints",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L647"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_compare_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_contacts_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_filters_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_search_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_sort_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts"
+ },
+ {
+  "src": "src_scripts_map_applyfilters",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L553"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1415"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L320"
+ },
+ {
+  "src": "src_scripts_map_buildcityselect",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L382"
+ },
+ {
+  "src": "src_scripts_map_clearquery",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1196"
+ },
+ {
+  "src": "src_scripts_map_clearselection",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1163"
+ },
+ {
+  "src": "src_scripts_map_closecompare",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1281"
+ },
+ {
+  "src": "src_scripts_map_closeslices",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L490"
+ },
+ {
+  "src": "src_scripts_map_draw",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1111"
+ },
+ {
+  "src": "src_scripts_map_fillstats",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L396"
+ },
+ {
+  "src": "src_scripts_map_filltip",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L717"
+ },
+ {
+  "src": "src_scripts_map_hidetip",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L777"
+ },
+ {
+  "src": "src_scripts_map_loadbasemap",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L338"
+ },
+ {
+  "src": "src_scripts_map_markcard",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L708"
+ },
+ {
+  "src": "src_scripts_map_opencompare",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1277"
+ },
+ {
+  "src": "src_scripts_map_openslices",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L486"
+ },
+ {
+  "src": "src_scripts_map_persist",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L377"
+ },
+ {
+  "src": "src_scripts_map_placetip",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L725"
+ },
+ {
+  "src": "src_scripts_map_positionbasemap",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L350"
+ },
+ {
+  "src": "src_scripts_map_rendercompare",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1286"
+ },
+ {
+  "src": "src_scripts_map_renderlist",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L643"
+ },
+ {
+  "src": "src_scripts_map_renderslices",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L433"
+ },
+ {
+  "src": "src_scripts_map_resetfilters",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L506"
+ },
+ {
+  "src": "src_scripts_map_resize",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L825"
+ },
+ {
+  "src": "src_scripts_map_restorefromurl",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1205"
+ },
+ {
+  "src": "src_scripts_map_select",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1132"
+ },
+ {
+  "src": "src_scripts_map_setpanel",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1409"
+ },
+ {
+  "src": "src_scripts_map_updatecomparebutton",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1265"
+ },
+ {
+  "src": "src_scripts_map_updatesalarylabel",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_scripts_map",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1185"
+ },
+ {
+  "src": "src_scripts_map_fillstats",
+  "dst": "src_scripts_map_money",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L397"
+ },
+ {
+  "src": "src_scripts_map_groupheader",
+  "dst": "src_scripts_map_money",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L636"
+ },
+ {
+  "src": "src_scripts_map_renderslices",
+  "dst": "src_scripts_map_money",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L459"
+ },
+ {
+  "src": "src_scripts_map_showtip",
+  "dst": "src_scripts_map_money",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L747"
+ },
+ {
+  "src": "src_scripts_map_vacancycard",
+  "dst": "src_scripts_map_money",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L622"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_scripts_map_asset",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L259"
+ },
+ {
+  "src": "src_scripts_map_loadbasemap",
+  "dst": "src_scripts_map_asset",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L337"
+ },
+ {
+  "src": "src_scripts_map_readink",
+  "dst": "src_scripts_map_rgb",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L116"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_readink",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1757"
+ },
+ {
+  "src": "src_scripts_map_toworld",
+  "dst": "src_scripts_map_mercator",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L136"
+ },
+ {
+  "src": "src_scripts_map_aggregatecities",
+  "dst": "src_scripts_map_toworld",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L860"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_scripts_map_toworld",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L292"
+ },
+ {
+  "src": "src_scripts_map_drawrings",
+  "dst": "src_scripts_map_toworld",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1082"
+ },
+ {
+  "src": "src_scripts_map_zoomtocity",
+  "dst": "src_scripts_map_toworld",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L240"
+ },
+ {
+  "src": "src_scripts_map_drawcities",
+  "dst": "src_scripts_map_sx",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L893"
+ },
+ {
+  "src": "src_scripts_map_drawpoints",
+  "dst": "src_scripts_map_sx",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L979"
+ },
+ {
+  "src": "src_scripts_map_drawrings",
+  "dst": "src_scripts_map_sx",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1095"
+ },
+ {
+  "src": "src_scripts_map_showpointtip",
+  "dst": "src_scripts_map_sx",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L773"
+ },
+ {
+  "src": "src_scripts_map_drawcities",
+  "dst": "src_scripts_map_sy",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L894"
+ },
+ {
+  "src": "src_scripts_map_drawpoints",
+  "dst": "src_scripts_map_sy",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L980"
+ },
+ {
+  "src": "src_scripts_map_drawrings",
+  "dst": "src_scripts_map_sy",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1095"
+ },
+ {
+  "src": "src_scripts_map_showpointtip",
+  "dst": "src_scripts_map_sy",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L773"
+ },
+ {
+  "src": "src_scripts_map_zoomat",
+  "dst": "src_scripts_map_worldat",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L211"
+ },
+ {
+  "src": "src_scripts_map_drawcities",
+  "dst": "src_scripts_map_salarycolor",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L900"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_fitworld",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1505"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_scripts_map_fitworld",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L319"
+ },
+ {
+  "src": "src_scripts_map_fitworld",
+  "dst": "src_scripts_map_moveto",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L176"
+ },
+ {
+  "src": "src_scripts_map_resetfilters",
+  "dst": "src_scripts_map_fitworld",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L518"
+ },
+ {
+  "src": "src_scripts_map_moveto",
+  "dst": "src_scripts_map_requestdraw",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L182"
+ },
+ {
+  "src": "src_scripts_map_select",
+  "dst": "src_scripts_map_moveto",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1150"
+ },
+ {
+  "src": "src_scripts_map_zoomtocity",
+  "dst": "src_scripts_map_moveto",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L241"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_clampcamera",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1629"
+ },
+ {
+  "src": "src_scripts_map_zoomat",
+  "dst": "src_scripts_map_clampcamera",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L213"
+ },
+ {
+  "src": "src_scripts_map_activate",
+  "dst": "src_scripts_map_zoomat",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1801"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_zoomat",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1574"
+ },
+ {
+  "src": "src_scripts_map_zoomat",
+  "dst": "src_scripts_map_requestdraw",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L218"
+ },
+ {
+  "src": "src_scripts_map_activate",
+  "dst": "src_scripts_map_zoomtocity",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1803"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_zoomtocity",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1504"
+ },
+ {
+  "src": "src_scripts_map_restorefromurl",
+  "dst": "src_scripts_map_zoomtocity",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1239"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_scripts_map_applyfilters",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L318"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_scripts_map_bindui",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L313"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_scripts_map_buildcityselect",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L312"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_scripts_map_fillstats",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L314"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_scripts_map_loadbasemap",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L316"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_scripts_map_openfromhash",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L322"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_scripts_map_renderslices",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L315"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_scripts_map_resize",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L317"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_scripts_map_restore",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L311"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "src_scripts_map_restorefromurl",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L321"
+ },
+ {
+  "src": "src_scripts_map_draw",
+  "dst": "src_scripts_map_positionbasemap",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1109"
+ },
+ {
+  "src": "src_scripts_map_drawrings",
+  "dst": "src_scripts_map_restore",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1103"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_persist",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1561"
+ },
+ {
+  "src": "src_scripts_map_fillstats",
+  "dst": "src_scripts_map_persist",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L403"
+ },
+ {
+  "src": "src_scripts_map_persist",
+  "dst": "src_scripts_map_updatecomparebutton",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L378"
+ },
+ {
+  "src": "src_scripts_map_renderslices",
+  "dst": "src_scripts_map_barrow",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L443"
+ },
+ {
+  "src": "src_scripts_map_resetfilters",
+  "dst": "src_scripts_map_applyfilters",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L516"
+ },
+ {
+  "src": "src_scripts_map_resetfilters",
+  "dst": "src_scripts_map_syncquery",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L517"
+ },
+ {
+  "src": "src_scripts_map_resetfilters",
+  "dst": "src_scripts_map_updatesalarylabel",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L514"
+ },
+ {
+  "src": "src_scripts_map_applyfilters",
+  "dst": "src_scripts_map_renderlist",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L557"
+ },
+ {
+  "src": "src_scripts_map_applyfilters",
+  "dst": "src_scripts_map_requestdraw",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L558"
+ },
+ {
+  "src": "src_scripts_map_applyfilters",
+  "dst": "src_scripts_map_sortcontext",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L551"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_applyfilters",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1417"
+ },
+ {
+  "src": "src_scripts_map_clearquery",
+  "dst": "src_scripts_map_applyfilters",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1197"
+ },
+ {
+  "src": "src_scripts_map_restorefromurl",
+  "dst": "src_scripts_map_applyfilters",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1231"
+ },
+ {
+  "src": "src_scripts_map_vacancycard",
+  "dst": "src_scripts_map_appendmarked",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L604"
+ },
+ {
+  "src": "src_scripts_map_renderlist",
+  "dst": "src_scripts_map_sortcontext",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L647"
+ },
+ {
+  "src": "src_scripts_map_renderlist",
+  "dst": "src_scripts_map_vacancycard",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L658"
+ },
+ {
+  "src": "src_scripts_map_vacancycard",
+  "dst": "src_scripts_map_clearcardhover",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L596"
+ },
+ {
+  "src": "src_scripts_map_vacancycard",
+  "dst": "src_scripts_map_select",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L594"
+ },
+ {
+  "src": "src_scripts_map_vacancycard",
+  "dst": "src_scripts_map_setcardhover",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L595"
+ },
+ {
+  "src": "src_scripts_map_renderlist",
+  "dst": "src_scripts_map_groupheader",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L657"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_renderlist",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1548"
+ },
+ {
+  "src": "src_scripts_map_clearselection",
+  "dst": "src_scripts_map_renderlist",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1165"
+ },
+ {
+  "src": "src_scripts_map_select",
+  "dst": "src_scripts_map_renderlist",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1153"
+ },
+ {
+  "src": "src_scripts_map_applyhover",
+  "dst": "src_scripts_map_markerkey",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L781"
+ },
+ {
+  "src": "src_scripts_map_drawpoints",
+  "dst": "src_scripts_map_markerkey",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1043"
+ },
+ {
+  "src": "src_scripts_map_applyhover",
+  "dst": "src_scripts_map_markcard",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L786"
+ },
+ {
+  "src": "src_scripts_map_clearcardhover",
+  "dst": "src_scripts_map_markcard",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L808"
+ },
+ {
+  "src": "src_scripts_map_setcardhover",
+  "dst": "src_scripts_map_markcard",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L800"
+ },
+ {
+  "src": "src_scripts_map_showpointtip",
+  "dst": "src_scripts_map_tippay",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L771"
+ },
+ {
+  "src": "src_scripts_map_showtip",
+  "dst": "src_scripts_map_tippay",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L742"
+ },
+ {
+  "src": "src_scripts_map_showpointtip",
+  "dst": "src_scripts_map_filltip",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L768"
+ },
+ {
+  "src": "src_scripts_map_showtip",
+  "dst": "src_scripts_map_filltip",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L742"
+ },
+ {
+  "src": "src_scripts_map_showpointtip",
+  "dst": "src_scripts_map_placetip",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L773"
+ },
+ {
+  "src": "src_scripts_map_showtip",
+  "dst": "src_scripts_map_placetip",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L763"
+ },
+ {
+  "src": "src_scripts_map_applyhover",
+  "dst": "src_scripts_map_showtip",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L789"
+ },
+ {
+  "src": "src_scripts_map_clearcardhover",
+  "dst": "src_scripts_map_showtip",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L809"
+ },
+ {
+  "src": "src_scripts_map_applyhover",
+  "dst": "src_scripts_map_showpointtip",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L790"
+ },
+ {
+  "src": "src_scripts_map_draw",
+  "dst": "src_scripts_map_showpointtip",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1124"
+ },
+ {
+  "src": "src_scripts_map_setcardhover",
+  "dst": "src_scripts_map_showpointtip",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L801"
+ },
+ {
+  "src": "src_scripts_map_applyhover",
+  "dst": "src_scripts_map_hidetip",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L791"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_hidetip",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1677"
+ },
+ {
+  "src": "src_scripts_map_clearcardhover",
+  "dst": "src_scripts_map_hidetip",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L810"
+ },
+ {
+  "src": "src_scripts_map_applyhover",
+  "dst": "src_scripts_map_requestdraw",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L785"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_applyhover",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1752"
+ },
+ {
+  "src": "src_scripts_map_draw",
+  "dst": "src_scripts_map_applyhover",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1123"
+ },
+ {
+  "src": "src_scripts_map_hoverat",
+  "dst": "src_scripts_map_applyhover",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1780"
+ },
+ {
+  "src": "src_scripts_map_setcardhover",
+  "dst": "src_scripts_map_requestdraw",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L799"
+ },
+ {
+  "src": "src_scripts_map_clearcardhover",
+  "dst": "src_scripts_map_requestdraw",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L807"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_requestdraw",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1630"
+ },
+ {
+  "src": "src_scripts_map_clearselection",
+  "dst": "src_scripts_map_requestdraw",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1166"
+ },
+ {
+  "src": "src_scripts_map_requestdraw",
+  "dst": "src_scripts_map_draw",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L820"
+ },
+ {
+  "src": "src_scripts_map_resize",
+  "dst": "src_scripts_map_requestdraw",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L834"
+ },
+ {
+  "src": "src_scripts_map_select",
+  "dst": "src_scripts_map_requestdraw",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1157"
+ },
+ {
+  "src": "src_scripts_map_drawcities",
+  "dst": "src_scripts_map_aggregatecities",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L888"
+ },
+ {
+  "src": "src_scripts_map_drawpoints",
+  "dst": "src_scripts_map_drawhotring",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L990"
+ },
+ {
+  "src": "src_scripts_map_drawpoints",
+  "dst": "src_scripts_map_ishotpoint",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L990"
+ },
+ {
+  "src": "src_scripts_map_drawcities",
+  "dst": "src_scripts_map_ishotcity",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L906"
+ },
+ {
+  "src": "src_scripts_map_draw",
+  "dst": "src_scripts_map_drawcities",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1115"
+ },
+ {
+  "src": "src_scripts_map_draw",
+  "dst": "src_scripts_map_drawpoints",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1118"
+ },
+ {
+  "src": "src_scripts_map_drawrings",
+  "dst": "src_scripts_map_unitsperkm",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1083"
+ },
+ {
+  "src": "src_scripts_map_draw",
+  "dst": "src_scripts_map_drawrings",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1117"
+ },
+ {
+  "src": "src_scripts_map_draw",
+  "dst": "src_scripts_map_hittest",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1123"
+ },
+ {
+  "src": "src_scripts_map_activate",
+  "dst": "src_scripts_map_select",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1799"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_select",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1467"
+ },
+ {
+  "src": "src_scripts_map_openfromhash",
+  "dst": "src_scripts_map_select",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1173"
+ },
+ {
+  "src": "src_scripts_map_select",
+  "dst": "src_scripts_map_setpanel",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1158"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_clearselection",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1552"
+ },
+ {
+  "src": "src_scripts_map_hitat",
+  "dst": "src_scripts_map_clearselection",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1813"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_syncquery",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1418"
+ },
+ {
+  "src": "src_scripts_map_clearquery",
+  "dst": "src_scripts_map_syncquery",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1198"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_updatesalarylabel",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1520"
+ },
+ {
+  "src": "src_scripts_map_restorefromurl",
+  "dst": "src_scripts_map_updatesalarylabel",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1222"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_clearquery",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1433"
+ },
+ {
+  "src": "src_scripts_map_updatecomparebutton",
+  "dst": "src_scripts_map_rendercompare",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1270"
+ },
+ {
+  "src": "src_scripts_map_opencompare",
+  "dst": "src_scripts_map_rendercompare",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1276"
+ },
+ {
+  "src": "src_scripts_map_rendercompare",
+  "dst": "src_scripts_map_buildcomparetable",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1341"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_setpanel",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1595"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_activate",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1644"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_centeredmarker",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1642"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_hitat",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1720"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_hoverat",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1695"
+ },
+ {
+  "src": "src_scripts_map_hitat",
+  "dst": "src_scripts_map_hittest",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1811"
+ },
+ {
+  "src": "src_scripts_map_hoverat",
+  "dst": "src_scripts_map_hittest",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1778"
+ },
+ {
+  "src": "src_scripts_map_hitat",
+  "dst": "src_scripts_map_activate",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1816"
+ },
+ {
+  "src": "tests_test_claims_freshness_claimsfreshnesstest_setupclass",
+  "dst": "tests_test_claims_freshness_snapshot_date",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "L43"
+ },
+ {
+  "src": "tests_test_contacts_build_test_contact_without_evidence_is_dropped",
+  "dst": "tests_test_contacts_build_write_raw",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_contacts_build.py",
+  "source_location": "L26"
+ },
+ {
+  "src": "tests_test_contacts_build_test_unknown_company_and_bad_type_are_rejected",
+  "dst": "tests_test_contacts_build_write_raw",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_contacts_build.py",
+  "source_location": "L52"
+ },
+ {
+  "src": "tests_test_readme_stats",
+  "dst": "buildweb_catalog_pipeline",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_readme_stats.py",
+  "source_location": "build_web.gross_mid(...) in GrossMidTest"
+ },
+ {
+  "src": "tests_test_schema_buildermatchespagetypetest_test_each_page_uses_its_own_builder",
+  "dst": "tests_test_schema_page_text",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_schema.py",
+  "source_location": "L80"
+ },
+ {
+  "src": "tests_test_schema_buildermatchespagetypetest_test_not_found_links_back_to_sections",
+  "dst": "tests_test_schema_page_text",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_schema.py",
+  "source_location": "L94"
+ },
+ {
+  "src": "tests_test_schema_buildermatchespagetypetest_test_not_found_page_is_noindex_and_not_a_dataset",
+  "dst": "tests_test_schema_page_text",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_schema.py",
+  "source_location": "L88"
+ },
+ {
+  "src": "tests_test_schema_everypagehasjsonldtest_test_dataset_pages_do_not_pass_their_own_block",
+  "dst": "tests_test_schema_page_text",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_schema.py",
+  "source_location": "L71"
+ },
+ {
+  "src": "tests_test_schema_everypagehasjsonldtest_test_no_page_silently_falls_back_to_dataset",
+  "dst": "tests_test_schema_all_pages",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_schema.py",
+  "source_location": "L54"
+ },
+ {
+  "src": "tests_test_schema_everypagehasjsonldtest_test_pages_were_actually_found",
+  "dst": "tests_test_schema_all_pages",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_schema.py",
+  "source_location": "L51"
+ },
+ {
+  "src": "tests_test_sitemap_parity_sitemapparitytest_test_sitemap_matches_built_pages",
+  "dst": "tests_test_sitemap_parity_sitemap_paths",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_sitemap_parity.py",
+  "source_location": "L50"
+ },
+ {
+  "src": "tests_test_sitemap_parity_sitemapparitytest_test_sitemap_vacancy_ids_match_snapshot",
+  "dst": "tests_test_sitemap_parity_sitemap_paths",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_sitemap_parity.py",
+  "source_location": "L82"
+ },
+ {
+  "src": "tests_test_sitemap_parity_sitemapparitytest_test_sitemap_matches_built_pages",
+  "dst": "tests_test_sitemap_parity_built_paths",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_sitemap_parity.py",
+  "source_location": "L51"
+ },
+ {
+  "src": "pagechanges",
+  "dst": "src_lib_aggregates_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro"
+ },
+ {
+  "src": "pagecompany_index",
+  "dst": "src_lib_aggregates_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro"
+ },
+ {
+  "src": "pagecompany_slug",
+  "dst": "src_lib_aggregates_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro"
+ },
+ {
+  "src": "pagerole_index",
+  "dst": "src_lib_aggregates_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro"
+ },
+ {
+  "src": "pagerole_role",
+  "dst": "src_lib_aggregates_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro"
+ },
+ {
+  "src": "pagesitemap",
+  "dst": "src_lib_aggregates_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/sitemap.xml.ts"
+ },
+ {
+  "src": "pagevacancy_id",
+  "dst": "src_lib_aggregates_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro"
+ },
+ {
+  "src": "pagerole_index",
+  "dst": "src_lib_aggregates_salary_gate",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro"
+ },
+ {
+  "src": "pagevacancy_id",
+  "dst": "src_lib_aggregates_salary_gate",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro"
+ },
+ {
+  "src": "pagecompany_slug",
+  "dst": "src_lib_aggregates_slugs",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro"
+ },
+ {
+  "src": "pagerole_index",
+  "dst": "src_lib_aggregates_slugs",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro"
+ },
+ {
+  "src": "pagerole_role",
+  "dst": "src_lib_aggregates_slugs",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro"
+ },
+ {
+  "src": "pagesitemap",
+  "dst": "src_lib_aggregates_slugs",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/sitemap.xml.ts"
+ },
+ {
+  "src": "pagevacancy_id",
+  "dst": "src_lib_aggregates_slugs",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro"
+ },
+ {
+  "src": "pagecompany_index",
+  "dst": "companyboard_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro"
+ },
+ {
+  "src": "pagecompany_index",
+  "dst": "companyboard_plural",
+  "relation": "calls",
+  "weight": 0.95,
+  "confidence": "EXTRACTED",
+  "confidence_score": 0.95,
+  "source_file": "src/pages/company/index.astro"
+ },
+ {
+  "src": "src_components_vacancynote_file",
+  "dst": "src_lib_contacts_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/VacancyNote.astro"
+ },
+ {
+  "src": "pageabout",
+  "dst": "src_lib_crumbs_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/about.astro"
+ },
+ {
+  "src": "pagecompany_slug",
+  "dst": "src_lib_crumbs_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro"
+ },
+ {
+  "src": "pagerole_role",
+  "dst": "src_lib_crumbs_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro"
+ },
+ {
+  "src": "pagevacancy_id",
+  "dst": "src_lib_crumbs_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro"
+ },
+ {
+  "src": "src_lib_sort_file",
+  "dst": "src_lib_filters_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts"
+ },
+ {
+  "src": "page404",
+  "dst": "src_lib_schema_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/404.astro"
+ },
+ {
+  "src": "pageabout",
+  "dst": "src_lib_schema_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/about.astro"
+ },
+ {
+  "src": "pagechanges",
+  "dst": "src_lib_schema_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro"
+ },
+ {
+  "src": "pagecompany_index",
+  "dst": "src_lib_schema_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro"
+ },
+ {
+  "src": "pagecompany_slug",
+  "dst": "src_lib_schema_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro"
+ },
+ {
+  "src": "pagerole_index",
+  "dst": "src_lib_schema_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro"
+ },
+ {
+  "src": "pagerole_role",
+  "dst": "src_lib_schema_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro"
+ },
+ {
+  "src": "pageabout",
+  "dst": "src_lib_site_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/about.astro"
+ },
+ {
+  "src": "pagechanges",
+  "dst": "src_lib_site_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro"
+ },
+ {
+  "src": "pagecompany_index",
+  "dst": "src_lib_site_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro"
+ },
+ {
+  "src": "pageindex",
+  "dst": "src_lib_site_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/index.astro"
+ },
+ {
+  "src": "pageog",
+  "dst": "src_lib_site_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/og/[...route].ts"
+ },
+ {
+  "src": "pagerole_role",
+  "dst": "src_lib_site_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro"
+ },
+ {
+  "src": "pagesitemap",
+  "dst": "src_lib_site_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/sitemap.xml.ts"
+ },
+ {
+  "src": "pagevacancy_id",
+  "dst": "src_lib_site_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro"
+ },
+ {
+  "src": "pagechanges",
+  "dst": "src_lib_site_snapshotpair",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro"
+ },
+ {
+  "src": "pagerole_index",
+  "dst": "src_lib_site_snapshotpair",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro"
+ },
+ {
+  "src": "pagesitemap",
+  "dst": "src_lib_site_snapshotpair",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/sitemap.xml.ts"
+ },
+ {
+  "src": "pageeda",
+  "dst": "src_lib_sort_file",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/eda.astro"
+ },
+ {
+  "src": "scripts_daily_orchestrator",
+  "dst": "buildweb_catalog_pipeline",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/daily.py",
+  "source_location": "run([sys.executable, \"data/build_web.py\"])"
+ },
+ {
+  "src": "scripts_daily_orchestrator",
+  "dst": "data_collect_hh_snapshot",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/daily.py",
+  "source_location": "run([sys.executable, \"data/collect.py\", \"--pages\", \"14\"])"
+ },
+ {
+  "src": "scripts_daily_orchestrator",
+  "dst": "buildcontacts_evidence_gate",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/daily.py",
+  "source_location": "run([sys.executable, \"scripts/build_contacts.py\"])"
+ },
+ {
+  "src": "scripts_schedule_launchd",
+  "dst": "scripts_daily_orchestrator",
+  "relation": "calls",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/schedule.sh",
+  "source_location": "<string>$REPO/scripts/daily.py</string> in the LaunchAgent plist"
+ }
+]

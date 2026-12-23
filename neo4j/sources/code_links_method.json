@@ -1,0 +1,482 @@
+[
+ {
+  "src": "tests_test_claims_freshness_claimsfreshnesstest",
+  "dst": "tests_test_claims_freshness_claimsfreshnesstest_setupclass",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "L37"
+ },
+ {
+  "src": "tests_test_claims_freshness_claimsfreshnesstest",
+  "dst": "tests_test_claims_freshness_claimsfreshnesstest_test_claims_have_no_stale_date",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "L61"
+ },
+ {
+  "src": "tests_test_claims_freshness_claimsfreshnesstest",
+  "dst": "tests_test_claims_freshness_claimsfreshnesstest_test_claims_have_no_stale_totals",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "L51"
+ },
+ {
+  "src": "tests_test_claims_freshness_claimsfreshnesstest",
+  "dst": "tests_test_claims_freshness_claimsfreshnesstest_test_no_iso_snapshot_date_in_prose",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "L72"
+ },
+ {
+  "src": "tests_test_claims_freshness_claimsfreshnesstest",
+  "dst": "tests_test_claims_freshness_claimsfreshnesstest_test_stats_is_the_current_snapshot",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "L45"
+ },
+ {
+  "src": "tests_test_claims_freshness_snapshotisthesourcetest",
+  "dst": "tests_test_claims_freshness_snapshotisthesourcetest_setupclass",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "L110"
+ },
+ {
+  "src": "tests_test_claims_freshness_snapshotisthesourcetest",
+  "dst": "tests_test_claims_freshness_snapshotisthesourcetest_test_flow_base_is_read_not_written",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "L137"
+ },
+ {
+  "src": "tests_test_claims_freshness_snapshotisthesourcetest",
+  "dst": "tests_test_claims_freshness_snapshotisthesourcetest_test_no_snapshot_number_is_written_into_markup",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "L127"
+ },
+ {
+  "src": "tests_test_claims_freshness_snapshotisthesourcetest",
+  "dst": "tests_test_claims_freshness_snapshotisthesourcetest_test_pages_import_the_snapshot_helper",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "L113"
+ },
+ {
+  "src": "tests_test_copy_contract_verdictcopytest",
+  "dst": "tests_test_copy_contract_verdictcopytest_test_verdict_speaks_about_the_vacancy",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_copy_contract.py",
+  "source_location": "L17"
+ },
+ {
+  "src": "tests_test_eda_percentiletest",
+  "dst": "tests_test_eda_percentiletest_test_empty_is_none",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L21"
+ },
+ {
+  "src": "tests_test_eda_percentiletest",
+  "dst": "tests_test_eda_percentiletest_test_median_of_odd_sample",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L15"
+ },
+ {
+  "src": "tests_test_eda_percentiletest",
+  "dst": "tests_test_eda_percentiletest_test_quartiles_interpolate",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L18"
+ },
+ {
+  "src": "tests_test_eda_skillstest",
+  "dst": "tests_test_eda_skillstest_test_ab_test_variants",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L29"
+ },
+ {
+  "src": "tests_test_eda_skillstest",
+  "dst": "tests_test_eda_skillstest_test_duplicates_collapse",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L26"
+ },
+ {
+  "src": "tests_test_eda_skillstest",
+  "dst": "tests_test_eda_skillstest_test_power_bi_is_not_bi",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L33"
+ },
+ {
+  "src": "tests_test_eda_skillstest",
+  "dst": "tests_test_eda_skillstest_test_unknown_skill_is_dropped",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L36"
+ },
+ {
+  "src": "tests_test_eda_formattest",
+  "dst": "tests_test_eda_formattest_test_empty",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L47"
+ },
+ {
+  "src": "tests_test_eda_formattest",
+  "dst": "tests_test_eda_formattest_test_office_and_hybrid",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L44"
+ },
+ {
+  "src": "tests_test_eda_formattest",
+  "dst": "tests_test_eda_formattest_test_remote_wins_over_hybrid",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L41"
+ },
+ {
+  "src": "tests_test_eda_gatetest",
+  "dst": "tests_test_eda_gatetest_test_small_cell_is_hidden",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L52"
+ },
+ {
+  "src": "tests_test_eda_gatetest",
+  "dst": "tests_test_eda_gatetest_test_small_salary_sample_has_no_median",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L56"
+ },
+ {
+  "src": "tests_test_eda_correlationtest",
+  "dst": "tests_test_eda_correlationtest_test_constant_series_is_none",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L70"
+ },
+ {
+  "src": "tests_test_eda_correlationtest",
+  "dst": "tests_test_eda_correlationtest_test_perfect_linear",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L64"
+ },
+ {
+  "src": "tests_test_eda_correlationtest",
+  "dst": "tests_test_eda_correlationtest_test_short_sample_is_none",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L67"
+ },
+ {
+  "src": "tests_test_eda_coveragetest",
+  "dst": "tests_test_eda_coveragetest_test_ceiling_marks_lower_bound",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L85"
+ },
+ {
+  "src": "tests_test_eda_coveragetest",
+  "dst": "tests_test_eda_coveragetest_test_coverage_and_ceiling",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L75"
+ },
+ {
+  "src": "tests_test_eda_experiencecurvetest",
+  "dst": "tests_test_eda_experiencecurvetest_test_ceiling_marks_lower_bound",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L104"
+ },
+ {
+  "src": "tests_test_eda_experiencecurvetest",
+  "dst": "tests_test_eda_experiencecurvetest_test_gate_hides_thin_level",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L91"
+ },
+ {
+  "src": "tests_test_eda_concentrationtest",
+  "dst": "tests_test_eda_concentrationtest_test_top_employer_share",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L120"
+ },
+ {
+  "src": "tests_test_eda_edajsontest",
+  "dst": "tests_test_eda_edajsontest_setupclass",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L141"
+ },
+ {
+  "src": "tests_test_eda_edajsontest",
+  "dst": "tests_test_eda_edajsontest_test_concentration_shape",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L172"
+ },
+ {
+  "src": "tests_test_eda_edajsontest",
+  "dst": "tests_test_eda_edajsontest_test_coverage_shape",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L152"
+ },
+ {
+  "src": "tests_test_eda_edajsontest",
+  "dst": "tests_test_eda_edajsontest_test_experience_curve_shape",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L161"
+ },
+ {
+  "src": "tests_test_eda_edajsontest",
+  "dst": "tests_test_eda_edajsontest_test_new_keys_present",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L147"
+ },
+ {
+  "src": "tests_test_readme_stats_readmestatstest",
+  "dst": "tests_test_readme_stats_readmestatstest_test_readme_matches_data",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_readme_stats.py",
+  "source_location": "L26"
+ },
+ {
+  "src": "tests_test_readme_stats_grossmidtest",
+  "dst": "tests_test_readme_stats_grossmidtest_test_gross_salary_is_left_alone",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_readme_stats.py",
+  "source_location": "L36"
+ },
+ {
+  "src": "tests_test_readme_stats_grossmidtest",
+  "dst": "tests_test_readme_stats_grossmidtest_test_net_salary_is_raised_to_gross",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_readme_stats.py",
+  "source_location": "L33"
+ },
+ {
+  "src": "tests_test_readme_stats_grossmidtest",
+  "dst": "tests_test_readme_stats_grossmidtest_test_range_uses_midpoint",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_readme_stats.py",
+  "source_location": "L42"
+ },
+ {
+  "src": "tests_test_readme_stats_grossmidtest",
+  "dst": "tests_test_readme_stats_grossmidtest_test_unknown_gross_is_left_alone",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_readme_stats.py",
+  "source_location": "L39"
+ },
+ {
+  "src": "tests_test_schema_everypagehasjsonldtest",
+  "dst": "tests_test_schema_everypagehasjsonldtest_test_dataset_pages_do_not_pass_their_own_block",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_schema.py",
+  "source_location": "L67"
+ },
+ {
+  "src": "tests_test_schema_everypagehasjsonldtest",
+  "dst": "tests_test_schema_everypagehasjsonldtest_test_no_page_silently_falls_back_to_dataset",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_schema.py",
+  "source_location": "L53"
+ },
+ {
+  "src": "tests_test_schema_everypagehasjsonldtest",
+  "dst": "tests_test_schema_everypagehasjsonldtest_test_pages_were_actually_found",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_schema.py",
+  "source_location": "L49"
+ },
+ {
+  "src": "tests_test_schema_buildermatchespagetypetest",
+  "dst": "tests_test_schema_buildermatchespagetypetest_test_each_page_uses_its_own_builder",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_schema.py",
+  "source_location": "L77"
+ },
+ {
+  "src": "tests_test_schema_buildermatchespagetypetest",
+  "dst": "tests_test_schema_buildermatchespagetypetest_test_not_found_links_back_to_sections",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_schema.py",
+  "source_location": "L93"
+ },
+ {
+  "src": "tests_test_schema_buildermatchespagetypetest",
+  "dst": "tests_test_schema_buildermatchespagetypetest_test_not_found_page_is_noindex_and_not_a_dataset",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_schema.py",
+  "source_location": "L87"
+ },
+ {
+  "src": "tests_test_sitemap_parity_sitemapparitytest",
+  "dst": "tests_test_sitemap_parity_sitemapparitytest_test_sitemap_matches_built_pages",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_sitemap_parity.py",
+  "source_location": "L46"
+ },
+ {
+  "src": "tests_test_sitemap_parity_sitemapparitytest",
+  "dst": "tests_test_sitemap_parity_sitemapparitytest_test_sitemap_vacancy_ids_match_snapshot",
+  "relation": "method",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_sitemap_parity.py",
+  "source_location": "L64"
+ }
+]

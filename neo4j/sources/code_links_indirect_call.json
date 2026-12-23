@@ -1,0 +1,162 @@
+[
+ {
+  "src": "src_lib_company_board_companyboard",
+  "dst": "tests_company_board_test_entry",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/lib/company-board.ts",
+  "source_location": "L216"
+ },
+ {
+  "src": "src_lib_compare_tocsv",
+  "dst": "src_lib_compare_csvescape",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.5,
+  "source_file": "src/lib/compare.ts",
+  "source_location": "L142"
+ },
+ {
+  "src": "src_lib_search_tokenize",
+  "dst": "src_lib_search_normalize",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.5,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L516"
+ },
+ {
+  "src": "src_lib_search_run",
+  "dst": "tests_company_board_test_entry",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/lib/search.ts",
+  "source_location": "L501"
+ },
+ {
+  "src": "src_lib_sort_grouppoints",
+  "dst": "tests_sort_test_point",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L296"
+ },
+ {
+  "src": "src_scripts_map_boot",
+  "dst": "tests_sort_test_point",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L294"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_openslices",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.5,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1578"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_closeslices",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.5,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1579"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_resetfilters",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.5,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1538"
+ },
+ {
+  "src": "src_scripts_map_renderlist",
+  "dst": "src_scripts_map_resetfilters",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.5,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L675"
+ },
+ {
+  "src": "src_scripts_map_renderlist",
+  "dst": "tests_sort_test_point",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L658"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_resize",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.5,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1657"
+ },
+ {
+  "src": "src_scripts_map_rendercompare",
+  "dst": "src_scripts_map_tocomparerow",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.5,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1285"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_opencompare",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.5,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1584"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_closecompare",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.5,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1585"
+ },
+ {
+  "src": "src_scripts_map_bindui",
+  "dst": "src_scripts_map_exportcomparecsv",
+  "relation": "indirect_call",
+  "weight": 1.0,
+  "confidence": "INFERRED",
+  "confidence_score": 0.5,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L1589"
+ }
+]

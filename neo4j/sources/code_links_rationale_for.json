@@ -1,0 +1,459 @@
+[
+ {
+  "src": "data_build_web_rationale_1",
+  "dst": "data_build_web",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/build_web.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "data_build_web_rationale_140",
+  "dst": "data_build_web_gross_mid",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/build_web.py",
+  "source_location": "L140"
+ },
+ {
+  "src": "data_collect_rationale_1",
+  "dst": "data_collect",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "data_collect_rationale_77",
+  "dst": "data_collect_fetch_with_retry",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L77"
+ },
+ {
+  "src": "data_collect_rationale_108",
+  "dst": "data_collect_flatten",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L108"
+ },
+ {
+  "src": "data_collect_rationale_171",
+  "dst": "data_collect_ensure_areas",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L171"
+ },
+ {
+  "src": "data_collect_rationale_222",
+  "dst": "data_collect_collect_flow",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/collect.py",
+  "source_location": "L222"
+ },
+ {
+  "src": "data_eda_rationale_1",
+  "dst": "data_eda",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "data_eda_rationale_141",
+  "dst": "data_eda_pearson",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L141"
+ },
+ {
+  "src": "data_eda_rationale_152",
+  "dst": "data_eda_coverage_block",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L152"
+ },
+ {
+  "src": "data_eda_rationale_170",
+  "dst": "data_eda_experience_curve",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L170"
+ },
+ {
+  "src": "data_eda_rationale_192",
+  "dst": "data_eda_employer_concentration",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda.py",
+  "source_location": "L192"
+ },
+ {
+  "src": "data_eda_vacancies_rationale_28",
+  "dst": "data_eda_vacancies_quantile",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L28"
+ },
+ {
+  "src": "data_eda_vacancies_rationale_75",
+  "dst": "data_eda_vacancies_salary_rows",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L75"
+ },
+ {
+  "src": "data_eda_vacancies_rationale_81",
+  "dst": "data_eda_vacancies_gross_mid",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/eda_vacancies.py",
+  "source_location": "L81"
+ },
+ {
+  "src": "data_enrich_rationale_1",
+  "dst": "data_enrich",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/enrich.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "scripts_build_basemap_rationale_1",
+  "dst": "scripts_build_basemap",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_basemap.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "scripts_build_basemap_rationale_46",
+  "dst": "scripts_build_basemap_simplify",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_basemap.py",
+  "source_location": "L46"
+ },
+ {
+  "src": "scripts_build_contacts_rationale_1",
+  "dst": "scripts_build_contacts",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_contacts.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "scripts_build_contacts_rationale_38",
+  "dst": "scripts_build_contacts_normalise",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/build_contacts.py",
+  "source_location": "L38"
+ },
+ {
+  "src": "scripts_fetch_geo_rationale_1",
+  "dst": "scripts_fetch_geo",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/fetch_geo.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "scripts_make_og_rationale_1",
+  "dst": "scripts_make_og",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/make-og.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "scripts_readme_stats_rationale_1",
+  "dst": "scripts_readme_stats",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/readme_stats.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "src_lib_schema_dataset",
+  "dst": "pageeda",
+  "relation": "rationale_for",
+  "weight": 0.8,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/lib/schema.ts"
+ },
+ {
+  "src": "tests_test_claims_freshness",
+  "dst": "readmestats_readme_block",
+  "relation": "rationale_for",
+  "weight": 0.8,
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "guards README.md and src/pages/*.astro against stale numbers, including the readme_stats generated block"
+ },
+ {
+  "src": "tests_test_claims_freshness_rationale_1",
+  "dst": "tests_test_claims_freshness",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "tests_test_claims_freshness_rationale_73",
+  "dst": "tests_test_claims_freshness_claimsfreshnesstest_test_no_iso_snapshot_date_in_prose",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_claims_freshness.py",
+  "source_location": "L73"
+ },
+ {
+  "src": "tests_test_contacts_build_rationale_1",
+  "dst": "tests_test_contacts_build",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_contacts_build.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "tests_test_copy_contract_rationale_1",
+  "dst": "tests_test_copy_contract",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_copy_contract.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "tests_test_eda_rationale_1",
+  "dst": "tests_test_eda",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "tests_test_eda_rationale_105",
+  "dst": "tests_test_eda_experiencecurvetest_test_ceiling_marks_lower_bound",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_eda.py",
+  "source_location": "L105"
+ },
+ {
+  "src": "tests_test_readme_stats_rationale_1",
+  "dst": "tests_test_readme_stats",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_readme_stats.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "tests_test_schema_rationale_1",
+  "dst": "tests_test_schema",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_schema.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "tests_test_sitemap_parity_rationale_1",
+  "dst": "tests_test_sitemap_parity",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_sitemap_parity.py",
+  "source_location": "L1"
+ },
+ {
+  "src": "tests_test_sitemap_parity_rationale_65",
+  "dst": "tests_test_sitemap_parity_sitemapparitytest_test_sitemap_vacancy_ids_match_snapshot",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/test_sitemap_parity.py",
+  "source_location": "L65"
+ },
+ {
+  "src": "readme_rationale_search_field_name",
+  "dst": "readme_hh_ru_search_html",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "README.md"
+ },
+ {
+  "src": "readme_rationale_single_query",
+  "dst": "readme_canonical_or_query",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "README.md"
+ },
+ {
+  "src": "readme_contact_company_level",
+  "dst": "readme_contacts_raw",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "README.md"
+ },
+ {
+  "src": "readme_rationale_basemap_rasterize",
+  "dst": "readme_basemap_svg",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "README.md"
+ },
+ {
+  "src": "snapshotfacts_site_ts_rule",
+  "dst": "snapshotfacts_snapshot_date_formatter",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "design-plans/2026-12-03-snapshot-facts-from-data.md"
+ },
+ {
+  "src": "snapshotfacts_reuse_decision",
+  "dst": "snapshotfacts_flow_base",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "design-plans/2026-12-03-snapshot-facts-from-data.md"
+ },
+ {
+  "src": "salaryverdict_third_person_rule",
+  "dst": "salaryverdict_second_person_defect",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "design-plans/2026-12-03-vacancy-salary-verdict-copy.md"
+ },
+ {
+  "src": "sectionsupgrade_non_goals",
+  "dst": "sectionsupgrade_plan",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "design-plans/2026-12-04-sections-upgrade.md"
+ },
+ {
+  "src": "sectionsupgrade_portfolio_basis",
+  "dst": "sectionsupgrade_plan",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "design-plans/2026-12-04-sections-upgrade.md"
+ },
+ {
+  "src": "findings_rec_concentration_guard",
+  "dst": "findings_mangerok_concentration",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "reports/findings-vacancy-map-2026-11-29.md"
+ },
+ {
+  "src": "findings_rec_salary_top_flag",
+  "dst": "findings_senior_ceiling",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "reports/findings-vacancy-map-2026-11-29.md"
+ },
+ {
+  "src": "findings_rec_keep_experience_city",
+  "dst": "findings_experience_driver",
+  "relation": "rationale_for",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "reports/findings-vacancy-map-2026-11-29.md"
+ }
+]

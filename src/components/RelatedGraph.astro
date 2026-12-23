@@ -30,9 +30,11 @@ interface Props {
   lang: Lang;
   data: CollectionEntry<"vacancies">["data"];
   related: RelatedItem[];
+  /** Подпись источника связей: `Neo4j … :RELATED_TO`, когда граф собран из БД. */
+  source?: string;
 }
 
-const { lang, data, related } = Astro.props;
+const { lang, data, related, source } = Astro.props;
 const t = binder(lang, detail);
 
 /** Ссылки — теми же путями, что остальная страница: без `base` и без языка. */
@@ -91,6 +93,7 @@ function leafLabelAt(node: RelatedGraphNode) {
         unit: plural(lang, related.length, units, "unit.vacancies"),
       })}
     </p>
+    {source && <p class="related-note" data-neo4j-source>{source}</p>}
   </div>
 
   {/* Главная плитка — граф. `role="group"`, а не `role="img"`: внутри

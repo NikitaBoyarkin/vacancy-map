@@ -1,0 +1,12 @@
+[
+ {
+  "src": "src_lib_company_board",
+  "dst": "src_lib_aggregates",
+  "relation": "re_exports",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/company-board.ts",
+  "source_location": "L19"
+ }
+]

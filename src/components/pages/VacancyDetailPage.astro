@@ -36,6 +36,7 @@ interface Props {
   lang: Lang;
   entry: CollectionEntry<"vacancies">;
   related: RelatedItem[];
+  relatedSource?: string;
   /** Ячейка роль×опыт (или ступень fallback), посчитанная в `getStaticPaths`. */
   cell: Cell | null;
   /** Ссылки без `base` и без языка: `/company/sber/`. */
@@ -45,7 +46,7 @@ interface Props {
   vacancyDescription: VacancyDescription | null;
 }
 
-const { lang, entry, related, cell, companyHref, roleHref, cityHref, vacancyDescription } = Astro.props;
+const { lang, entry, related, relatedSource, cell, companyHref, roleHref, cityHref, vacancyDescription } = Astro.props;
 const t = binder(lang, detail);
 const data = entry.data;
 const { Content } = await render(entry);
@@ -146,6 +147,7 @@ const jsonLd = [
     {lang}
     {data}
     {related}
+    {relatedSource}
     {cell}
     {companyHref}
     {roleHref}

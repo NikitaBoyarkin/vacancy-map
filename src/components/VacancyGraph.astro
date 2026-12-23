@@ -42,6 +42,8 @@ interface Props {
   /** Подписи ролей — на внешнем ободе, а не у хаба: в «цветке» вакансий хаб
    *  стоит близко к листьям, и подпись рядом с ним перекрывает точки. */
   labelRim?: boolean;
+  /** Подпись источника связей: `Neo4j …`, когда граф собран из БД. */
+  source?: string;
 }
 
 const {
@@ -53,6 +55,7 @@ const {
   legend,
   lang,
   labelRim = false,
+  source,
 } = Astro.props;
 
 const t = binder(lang, graphDict);
@@ -369,7 +372,7 @@ const srSummary = t("graph.srSummary", {
         ))
       }
     </ul>
-    <p class="graph-bento-source">{t("graph.source")}</p>
+    <p class="graph-bento-source">{source ?? t("graph.source")}</p>
   </div>
 
   <figcaption class="visually-hidden">{srSummary}</figcaption>

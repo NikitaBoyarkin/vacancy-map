@@ -1,0 +1,74 @@
+[
+ {
+  "id": "snapshot_single_source_contract",
+  "label": "Snapshot-as-single-source contract",
+  "relation": "implement",
+  "confidence": "INFERRED",
+  "confidence_score": 0.85,
+  "source_file": "design-plans/2026-12-03-snapshot-facts-from-data.md"
+ },
+ {
+  "id": "employer_as_unit_of_analysis",
+  "label": "Employer as the unit of analysis",
+  "relation": "form",
+  "confidence": "INFERRED",
+  "confidence_score": 0.7,
+  "source_file": "README.md"
+ },
+ {
+  "id": "sections_upgrade_surface",
+  "label": "Sections upgrade implementation surface",
+  "relation": "participate_in",
+  "confidence": "INFERRED",
+  "confidence_score": 0.9,
+  "source_file": "design-plans/2026-12-04-sections-upgrade.md"
+ },
+ {
+  "id": "role_vocabulary_duplicated",
+  "label": "The five-role vocabulary is copied into eight build units",
+  "relation": "participate_in",
+  "confidence": "INFERRED",
+  "confidence_score": 0.9,
+  "source_file": "src/lib/aggregates.ts"
+ },
+ {
+  "id": "small_sample_gate",
+  "label": "Small-sample rule — no median under three forks, no slice under five",
+  "relation": "form",
+  "confidence": "INFERRED",
+  "confidence_score": 0.8,
+  "source_file": "src/lib/aggregates.ts"
+ },
+ {
+  "id": "snapshot_facts_pipeline",
+  "label": "One snapshot, many readers — stats.json, dynamics.json, eda.json, frontmatter",
+  "relation": "participate_in",
+  "confidence": "INFERRED",
+  "confidence_score": 0.85,
+  "source_file": "src/lib/site.ts"
+ },
+ {
+  "id": "daily_snapshot_publish_pipeline",
+  "label": "Daily snapshot -> publish pipeline",
+  "relation": "participate_in",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "scripts/daily.py"
+ },
+ {
+  "id": "buildweb_artifact_consumers",
+  "label": "Downstream consumers of build_web artifacts",
+  "relation": "form",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "data/build_web.py"
+ },
+ {
+  "id": "readme_claim_mechanism",
+  "label": "README number claim bound to data",
+  "relation": "implement",
+  "confidence": "INFERRED",
+  "confidence_score": 0.9,
+  "source_file": "tests/test_readme_stats.py"
+ }
+]

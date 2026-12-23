@@ -43,6 +43,7 @@ import {
   type BenchmarksFile,
   type FamilyKey,
 } from "../../lib/benchmark";
+import { loadNeo4jMini } from "../../lib/neo4j-mini";
 import { canonicalUrl, href, type Lang } from "../../i18n/lang";
 import { fmtNumber } from "../../i18n/format";
 import { binder, plural } from "../../i18n/t";
@@ -70,9 +71,18 @@ const nameOf = (raw: string) => raw.trim() || "Без компании";
 /** Подпись работодателя: данные как есть, заглушка пустого поля — из словаря. */
 const companyName = company === "Без компании" ? t("label.noCompany") : company;
 
-const companyRows = all.filter((row) => nameOf(row.company) === company);
+/** Связи `:AT_COMPANY` из Neo4j, когда сайт собран с NEO4J_URI. Пустая
+ *  company в БД не имеет узла, поэтому для «Без компании» остаётся снимок. */
+const mini = await loadNeo4jMini();
+const neo4jIds = mini?.companyVacancies.get(company);
+const fromNeo4j = company !== "Без компании" && neo4jIds?.length ? neo4jIds : null;
+const inCompany = (row: { id: number; company: string }) =>
+  fromNeo4j ? fromNeo4j.includes(row.id) : nameOf(row.company) === company;
+const graphSource = fromNeo4j ? `Neo4j ${mini!.server} · :AT_COMPANY` : undefined;
+
+const companyRows = all.filter(inCompany);
 const companyEntries = entries
-  .filter((entry) => nameOf(entry.data.company) === company)
+  .filter((entry) => inCompany(entry.data))
   .sort((a, b) => b.data.published.localeCompare(a.data.published) || b.data.id - a.data.id);
 
 const n = companyRows.length;
@@ -368,6 +378,7 @@ const TABS = [
                 roleHref={roleHref}
               />
               <p class="company-bento-hint">{t("page.graph.hint")}</p>
+              {graphSource && <p class="company-bento-hint" data-neo4j-source>{graphSource}</p>}
             </figure>
 
             <div class="company-bento-tile company-bento-roles">

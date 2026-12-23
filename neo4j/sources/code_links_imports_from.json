@@ -1,0 +1,1134 @@
+[
+ {
+  "src": "src_components_breadcrumbs",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_crumbs",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/Breadcrumbs.astro"
+ },
+ {
+  "src": "src_components_vacancynote",
+  "dst": "src_components_breadcrumbs",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/VacancyNote.astro",
+  "source_location": "L10"
+ },
+ {
+  "src": "src_pages_about",
+  "dst": "src_components_breadcrumbs",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/about.astro",
+  "source_location": "L3"
+ },
+ {
+  "src": "src_pages_company_slug",
+  "dst": "src_components_breadcrumbs",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro",
+  "source_location": "L17"
+ },
+ {
+  "src": "src_pages_role_role",
+  "dst": "src_components_breadcrumbs",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro",
+  "source_location": "L19"
+ },
+ {
+  "src": "src_components_vacancynote",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_crumbs",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/VacancyNote.astro"
+ },
+ {
+  "src": "src_pages_about",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_crumbs",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/about.astro"
+ },
+ {
+  "src": "src_pages_company_slug",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_crumbs",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro"
+ },
+ {
+  "src": "src_pages_role_role",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_crumbs",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro"
+ },
+ {
+  "src": "src_pages_vacancy_id",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_crumbs",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro"
+ },
+ {
+  "src": "src_layouts_base",
+  "dst": "src_components_pagebackdrop",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/layouts/Base.astro",
+  "source_location": "L6"
+ },
+ {
+  "src": "src_components_sitenav",
+  "dst": "src_scripts_theme",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/SiteNav.astro"
+ },
+ {
+  "src": "src_components_sitenav",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_site",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/SiteNav.astro"
+ },
+ {
+  "src": "src_layouts_base",
+  "dst": "src_components_sitenav",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/layouts/Base.astro",
+  "source_location": "L5"
+ },
+ {
+  "src": "src_layouts_base",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_site",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/layouts/Base.astro"
+ },
+ {
+  "src": "src_pages_about",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_site",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/about.astro"
+ },
+ {
+  "src": "src_pages_changes_slug",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_site",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro"
+ },
+ {
+  "src": "src_pages_company_index",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_site",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro"
+ },
+ {
+  "src": "src_pages_company_slug",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_site",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro"
+ },
+ {
+  "src": "src_pages_eda",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_site",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/eda.astro"
+ },
+ {
+  "src": "src_pages_index",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_site",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/index.astro"
+ },
+ {
+  "src": "src_pages_role_index",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_site",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro"
+ },
+ {
+  "src": "src_pages_role_role",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_site",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro"
+ },
+ {
+  "src": "src_pages_vacancy_id",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_site",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro"
+ },
+ {
+  "src": "src_components_vacancynote",
+  "dst": "astro_content",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/VacancyNote.astro"
+ },
+ {
+  "src": "src_components_vacancynote",
+  "dst": "src_data_contacts",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/VacancyNote.astro",
+  "source_location": "L11"
+ },
+ {
+  "src": "src_components_vacancynote",
+  "dst": "src_lib_aggregates",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/VacancyNote.astro",
+  "source_location": "L8"
+ },
+ {
+  "src": "src_components_vacancynote",
+  "dst": "src_lib_contacts",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/VacancyNote.astro",
+  "source_location": "L12"
+ },
+ {
+  "src": "src_components_vacancynote",
+  "dst": "src_lib_crumbs",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/VacancyNote.astro",
+  "source_location": "L9"
+ },
+ {
+  "src": "src_components_vacancynote",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_aggregates",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/VacancyNote.astro"
+ },
+ {
+  "src": "src_components_vacancynote",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_contacts",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/components/VacancyNote.astro"
+ },
+ {
+  "src": "src_pages_vacancy_id",
+  "dst": "src_components_vacancynote",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro",
+  "source_location": "L13"
+ },
+ {
+  "src": "src_pages_changes_slug",
+  "dst": "astro_content",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro"
+ },
+ {
+  "src": "src_pages_company_index",
+  "dst": "astro_content",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro"
+ },
+ {
+  "src": "src_pages_company_slug",
+  "dst": "astro_content",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro"
+ },
+ {
+  "src": "src_pages_role_index",
+  "dst": "astro_content",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro"
+ },
+ {
+  "src": "src_pages_role_role",
+  "dst": "astro_content",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro"
+ },
+ {
+  "src": "src_pages_vacancy_id",
+  "dst": "astro_content",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro"
+ },
+ {
+  "src": "src_pages_changes_slug",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_aggregates",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro"
+ },
+ {
+  "src": "src_pages_company_index",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_aggregates",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro"
+ },
+ {
+  "src": "src_pages_company_slug",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_aggregates",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro"
+ },
+ {
+  "src": "src_pages_role_index",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_aggregates",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro"
+ },
+ {
+  "src": "src_pages_role_role",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_aggregates",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro"
+ },
+ {
+  "src": "src_pages_vacancy_id",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_aggregates",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro"
+ },
+ {
+  "src": "src_layouts_base",
+  "dst": "src_lib_schema",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/layouts/Base.astro",
+  "source_location": "L8"
+ },
+ {
+  "src": "src_layouts_base",
+  "dst": "src_lib_site",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/layouts/Base.astro",
+  "source_location": "L7"
+ },
+ {
+  "src": "src_layouts_base",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_schema",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/layouts/Base.astro"
+ },
+ {
+  "src": "src_layouts_base",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_styles_app_css",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/layouts/Base.astro",
+  "source_location": "L4"
+ },
+ {
+  "src": "src_layouts_base",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_styles_chrome_css",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/layouts/Base.astro",
+  "source_location": "L3"
+ },
+ {
+  "src": "src_layouts_base",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_styles_tokens_css",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/layouts/Base.astro"
+ },
+ {
+  "src": "src_pages_404",
+  "dst": "src_layouts_base",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/404.astro"
+ },
+ {
+  "src": "src_pages_about",
+  "dst": "src_layouts_base",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/about.astro"
+ },
+ {
+  "src": "src_pages_changes_slug",
+  "dst": "src_layouts_base",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro",
+  "source_location": "L9"
+ },
+ {
+  "src": "src_pages_company_index",
+  "dst": "src_layouts_base",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro",
+  "source_location": "L16"
+ },
+ {
+  "src": "src_pages_company_slug",
+  "dst": "src_layouts_base",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro",
+  "source_location": "L16"
+ },
+ {
+  "src": "src_pages_eda",
+  "dst": "src_layouts_base",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/eda.astro",
+  "source_location": "L4"
+ },
+ {
+  "src": "src_pages_index",
+  "dst": "src_layouts_base",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/index.astro"
+ },
+ {
+  "src": "src_pages_role_index",
+  "dst": "src_layouts_base",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro",
+  "source_location": "L13"
+ },
+ {
+  "src": "src_pages_role_role",
+  "dst": "src_layouts_base",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro",
+  "source_location": "L18"
+ },
+ {
+  "src": "src_pages_vacancy_id",
+  "dst": "src_layouts_base",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro",
+  "source_location": "L11"
+ },
+ {
+  "src": "src_pages_404",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_schema",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/404.astro"
+ },
+ {
+  "src": "src_pages_about",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_schema",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/about.astro"
+ },
+ {
+  "src": "src_pages_changes_slug",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_schema",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro"
+ },
+ {
+  "src": "src_pages_company_index",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_schema",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro"
+ },
+ {
+  "src": "src_pages_company_slug",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_schema",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro"
+ },
+ {
+  "src": "src_pages_role_index",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_schema",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro"
+ },
+ {
+  "src": "src_pages_role_role",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_schema",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro"
+ },
+ {
+  "src": "src_pages_vacancy_id",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_schema",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro"
+ },
+ {
+  "src": "src_pages_changes_slug",
+  "dst": "src_lib_aggregates",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro",
+  "source_location": "L11"
+ },
+ {
+  "src": "src_pages_company_index",
+  "dst": "src_lib_aggregates",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro",
+  "source_location": "L17"
+ },
+ {
+  "src": "src_pages_company_slug",
+  "dst": "src_lib_aggregates",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro",
+  "source_location": "L18"
+ },
+ {
+  "src": "src_pages_role_index",
+  "dst": "src_lib_aggregates",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro",
+  "source_location": "L14"
+ },
+ {
+  "src": "src_pages_role_role",
+  "dst": "src_lib_aggregates",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro",
+  "source_location": "L20"
+ },
+ {
+  "src": "src_pages_sitemap_xml",
+  "dst": "src_lib_aggregates",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/sitemap.xml.ts",
+  "source_location": "L15"
+ },
+ {
+  "src": "src_pages_vacancy_id",
+  "dst": "src_lib_aggregates",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro",
+  "source_location": "L14"
+ },
+ {
+  "src": "tests_aggregates_test",
+  "dst": "src_lib_aggregates",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/aggregates.test.ts",
+  "source_location": "L6"
+ },
+ {
+  "src": "tests_company_board_test",
+  "dst": "src_lib_aggregates",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/company-board.test.ts",
+  "source_location": "L7"
+ },
+ {
+  "src": "src_pages_company_index",
+  "dst": "src_lib_company_board",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro",
+  "source_location": "L18"
+ },
+ {
+  "src": "tests_company_board_test",
+  "dst": "src_lib_company_board",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/company-board.test.ts",
+  "source_location": "L8"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_compare",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L23"
+ },
+ {
+  "src": "tests_compare_test",
+  "dst": "src_lib_compare",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/compare.test.ts",
+  "source_location": "L6"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_contacts",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L31"
+ },
+ {
+  "src": "tests_contacts_test",
+  "dst": "src_lib_contacts",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/contacts.test.ts",
+  "source_location": "L8"
+ },
+ {
+  "src": "src_pages_about",
+  "dst": "src_lib_crumbs",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/about.astro",
+  "source_location": "L6"
+ },
+ {
+  "src": "src_pages_company_slug",
+  "dst": "src_lib_crumbs",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro",
+  "source_location": "L28"
+ },
+ {
+  "src": "src_pages_role_role",
+  "dst": "src_lib_crumbs",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro",
+  "source_location": "L31"
+ },
+ {
+  "src": "src_pages_vacancy_id",
+  "dst": "src_lib_crumbs",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro",
+  "source_location": "L17"
+ },
+ {
+  "src": "tests_breadcrumbs_test",
+  "dst": "src_lib_crumbs",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/breadcrumbs.test.ts",
+  "source_location": "L13"
+ },
+ {
+  "src": "src_lib_sort",
+  "dst": "src_lib_filters",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/lib/sort.ts",
+  "source_location": "L14"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_filters",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L14"
+ },
+ {
+  "src": "tests_filters_test",
+  "dst": "src_lib_filters",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/filters.test.ts",
+  "source_location": "L7"
+ },
+ {
+  "src": "tests_sort_test",
+  "dst": "src_lib_filters",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/sort.test.ts",
+  "source_location": "L7"
+ },
+ {
+  "src": "src_pages_404",
+  "dst": "src_lib_schema",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/404.astro",
+  "source_location": "L8"
+ },
+ {
+  "src": "src_pages_about",
+  "dst": "src_lib_schema",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/about.astro",
+  "source_location": "L5"
+ },
+ {
+  "src": "src_pages_changes_slug",
+  "dst": "src_lib_schema",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro",
+  "source_location": "L12"
+ },
+ {
+  "src": "src_pages_company_index",
+  "dst": "src_lib_schema",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro",
+  "source_location": "L24"
+ },
+ {
+  "src": "src_pages_company_slug",
+  "dst": "src_lib_schema",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro",
+  "source_location": "L27"
+ },
+ {
+  "src": "src_pages_role_index",
+  "dst": "src_lib_schema",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro",
+  "source_location": "L15"
+ },
+ {
+  "src": "src_pages_role_role",
+  "dst": "src_lib_schema",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro",
+  "source_location": "L30"
+ },
+ {
+  "src": "src_pages_vacancy_id",
+  "dst": "src_lib_schema",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro",
+  "source_location": "L16"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_search",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L22"
+ },
+ {
+  "src": "tests_search_test",
+  "dst": "src_lib_search",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/search.test.ts",
+  "source_location": "L7"
+ },
+ {
+  "src": "src_pages_about",
+  "dst": "src_lib_site",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/about.astro",
+  "source_location": "L4"
+ },
+ {
+  "src": "src_pages_changes_slug",
+  "dst": "src_lib_site",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro",
+  "source_location": "L10"
+ },
+ {
+  "src": "src_pages_company_index",
+  "dst": "src_lib_site",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro",
+  "source_location": "L25"
+ },
+ {
+  "src": "src_pages_company_slug",
+  "dst": "src_lib_site",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/[slug].astro",
+  "source_location": "L26"
+ },
+ {
+  "src": "src_pages_eda",
+  "dst": "src_lib_site",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/eda.astro",
+  "source_location": "L5"
+ },
+ {
+  "src": "src_pages_index",
+  "dst": "src_lib_site",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/index.astro",
+  "source_location": "L4"
+ },
+ {
+  "src": "src_pages_og_route",
+  "dst": "src_lib_site",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/og/[...route].ts",
+  "source_location": "L26"
+ },
+ {
+  "src": "src_pages_role_index",
+  "dst": "src_lib_site",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/index.astro",
+  "source_location": "L16"
+ },
+ {
+  "src": "src_pages_role_role",
+  "dst": "src_lib_site",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/role/[role].astro",
+  "source_location": "L29"
+ },
+ {
+  "src": "src_pages_sitemap_xml",
+  "dst": "src_lib_site",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/sitemap.xml.ts",
+  "source_location": "L14"
+ },
+ {
+  "src": "src_pages_vacancy_id",
+  "dst": "src_lib_site",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/vacancy/[id].astro",
+  "source_location": "L15"
+ },
+ {
+  "src": "src_pages_index",
+  "dst": "src_lib_sort",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/index.astro",
+  "source_location": "L3"
+ },
+ {
+  "src": "src_scripts_map",
+  "dst": "src_lib_sort",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/scripts/map.ts",
+  "source_location": "L21"
+ },
+ {
+  "src": "tests_sort_test",
+  "dst": "src_lib_sort",
+  "relation": "imports_from",
+  "weight": 1.0,
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "tests/sort.test.ts",
+  "source_location": "L8"
+ },
+ {
+  "src": "src_pages_changes_slug",
+  "dst": "node_fs",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro"
+ },
+ {
+  "src": "src_pages_changes_slug",
+  "dst": "node_path",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/changes/[...slug].astro"
+ },
+ {
+  "src": "src_pages_eda",
+  "dst": "node_fs",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/eda.astro"
+ },
+ {
+  "src": "src_pages_eda",
+  "dst": "node_path",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/eda.astro"
+ },
+ {
+  "src": "src_pages_company_index",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_company_board",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/company/index.astro"
+ },
+ {
+  "src": "src_pages_eda",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_sort",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/eda.astro"
+ },
+ {
+  "src": "src_pages_index",
+  "dst": "users_nikitaboarkin_desktop_00_ide_00_portfolio_vacancy_map_src_lib_sort",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/index.astro"
+ },
+ {
+  "src": "src_pages_index",
+  "dst": "src_scripts_map",
+  "relation": "imports_from",
+  "confidence": "EXTRACTED",
+  "confidence_score": 1.0,
+  "source_file": "src/pages/index.astro"
+ }
+]

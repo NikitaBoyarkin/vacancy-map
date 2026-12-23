@@ -1,0 +1,137 @@
+{
+  "name": "vacancy-map market graph and mini-graphs (src/content/vacancies)",
+  "nodes": [
+    {
+      "label": "Vacancy",
+      "key": "id",
+      "properties": [
+        "id",
+        "title",
+        "company",
+        "city",
+        "role",
+        "grade",
+        "experience",
+        "workplace",
+        "salaryFrom",
+        "salaryTo",
+        "mid",
+        "currency",
+        "gross",
+        "published",
+        "snapshot",
+        "url",
+        "lat",
+        "lng"
+      ],
+      "source": "sources/vacancies.json"
+    },
+    {
+      "label": "Role",
+      "key": "name",
+      "properties": [
+        "name"
+      ],
+      "source": "sources/roles.json"
+    },
+    {
+      "label": "City",
+      "key": "name",
+      "properties": [
+        "name"
+      ],
+      "source": "sources/cities.json"
+    },
+    {
+      "label": "Company",
+      "key": "name",
+      "properties": [
+        "name"
+      ],
+      "source": "sources/companies.json"
+    }
+  ],
+  "edges": [
+    {
+      "type": "HAS_ROLE",
+      "source": "sources/vacancies.json",
+      "from": {
+        "label": "Vacancy",
+        "key": "id",
+        "column": "id"
+      },
+      "to": {
+        "label": "Role",
+        "key": "name",
+        "column": "role"
+      },
+      "properties": []
+    },
+    {
+      "type": "IN_CITY",
+      "source": "sources/vacancies.json",
+      "from": {
+        "label": "Vacancy",
+        "key": "id",
+        "column": "id"
+      },
+      "to": {
+        "label": "City",
+        "key": "name",
+        "column": "city"
+      },
+      "properties": []
+    },
+    {
+      "type": "AT_COMPANY",
+      "source": "sources/at_company.json",
+      "from": {
+        "label": "Vacancy",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "Company",
+        "key": "name",
+        "column": "company"
+      },
+      "properties": []
+    },
+    {
+      "type": "SIMILAR_TO",
+      "source": "sources/similar_to.json",
+      "from": {
+        "label": "Vacancy",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "Vacancy",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "reason",
+        "rank"
+      ]
+    },
+    {
+      "type": "RELATED_TO",
+      "source": "sources/related_to.json",
+      "from": {
+        "label": "Vacancy",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "Vacancy",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "reason",
+        "rank"
+      ]
+    }
+  ]
+}

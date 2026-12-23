@@ -39,8 +39,10 @@ import {
   buildVacancyGraph,
   featuredRoles,
   type GraphData,
+  type GraphLink,
   type VacancyRow,
 } from "../../lib/vacancy-graph";
+import { loadNeo4jGraph } from "../../lib/neo4j-graph";
 import { layoutAxis, layoutMarket, layoutRoleMarket, layoutVacancies } from "../../lib/graph-layout";
 import { localizeGraph, type LegendItem } from "../../lib/graph-filters";
 import { breadcrumbList, webPage } from "../../lib/schema";
@@ -103,19 +105,51 @@ function vacancyMetaOf(id: number): string | undefined {
 const relatedIndex = buildRelated(rows);
 const relStats = relatedStats(rows, relatedIndex);
 
+/** Neo4j подключается на сборке только при NEO4J_URI; без БД граф собирается
+ *  из снимка, поэтому GitHub Pages не зависит от инстанса. Узлы всегда берём
+ *  из коллекции (каждый узел обязан иметь страницу), из Neo4j — латеральные
+ *  связи и подпись источника. */
+const neo4j = await loadNeo4jGraph();
+const neo4jSource = neo4j
+  ? t("graph.sourceNeo4j", { server: neo4j.server, pairs: neo4j.pairs })
+  : undefined;
+
+function withNeo4jSignals(graph: GraphData, signals: GraphLink[]): GraphData {
+  const known = new Set(graph.nodes.map((node) => node.id));
+  const seen = new Set<string>();
+  return {
+    ...graph,
+    links: [
+      ...graph.links.filter((link) => link.type !== "signal"),
+      ...signals.filter((link) => {
+        if (!known.has(link.source) || !known.has(link.target)) return false;
+        const key = [link.source, link.target].sort().join("\0");
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }),
+    ],
+  };
+}
+
+const marketBase = buildMarketGraph({ rows, companies, cities, roleSlugs });
 const market = localizeGraph(
-  layoutMarket(buildMarketGraph({ rows, companies, cities, roleSlugs }), {
+  layoutMarket(neo4j ? withNeo4jSignals(marketBase, neo4j.marketSignals) : marketBase, {
     width: marketWorld.w,
     height: marketWorld.h,
   }),
   lang,
 );
 
+const vacanciesBase = buildVacancyGraph({ rows, roleSlugs, related: relatedIndex });
 const vacancies = localizeGraph(
-  layoutVacancies(buildVacancyGraph({ rows, roleSlugs, related: relatedIndex }), {
-    width: vacancyWorld.w,
-    height: vacancyWorld.h,
-  }),
+  layoutVacancies(
+    neo4j ? withNeo4jSignals(vacanciesBase, neo4j.vacancySignals) : vacanciesBase,
+    {
+      width: vacancyWorld.w,
+      height: vacancyWorld.h,
+    },
+  ),
   lang,
   vacancyMetaOf,
 );
@@ -315,6 +349,7 @@ const jsonLd = [
         description={t("market.graphDescription")}
         legend={marketLegend}
         {lang}
+        source={neo4jSource}
       />
     </section>
     </div>
@@ -390,6 +425,7 @@ const jsonLd = [
         legend={vacancyLegend}
         labelRim
         {lang}
+        source={neo4jSource}
       />
     </section>
     </div>

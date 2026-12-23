@@ -1,0 +1,290 @@
+[
+ {
+  "hyperedge_id": "snapshot_single_source_contract",
+  "node_id": "snapshotfacts_site_ts_rule",
+  "ord": 0,
+  "hyperedge_relation": "implement"
+ },
+ {
+  "hyperedge_id": "snapshot_single_source_contract",
+  "node_id": "snapshotfacts_snapshot_date_formatter",
+  "ord": 1,
+  "hyperedge_relation": "implement"
+ },
+ {
+  "hyperedge_id": "snapshot_single_source_contract",
+  "node_id": "snapshotfacts_flow_base",
+  "ord": 2,
+  "hyperedge_relation": "implement"
+ },
+ {
+  "hyperedge_id": "snapshot_single_source_contract",
+  "node_id": "snapshotfacts_data_snapshot_label",
+  "ord": 3,
+  "hyperedge_relation": "implement"
+ },
+ {
+  "hyperedge_id": "snapshot_single_source_contract",
+  "node_id": "snapshotfacts_claims_freshness_test",
+  "ord": 4,
+  "hyperedge_relation": "implement"
+ },
+ {
+  "hyperedge_id": "snapshot_single_source_contract",
+  "node_id": "readme_readme_stats_test",
+  "ord": 5,
+  "hyperedge_relation": "implement"
+ },
+ {
+  "hyperedge_id": "employer_as_unit_of_analysis",
+  "node_id": "readme_contact_company_level",
+  "ord": 0,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "employer_as_unit_of_analysis",
+  "node_id": "readme_contacts_raw",
+  "ord": 1,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "employer_as_unit_of_analysis",
+  "node_id": "findings_mangerok_concentration",
+  "ord": 2,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "employer_as_unit_of_analysis",
+  "node_id": "findings_rec_concentration_guard",
+  "ord": 3,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "sections_upgrade_surface",
+  "node_id": "sectionsupgrade_schema_builders",
+  "ord": 0,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "sections_upgrade_surface",
+  "node_id": "sectionsupgrade_breadcrumbs",
+  "ord": 1,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "sections_upgrade_surface",
+  "node_id": "sectionsupgrade_relinking",
+  "ord": 2,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "sections_upgrade_surface",
+  "node_id": "sectionsupgrade_meta_no_iso",
+  "ord": 3,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "sections_upgrade_surface",
+  "node_id": "sectionsupgrade_tests_gates",
+  "ord": 4,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "role_vocabulary_duplicated",
+  "node_id": "src_lib_aggregates_row",
+  "ord": 0,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "role_vocabulary_duplicated",
+  "node_id": "contentconfig_schema",
+  "ord": 1,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "role_vocabulary_duplicated",
+  "node_id": "pageindex",
+  "ord": 2,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "role_vocabulary_duplicated",
+  "node_id": "pagerole_index",
+  "ord": 3,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "role_vocabulary_duplicated",
+  "node_id": "pagerole_role",
+  "ord": 4,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "role_vocabulary_duplicated",
+  "node_id": "pagecompany_slug",
+  "ord": 5,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "role_vocabulary_duplicated",
+  "node_id": "pagevacancy_id",
+  "ord": 6,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "role_vocabulary_duplicated",
+  "node_id": "pagesitemap",
+  "ord": 7,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "role_vocabulary_duplicated",
+  "node_id": "pagechanges",
+  "ord": 8,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "small_sample_gate",
+  "node_id": "src_lib_aggregates_salary_gate",
+  "ord": 0,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "small_sample_gate",
+  "node_id": "src_lib_compare_percentile",
+  "ord": 1,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "small_sample_gate",
+  "node_id": "pageeda",
+  "ord": 2,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "small_sample_gate",
+  "node_id": "pagechanges",
+  "ord": 3,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "small_sample_gate",
+  "node_id": "src_components_vacancynote_file",
+  "ord": 4,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "snapshot_facts_pipeline",
+  "node_id": "src_lib_site_file",
+  "ord": 0,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "snapshot_facts_pipeline",
+  "node_id": "src_lib_site_stats",
+  "ord": 1,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "snapshot_facts_pipeline",
+  "node_id": "pageeda",
+  "ord": 2,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "snapshot_facts_pipeline",
+  "node_id": "pagechanges",
+  "ord": 3,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "snapshot_facts_pipeline",
+  "node_id": "src_scripts_map",
+  "ord": 4,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "daily_snapshot_publish_pipeline",
+  "node_id": "scripts_daily_orchestrator",
+  "ord": 0,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "daily_snapshot_publish_pipeline",
+  "node_id": "data_collect_hh_snapshot",
+  "ord": 1,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "daily_snapshot_publish_pipeline",
+  "node_id": "buildweb_catalog_pipeline",
+  "ord": 2,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "daily_snapshot_publish_pipeline",
+  "node_id": "buildcontacts_evidence_gate",
+  "ord": 3,
+  "hyperedge_relation": "participate_in"
+ },
+ {
+  "hyperedge_id": "buildweb_artifact_consumers",
+  "node_id": "buildweb_catalog_pipeline",
+  "ord": 0,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "buildweb_artifact_consumers",
+  "node_id": "data_eda_site_aggregates",
+  "ord": 1,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "buildweb_artifact_consumers",
+  "node_id": "readmestats_readme_block",
+  "ord": 2,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "buildweb_artifact_consumers",
+  "node_id": "makeog_og_card",
+  "ord": 3,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "buildweb_artifact_consumers",
+  "node_id": "vacancynotes_content_notes",
+  "ord": 4,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "buildweb_artifact_consumers",
+  "node_id": "buildcontacts_evidence_gate",
+  "ord": 5,
+  "hyperedge_relation": "form"
+ },
+ {
+  "hyperedge_id": "readme_claim_mechanism",
+  "node_id": "tests_test_readme_stats",
+  "ord": 0,
+  "hyperedge_relation": "implement"
+ },
+ {
+  "hyperedge_id": "readme_claim_mechanism",
+  "node_id": "tests_test_claims_freshness",
+  "ord": 1,
+  "hyperedge_relation": "implement"
+ },
+ {
+  "hyperedge_id": "readme_claim_mechanism",
+  "node_id": "readmestats_readme_block",
+  "ord": 2,
+  "hyperedge_relation": "implement"
+ },
+ {
+  "hyperedge_id": "readme_claim_mechanism",
+  "node_id": "buildweb_catalog_pipeline",
+  "ord": 3,
+  "hyperedge_relation": "implement"
+ }
+]

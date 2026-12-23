@@ -1,0 +1,361 @@
+{
+  "name": "vacancy-map code graph (graphify-out/graph.json)",
+  "nodes": [
+    {
+      "label": "CodeNode",
+      "key": "id",
+      "properties": [
+        "id",
+        "label",
+        "norm_label",
+        "file_type",
+        "source_file",
+        "source_location",
+        "community",
+        "_origin"
+      ],
+      "source": "sources/code_nodes.json"
+    },
+    {
+      "label": "Hyperedge",
+      "key": "id",
+      "properties": [
+        "id",
+        "label",
+        "relation",
+        "confidence",
+        "confidence_score",
+        "source_file"
+      ],
+      "source": "sources/hyperedges.json"
+    }
+  ],
+  "edges": [
+    {
+      "type": "CALLS",
+      "source": "sources/code_links_calls.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "CONCEPTUALLY_RELATED_TO",
+      "source": "sources/code_links_conceptually_related_to.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "CONTAINS",
+      "source": "sources/code_links_contains.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "DEFINES",
+      "source": "sources/code_links_defines.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "IMPLEMENTS",
+      "source": "sources/code_links_implements.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "IMPORTS",
+      "source": "sources/code_links_imports.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "IMPORTS_FROM",
+      "source": "sources/code_links_imports_from.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "INDIRECT_CALL",
+      "source": "sources/code_links_indirect_call.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "METHOD",
+      "source": "sources/code_links_method.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "RATIONALE_FOR",
+      "source": "sources/code_links_rationale_for.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "RE_EXPORTS",
+      "source": "sources/code_links_re_exports.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "REFERENCES",
+      "source": "sources/code_links_references.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "SEMANTICALLY_SIMILAR_TO",
+      "source": "sources/code_links_semantically_similar_to.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "SHARES_DATA_WITH",
+      "source": "sources/code_links_shares_data_with.json",
+      "from": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "src"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "dst"
+      },
+      "properties": [
+        "relation",
+        "weight",
+        "confidence",
+        "confidence_score",
+        "source_file",
+        "source_location"
+      ]
+    },
+    {
+      "type": "HAS_MEMBER",
+      "source": "sources/hyperedge_members.json",
+      "from": {
+        "label": "Hyperedge",
+        "key": "id",
+        "column": "hyperedge_id"
+      },
+      "to": {
+        "label": "CodeNode",
+        "key": "id",
+        "column": "node_id"
+      },
+      "properties": [
+        "ord",
+        "hyperedge_relation"
+      ]
+    }
+  ]
+}

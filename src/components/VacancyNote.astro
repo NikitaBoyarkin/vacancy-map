@@ -38,6 +38,8 @@ interface Props {
   lang: Lang;
   data: CollectionEntry<"vacancies">["data"];
   related: RelatedItem[];
+  /** Подпись источника связей, когда они пришли из Neo4j. */
+  relatedSource?: string;
   backHref: string;
   /** Ячейка роль×опыт (или ступень fallback), посчитанная в `getStaticPaths`. */
   cell: Cell | null;
@@ -55,6 +57,7 @@ const {
   lang,
   data,
   related,
+  relatedSource,
   backHref,
   cell,
   companyHref = null,
@@ -336,7 +339,7 @@ const TABS = [
     {
       related.length > 0 && (
         <div class="section-panel" id="related" data-tab-panel="related">
-          <RelatedGraph {lang} {data} {related} />
+          <RelatedGraph {lang} {data} {related} source={relatedSource} />
         </div>
       )
     }
