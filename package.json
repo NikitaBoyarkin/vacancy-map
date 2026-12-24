@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "LAUNCH_EDITOR=$HOME/.local/bin/zed-open astro dev",
-    "prebuild": "bun run scripts/vacancy-notes.ts --prune && bun run scripts/neo4j-mini.ts",
+    "prebuild": "bun run scripts/vacancy-notes.ts --prune && bun run scripts/neo4j-mini.ts && bun run scripts/export-map-links.ts",
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",

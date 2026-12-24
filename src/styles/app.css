@@ -914,9 +914,25 @@ mark {
 }
 
 #map[data-layer="density"] .layer-density,
-#map[data-layer="salary"] .layer-salary {
+#map[data-layer="salary"] .layer-salary,
+#map[data-layer="links"] .layer-links {
   opacity: 1;
   pointer-events: auto;
+}
+
+/* Рёбра связей лежат под марками: причина читается цветом и толщиной из
+   `REASON_COLOR`/`REASON_WIDTH` в `src/lib/map-links.ts`, а подсказка — в
+   нативном `<title>` на каждой линии. */
+.map-svg .link-line {
+  fill: none;
+  stroke-linecap: round;
+  opacity: 0.72;
+  transition: opacity var(--dur-fast) ease;
+}
+
+.map-svg .link-line:hover,
+.map-svg .link-line:focus-visible {
+  opacity: 1;
 }
 
 /* ---------- marks inside #map (их создаёт d3 в map.ts) ---------- */
@@ -1140,9 +1156,33 @@ mark {
 }
 
 #legend[data-layer="salary"] .legend-block[data-for="salary"],
+#legend[data-layer="links"] .legend-block[data-for="links"],
 /* Дублирующий вход от `#map`: если скрипт обновит только один атрибут. */
-#map[data-layer="salary"] ~ .legend .legend-block[data-for="salary"] {
+#map[data-layer="salary"] ~ .legend .legend-block[data-for="salary"],
+#map[data-layer="links"] ~ .legend .legend-block[data-for="links"] {
   display: flex;
+}
+
+.legend-block--links {
+  gap: 4px;
+}
+
+.legend-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-normal);
+}
+
+.legend-link i {
+  flex: 0 0 18px;
+  border-radius: 3px;
+}
+
+.legend-note {
+  margin-top: 4px;
+  color: var(--text-muted);
+  line-height: 1.35;
 }
 
 .legend-title {

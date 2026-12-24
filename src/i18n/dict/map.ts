@@ -96,6 +96,7 @@ const ru = {
   "map.layers": "Слой карты",
   "map.layer.density": "Плотность",
   "map.layer.salary": "Вилка",
+  "map.layer.links": "Связи",
   "map.exit.title": "Снять фильтр города и вернуться ко всей России",
   // Между «×» и подписью — неразрывный пробел (как в исходной разметке):
   // иначе крестик остаётся один на строке.
@@ -104,17 +105,27 @@ const ru = {
     "Слой «плотность»: сетка считает, сколько вакансий попало в ячейку, кольца — города, " +
     "радиус — число вакансий; у Москвы он упирается в предел и помечен пунктиром. " +
     "Слой «вилка»: цвет — медианная вилка города, полый кружок — вилку назвали меньше " +
-    "трёх раз, медианы нет. Слои переключаются кнопками «Плотность» и «Вилка».",
+    "трёх раз, медианы нет. " +
+    "Слой «связи»: линии между вакансиями по одной причине с блоком «Похожие» — та же " +
+    "компания, город и роль, роль и опыт, роль; на кадре страны пучки между городами, " +
+    "при выборе вакансии — её связи. Слои переключаются кнопками «Плотность», «Вилка» и «Связи».",
   "map.loading": "Загружаем карту…",
   "map.zoomIn": "Приблизить",
   "map.zoomOut": "Отдалить",
   "map.fit": "Вся Россия",
   "map.scrim": "Закрыть фильтры",
 
-  // Легенда: две раскладки, переключаются `data-layer` на контейнере.
+  // Легенда: раскладки переключаются `data-layer` на контейнере.
   "legend.salary": "Медианная вилка",
   "legend.tick": "{n} тыс. ₽",
   "legend.hollow": "Полый кружок — вилку назвали меньше трёх раз, медианы нет",
+  "legend.links": "Причина связи",
+  "legend.links.note":
+    "На кадре страны — пучки между городами; выберите вакансию, чтобы увидеть её связи.",
+  "links.reason.company": "та же компания",
+  "links.reason.city-role": "тот же город и роль",
+  "links.reason.role-experience": "та же роль и опыт",
+  "links.reason.role": "та же роль",
 
   // Раскрывающийся блок «что это за карта».
   "intro.summary": "Что это за карта",
@@ -221,14 +232,18 @@ const en: Record<keyof typeof ru, string> = {
   "map.layers": "Map layer",
   "map.layer.density": "Density",
   "map.layer.salary": "Salary",
+  "map.layer.links": "Links",
   "map.exit.title": "Clear the city filter and go back to all of Russia",
   "map.exit": "×\u00a0All Russia",
   "map.note":
     "“Density” layer: the grid counts how many jobs fall into a cell, rings are cities, " +
     "the radius is the number of jobs; for Moscow it hits the cap and is drawn dashed. " +
     "“Salary” layer: the colour is the city's median range, a hollow dot means fewer than " +
-    "three postings named a range, so there is no median. The layers switch with the " +
-    "“Density” and “Salary” buttons.",
+    "three postings named a range, so there is no median. " +
+    "“Links” layer: lines between jobs use the same reasons as the “Similar” block — " +
+    "same company, city and role, role and experience, same role; at country zoom they " +
+    "bundle by city pair, and selecting a job shows its own links. Switch layers with " +
+    "the “Density”, “Salary” and “Links” buttons.",
   "map.loading": "Loading the map…",
   "map.zoomIn": "Zoom in",
   "map.zoomOut": "Zoom out",
@@ -238,6 +253,13 @@ const en: Record<keyof typeof ru, string> = {
   "legend.salary": "Median range",
   "legend.tick": "₽{n}k",
   "legend.hollow": "A hollow dot means fewer than three postings named a range, so there is no median",
+  "legend.links": "Connection reason",
+  "legend.links.note":
+    "At country zoom, links bundle by city pair; select a job to see its own links.",
+  "links.reason.company": "same company",
+  "links.reason.city-role": "same city and role",
+  "links.reason.role-experience": "same role and experience",
+  "links.reason.role": "same role",
 
   "intro.summary": "What this map is",
   "intro.scope": "{n} in product and data analytics from hh.ru, snapshot of {date}.",

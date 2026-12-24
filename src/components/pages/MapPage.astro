@@ -29,6 +29,8 @@ import { groups, sorts } from "../../lib/sort";
 import { salaryCoverage, snapshotDate, stats, topVacancies } from "../../lib/site";
 import { ROLES } from "../../lib/aggregates";
 import { MINI_HEIGHT, MINI_WIDTH } from "../../lib/mini-graph";
+import { REASON_COLOR, REASON_WIDTH } from "../../lib/map-links";
+import { REASON_WEIGHT, type RelatedReason } from "../../lib/related";
 import { SALARY_DOMAIN } from "../../lib/map-render";
 import { href, type Lang } from "../../i18n/lang";
 import { binder, plural } from "../../i18n/t";
@@ -85,6 +87,13 @@ const bootstrap = JSON.stringify({
   stats: snapshot,
   dynamics: bootstrapJson("dynamics.json"),
 }).replace(/</g, "\\u003c");
+
+// Причины связей в порядке силы — тот же `REASON_WEIGHT`, что в `related.ts`.
+const linkReasons = (Object.keys(REASON_WEIGHT) as RelatedReason[]).map((reason) => ({
+  reason,
+  color: REASON_COLOR[reason],
+  width: REASON_WIDTH[reason],
+}));
 
 const chips = {
   exp: ["без опыта", "1–3 года", "3–6 лет", "6+ лет"],
@@ -384,6 +393,7 @@ const chips = {
         <div class="layers" role="group" aria-label={t("map.layers")}>
           <button type="button" data-layer="density" aria-pressed="true">{t("map.layer.density")}</button>
           <button type="button" data-layer="salary" aria-pressed="false">{t("map.layer.salary")}</button>
+          <button type="button" data-layer="links" aria-pressed="false">{t("map.layer.links")}</button>
         </div>
         <button
           class="map-exit"
@@ -429,6 +439,18 @@ const chips = {
             }
           </span>
           <span class="legend-hollow"><i></i>{t("legend.hollow")}</span>
+        </div>
+        <div class="legend-block legend-block--links" data-for="links">
+          <span class="legend-title">{t("legend.links")}</span>
+          {
+            linkReasons.map((item) => (
+              <span class="legend-link">
+                <i style={`background:${item.color};height:${item.width}px`}></i>
+                {t(`links.reason.${item.reason}`)}
+              </span>
+            ))
+          }
+          <span class="legend-note">{t("legend.links.note")}</span>
         </div>
       </div>
 

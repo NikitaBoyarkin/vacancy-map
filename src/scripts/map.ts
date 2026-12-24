@@ -41,6 +41,13 @@ import {
 } from "../lib/compare";
 import { companiesWithContacts } from "../lib/contacts";
 import { buildMiniGraph } from "../lib/mini-graph";
+import {
+  REASON_COLOR,
+  REASON_WIDTH,
+  buildLinkLayer,
+  parseLinkPayload,
+  type LinkPayload,
+} from "../lib/map-links";
 import { salaryStats } from "../lib/aggregates";
 import { caveatFor, sliceNotes, sliceValue } from "../lib/slices";
 import { mapClient } from "../i18n/dict/mapClient";
@@ -115,6 +122,8 @@ const asset = (name) => `${base}assets/${name}`;
 let contactCompanies = new Set<string>();
 /** Соседи `:SIMILAR_TO` из Neo4j, если сайт собран с NEO4J_URI. */
 let neo4jMini = null;
+/** Рёбра слоя «Связи» из `related-links.json` (тот же `buildRelated`). */
+let linkPayload: LinkPayload | null = null;
 
 
 const SAVED_KEY = "vacancy-map.saved.v1";
@@ -135,6 +144,7 @@ const state = {
   roleNames: [],
   camera: { x: 0, y: 0, scale: 1 },
   selected: null,
+  linkLayer: null,
   saved: new Set(),
   listLimit: 20,
   exp: new Set(),
@@ -231,6 +241,8 @@ function ensureScene() {
   const density = group(cities, null, "layer layer-density");
   const salary = group(cities, null, "layer layer-salary");
   const rings = group(mapEl, "rings");
+  // Связи лежат под марками, но поверх подложки: линии не перекрывают точки.
+  const links = group(mapEl, "links", "layer layer-links");
   const points = group(mapEl, "points");
   const labels = group(mapEl, "labels");
   const focus = group(mapEl, "focus-ring");
@@ -240,7 +252,7 @@ function ensureScene() {
   ring.setAttribute("cy", "-20");
   ring.setAttribute("r", "0");
   focus.appendChild(ring);
-  scene = { hex, cities, density, salary, points, rings, labels, focus };
+  scene = { hex, cities, density, salary, links, points, rings, labels, focus };
   return scene;
 }
 
@@ -492,6 +504,7 @@ async function boot() {
     loadSkills().then(loadEngine);
     loadContacts();
     loadNeo4jMini();
+    loadLinkPayload();
   } catch (error) {
     console.error(error);
     document.documentElement.dataset.error = error?.message ?? String(error);
@@ -554,6 +567,13 @@ async function loadContacts() {
 }
 
 /** Соседи мини-графа из Neo4j (`:SIMILAR_TO`), когда файл есть в сборке. */
+/** Рёбра связей приходят после первого кадра: они нужны только слою «Связи». */
+async function loadLinkPayload() {
+  const raw = await optionalJson("related-links.json", null);
+  linkPayload = parseLinkPayload(raw);
+  if (mapEl.dataset.layer === "links") requestDraw();
+}
+
 async function loadNeo4jMini() {
   const payload = await optionalJson("neo4j-mini.json", null);
   if (payload?.source !== "neo4j" || !payload.neighbours) return;
@@ -1820,8 +1840,11 @@ function drawVacancies(showCities) {
               : "var(--data-cool)"
       );
       attr(dot, "fill-opacity", marker.cluster ? 0.9 : 1);
-      attr(dot, "stroke", marker.active || hot ? "var(--data-warm)" : "var(--map-stroke)");
-      attr(dot, "stroke-width", marker.active || hot ? 2.5 : 1.4);
+      const linked =
+        !marker.active &&
+        Boolean(marker.point && state.linkLayer?.highlighted.has(marker.point.id));
+      attr(dot, "stroke", marker.active || hot || linked ? "var(--data-warm)" : "var(--map-stroke)");
+      attr(dot, "stroke-width", marker.active || hot || linked ? 2.5 : 1.4);
 
       const count = node.querySelector("text.vac-count");
       style(count, "display", marker.cluster ? null : "none");
@@ -2044,6 +2067,75 @@ function drawFocusRing(cities) {
   attr(circle, "r", ring);
 }
 
+/* ---------- слой «Связи» ---------- */
+
+/** Ссылки вакансий поверх карты: причина из `related.ts`, геометрия из `map-links.ts`. */
+function drawLinks() {
+  if (mapEl.dataset.layer !== "links") {
+    state.linkLayer = null;
+    scene.links.replaceChildren();
+    return;
+  }
+  const byId = new Map(state.points.map((point) => [point.id, point]));
+  // `state.cities` — кортежи снимка `[имя, lat, lng, …]`, а раскладке нужны
+  // именованные поля: переводим один раз на кадр, не меняя общий формат снимка.
+  const cities = state.cities.map((row) => ({
+    name: String(row[0]),
+    lat: Number(row[1]),
+    lng: Number(row[2]),
+  }));
+  const layer = buildLinkLayer({
+    payload: linkPayload,
+    points: state.points,
+    cities,
+    visible: new Set(state.filtered.map((point) => point.id)),
+    selected: state.selected?.id ?? null,
+    zoom: view.k,
+    cityZoom: CITY_ZOOM,
+    project: screenOf,
+  });
+  state.linkLayer = layer;
+  style(scene.links, "opacity", layer.mode === "selected" ? 0.95 : null);
+
+  join(
+    scene.links,
+    "line.link-line",
+    layer.edges,
+    (edge) => edge.key,
+    () => {
+      const line = svgEl("line");
+      line.setAttribute("class", "link-line");
+      line.appendChild(svgEl("title"));
+      return line;
+    },
+    (node, edge) => {
+      const reason = t(`links.reason.${edge.reason}`);
+      const title =
+        layer.mode === "city"
+          ? t("links.title.city", {
+              reason,
+              a: placeName(String(state.cities[edge.a]?.[0] ?? "")),
+              b: placeName(String(state.cities[edge.b]?.[0] ?? "")),
+              count: num(edge.count),
+              unit: plural(LANG, edge.count, units, "unit.vacancies"),
+            })
+          : t("links.title.edge", {
+              reason,
+              a: byId.get(edge.a)?.name ?? "",
+              b: byId.get(edge.b)?.name ?? "",
+            });
+      attr(node, "x1", edge.x1);
+      attr(node, "y1", edge.y1);
+      attr(node, "x2", edge.x2);
+      attr(node, "y2", edge.y2);
+      attr(node, "stroke", REASON_COLOR[edge.reason]);
+      attr(node, "stroke-width", REASON_WIDTH[edge.reason] + (edge.count > 1 ? Math.min(2, Math.log2(edge.count) * 0.5) : 0));
+      attr(node, "data-reason", edge.reason);
+      text(node.querySelector("title"), title);
+    },
+  );
+}
+
 /* ---------- кадр ---------- */
 
 function draw() {
@@ -2063,6 +2155,7 @@ function draw() {
     : [];
 
   drawHex(bins);
+  drawLinks();
   style(scene.cities, "display", showCities ? null : "none");
   if (showCities) {
     drawCityDensity(cities, named);
@@ -2084,24 +2177,33 @@ function draw() {
 
 /* ---------- слои ---------- */
 
+const LAYERS = new Set(["density", "salary", "links"]);
 const LAYER_NOTE = {
   density: "layer.density.note",
   salary: "layer.salary.note",
+  links: "layer.links.note",
 };
 
 const LAYER_LIVE = {
   density: "layer.density.live",
   salary: "layer.salary.live",
+  links: "layer.links.live",
+};
+
+const LAYER_ARIA = {
+  density: "aria.density",
+  salary: "aria.salary",
+  links: "aria.links",
 };
 
 function setLayer(layer, announce = true) {
-  const next = layer === "salary" ? "salary" : "density";
+  const next = LAYERS.has(layer) ? layer : "density";
   mapEl.dataset.layer = next;
   $("legend").dataset.layer = next;
   for (const button of document.querySelectorAll(".layers button")) {
     button.setAttribute("aria-pressed", String(button.dataset.layer === next));
   }
-  mapEl.setAttribute("aria-label", t(next === "salary" ? "aria.salary" : "aria.density"));
+  mapEl.setAttribute("aria-label", t(LAYER_ARIA[next]));
   const note = $("layer-note");
   if (note) note.textContent = t(LAYER_NOTE[next]);
   clearFocus();

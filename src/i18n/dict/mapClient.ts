@@ -76,10 +76,24 @@ const ru = {
     "Слой «вилка»: цвет — медианная вилка города, полый кружок — вилку назвали меньше трёх раз, медианы нет.",
   "layer.density.live": "Слой «плотность»: города, кольца и сетка вакансий",
   "layer.salary.live": "Слой «вилка»: цвет кружка — медианная вилка города, полый — медианы нет",
+  "layer.links.note":
+    "Слой «связи»: линии между вакансиями по причине связи (та же компания, город и роль, " +
+    "роль и опыт, роль); на кадре страны — пучки между городами, при выборе вакансии — её связи.",
+  "layer.links.live": "Слой «связи»: линии между связанными вакансиями",
   "aria.density":
     "Карта вакансий в слое плотности: сетка вакансий, кольца городов, размер — число вакансий",
   "aria.salary":
     "Карта вакансий в слое вилки: цвет — медианная вилка города, полый кружок — медианы нет",
+  "aria.links": "Карта вакансий в слое связей: линии между связанными вакансиями по причине",
+
+  /* ---------- слой «Связи» ---------- */
+  "links.reason.company": "та же компания",
+  "links.reason.city-role": "тот же город и роль",
+  "links.reason.role-experience": "та же роль и опыт",
+  "links.reason.role": "та же роль",
+  "links.title.edge": "{reason}: {a} ↔ {b}",
+  "links.title.city": "{reason}: {a} ↔ {b} · {count} {unit}",
+  "links.empty": "В этом срезе связей нет: ослабьте фильтры или выберите вакансию.",
 
   /* ---------- выпадающий список поиска ---------- */
   "search.emptyCorrected": "По запросу «{query}» ничего не нашлось.",
@@ -215,9 +229,24 @@ const en: Record<keyof typeof ru, string> = {
   "layer.density.live": "Density layer: cities, rings and the job grid",
   "layer.salary.live":
     "Salary layer: dot colour is the city's median salary, a hollow dot means no median",
+  "layer.links.note":
+    "Links layer: lines between jobs by connection reason — same company, city and role, " +
+    "role and experience, same role; at country zoom they bundle by city pair, and " +
+    "selecting a job shows its own links.",
+  "layer.links.live": "Links layer: lines between connected jobs",
   "aria.density": "Job map, density layer: job grid, city rings, radius is the number of jobs",
   "aria.salary":
     "Job map, salary layer: colour is the city's median salary, a hollow dot means no median",
+  "aria.links": "Job map, links layer: lines between connected jobs by connection reason",
+
+  /* ---------- links layer ---------- */
+  "links.reason.company": "same company",
+  "links.reason.city-role": "same city and role",
+  "links.reason.role-experience": "same role and experience",
+  "links.reason.role": "same role",
+  "links.title.edge": "{reason}: {a} ↔ {b}",
+  "links.title.city": "{reason}: {a} ↔ {b} · {count} {unit}",
+  "links.empty": "No links in this slice: relax the filters or select a job.",
 
   /* ---------- search suggestions ---------- */
   "search.emptyCorrected": "Nothing found for “{query}”.",
