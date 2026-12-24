@@ -121,11 +121,14 @@ const ru = {
   "legend.hollow": "Полый кружок — вилку назвали меньше трёх раз, медианы нет",
   "legend.links": "Причина связи",
   "legend.links.note":
-    "На кадре страны — пучки между городами; выберите вакансию, чтобы увидеть её связи.",
+    "На кадре страны — дуги между городами; «рядом» — вакансии в 1,5 км по прямой. Подсказка линии называет дистанцию.",
   "links.reason.company": "та же компания",
   "links.reason.city-role": "тот же город и роль",
   "links.reason.role-experience": "та же роль и опыт",
   "links.reason.role": "та же роль",
+  "links.reason.nearby": "рядом · ≤1,5 км",
+  "links.distance.m": " · {n} м",
+  "links.distance.km": " · {n} км",
 
   // Раскрывающийся блок «что это за карта».
   "intro.summary": "Что это за карта",
@@ -255,11 +258,14 @@ const en: Record<keyof typeof ru, string> = {
   "legend.hollow": "A hollow dot means fewer than three postings named a range, so there is no median",
   "legend.links": "Connection reason",
   "legend.links.note":
-    "At country zoom, links bundle by city pair; select a job to see its own links.",
+    "At country zoom, links arc between city pairs; “nearby” means jobs within 1.5 km straight-line. Line tooltip gives the distance.",
   "links.reason.company": "same company",
   "links.reason.city-role": "same city and role",
   "links.reason.role-experience": "same role and experience",
   "links.reason.role": "same role",
+  "links.reason.nearby": "nearby · ≤1.5 km",
+  "links.distance.m": " · {n} m",
+  "links.distance.km": " · {n} km",
 
   "intro.summary": "What this map is",
   "intro.scope": "{n} in product and data analytics from hh.ru, snapshot of {date}.",

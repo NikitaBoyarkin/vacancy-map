@@ -29,8 +29,7 @@ import { groups, sorts } from "../../lib/sort";
 import { salaryCoverage, snapshotDate, stats, topVacancies } from "../../lib/site";
 import { ROLES } from "../../lib/aggregates";
 import { MINI_HEIGHT, MINI_WIDTH } from "../../lib/mini-graph";
-import { REASON_COLOR, REASON_WIDTH } from "../../lib/map-links";
-import { REASON_WEIGHT, type RelatedReason } from "../../lib/related";
+import { LINK_REASONS, REASON_COLOR, REASON_WIDTH } from "../../lib/map-links";
 import { SALARY_DOMAIN } from "../../lib/map-render";
 import { href, type Lang } from "../../i18n/lang";
 import { binder, plural } from "../../i18n/t";
@@ -88,8 +87,8 @@ const bootstrap = JSON.stringify({
   dynamics: bootstrapJson("dynamics.json"),
 }).replace(/</g, "\\u003c");
 
-// Причины связей в порядке силы — тот же `REASON_WEIGHT`, что в `related.ts`.
-const linkReasons = (Object.keys(REASON_WEIGHT) as RelatedReason[]).map((reason) => ({
+// Причины связей в порядке силы + географическая близость — один список с слоем.
+const linkReasons = LINK_REASONS.map((reason) => ({
   reason,
   color: REASON_COLOR[reason],
   width: REASON_WIDTH[reason],
@@ -444,7 +443,7 @@ const chips = {
           <span class="legend-title">{t("legend.links")}</span>
           {
             linkReasons.map((item) => (
-              <span class="legend-link">
+              <span class="legend-link" data-reason={item.reason} tabindex="0">
                 <i style={`background:${item.color};height:${item.width}px`}></i>
                 {t(`links.reason.${item.reason}`)}
               </span>

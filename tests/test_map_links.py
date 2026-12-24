@@ -39,8 +39,10 @@ class MapLinksLayer(unittest.TestCase):
                     'class="legend-block legend-block--links" data-for="links"', html
                 )
                 legend = html.split('data-for="links"', 1)[1].split("</div>", 1)[0]
-                self.assertEqual(legend.count('class="legend-link"'), 4)
+                self.assertEqual(legend.count('class="legend-link"'), 5)
+                self.assertEqual(legend.count('data-reason="'), 5)
                 self.assertIn("legend-note", legend)
+                self.assertIn("рядом" if relative == "index.html" else "nearby", legend)
                 self.assertIn('aria-describedby="layer-note"', html)
                 self.assertIn(
                     label, html.split('id="layer-note"', 1)[1].split("</p>", 1)[0]
@@ -75,11 +77,44 @@ class MapLinksLayer(unittest.TestCase):
             degree[b] = degree.get(b, 0) + 1
         self.assertTrue(all(degree.get(vid, 0) >= 2 for vid in ids))
 
+    def test_spatial_asset_matches_snapshot_and_distance_bounds(self) -> None:
+        spatial_path = DOCS / "assets" / "spatial-links.json"
+        vacancies_path = DOCS / "assets" / "vacancies.json"
+        self.assertTrue(spatial_path.exists(), "нет docs/assets/spatial-links.json")
+        spatial = json.loads(spatial_path.read_text(encoding="utf-8"))
+        vacancies = json.loads(vacancies_path.read_text(encoding="utf-8"))
+        ids = {row[0] for row in vacancies["vacancies"]}
+        self.assertEqual(spatial["snapshot"], vacancies["generated"])
+        self.assertEqual(spatial["nodes"], len(ids))
+        self.assertEqual(spatial["radius_m"], 1500)
+        self.assertGreater(len(spatial["edges"]), 100)
+        pairs = set()
+        for edge in spatial["edges"]:
+            self.assertEqual(len(edge), 3)
+            a, b, meters = edge
+            self.assertLess(a, b)
+            self.assertIn(a, ids)
+            self.assertIn(b, ids)
+            self.assertNotIn((a, b), pairs)
+            pairs.add((a, b))
+            self.assertGreaterEqual(meters, 20)
+            self.assertLessEqual(meters, 1500)
+
     def test_client_bundle_wires_links_layer_to_asset(self) -> None:
         scripts = list((DOCS / "_astro").glob("*.js"))
         self.assertTrue(scripts, "нет собранных скриптов в docs/_astro/")
         joined = "\n".join(path.read_text(encoding="utf-8") for path in scripts)
-        for marker in ("related-links.json", "link-line", "layer-links", "aria.links"):
+        for marker in (
+            "related-links.json",
+            "spatial-links.json",
+            "link-line",
+            "layer-links",
+            "aria.links",
+            "links.distance.km",
+            "data-hot",
+            "data-dim",
+            "`layer`",
+        ):
             self.assertIn(marker, joined, f"в клиентской сборке нет {marker}")
 
 

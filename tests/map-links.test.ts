@@ -8,12 +8,17 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
+  LINK_REASONS,
   MAX_CITY_LINKS,
+  MAX_NEARBY_SHARE,
+  MAX_VACANCY_DISTANCE_M,
   MAX_VACANCY_LINKS,
   REASON_COLOR,
   REASON_WIDTH,
   buildLinkLayer,
+  haversineM,
   parseLinkPayload,
+  parseSpatialPayload,
   type LinkCity,
   type LinkPayload,
   type LinkPoint,
@@ -24,6 +29,7 @@ const load = (name: string) =>
 
 const snapshot = load("vacancies.json");
 const payload = parseLinkPayload(load("related-links.json"))!;
+const spatial = parseSpatialPayload(load("spatial-links.json"))!;
 
 const points: LinkPoint[] = snapshot.vacancies.map((row: (string | number | null)[]) => ({
   id: Number(row[0]),
@@ -143,5 +149,101 @@ describe("buildLinkLayer", () => {
     expect(layer.edges).toEqual([]);
     expect(layer.total).toBe(0);
     expect(layer.highlighted.size).toBe(0);
+  });
+});
+
+describe("пространственный граф City2Graph", () => {
+  const base = { payload, spatial, points, cities, visible, project, cityZoom: 3.4 };
+  const relatedPairs = new Set(payload.edges.map(([a, b]) => `${a}:${b}`));
+
+  test("файл разобран, дистанции в пределах радиуса, ключи и цвета есть", () => {
+    expect(spatial).not.toBeNull();
+    expect(spatial.radius_m).toBe(1500);
+    expect(spatial.edges.length).toBeGreaterThan(100);
+    expect(LINK_REASONS.at(-1)).toBe("nearby");
+    expect(REASON_COLOR.nearby).toBeTruthy();
+    expect(REASON_WIDTH.nearby).toBeGreaterThan(0);
+    for (const [a, b, meters] of spatial.edges) {
+      expect(a).toBeLessThan(b);
+      expect(meters).toBeGreaterThanOrEqual(20);
+      expect(meters).toBeLessThanOrEqual(1500);
+    }
+    expect(parseSpatialPayload({ edges: [[2, 1, 100]] })?.edges).toEqual([]);
+    expect(parseSpatialPayload({ radius_m: 100, edges: [[1, 2, 500]] })?.edges).toEqual([]);
+    expect(parseSpatialPayload(null)).toBeNull();
+  });
+
+  test("городской кадр: nearby не дублирует пары из related.ts и несёт дистанцию", () => {
+    const layer = buildLinkLayer({ ...base, selected: null, zoom: 20 });
+    const keys = new Set<string>();
+    let nearby = 0;
+    for (const edge of layer.edges) {
+      expect(keys.has(`${edge.a}:${edge.b}`)).toBe(false);
+      keys.add(`${edge.a}:${edge.b}`);
+      if (edge.reason === "nearby") {
+        expect(relatedPairs.has(`${edge.a}:${edge.b}`)).toBe(false);
+      }
+      if (edge.distanceM !== undefined) {
+        expect(edge.distanceM).toBeGreaterThanOrEqual(20);
+        expect(edge.distanceM).toBeLessThanOrEqual(1500);
+      }
+      const from = byId.get(edge.a)!;
+      const to = byId.get(edge.b)!;
+      expect(haversineM(from.lng, from.lat, to.lng, to.lat)).toBeLessThanOrEqual(
+        MAX_VACANCY_DISTANCE_M,
+      );
+      if (edge.reason === "nearby") nearby += 1;
+    }
+    expect(nearby).toBeGreaterThan(0);
+    expect(nearby).toBeLessThanOrEqual(Math.floor(MAX_VACANCY_LINKS / MAX_NEARBY_SHARE));
+    expect(layer.edges.some((e) => e.reason !== "nearby")).toBe(true);
+    const again = buildLinkLayer({ ...base, selected: null, zoom: 20 });
+    expect(again.edges).toEqual(layer.edges);
+  });
+
+  test("кадр выбирает линии в текущей рамке, а не только первые глобальные", () => {
+    const project = (lng: number, lat: number) =>
+      [(lng - 37.6) * 1000, (55.75 - lat) * 1000] as const;
+    const window = { x0: 0, y0: 0, x1: 600, y1: 600 };
+    const inWindow = (x: number, y: number) =>
+      x >= window.x0 && x <= window.x1 && y >= window.y0 && y <= window.y1;
+    const near = buildLinkLayer({
+      ...base,
+      selected: null,
+      zoom: 3.5,
+      project,
+      viewport: window,
+    });
+    const deep = buildLinkLayer({
+      ...base,
+      selected: null,
+      zoom: 120,
+      project,
+      viewport: window,
+    });
+    const inFrame = (layer: typeof near) =>
+      layer.edges.filter((e) => inWindow(e.x1, e.y1) || inWindow(e.x2, e.y2)).length;
+    expect(inFrame(near)).toBeGreaterThan(20);
+    expect(inFrame(deep)).toBeGreaterThan(20);
+    expect(near.edges).toEqual(
+      buildLinkLayer({ ...base, selected: null, zoom: 3.5, project, viewport: window }).edges,
+    );
+  });
+
+  test("выбранная вакансия и пучки страны получают дистанцию и дуги", () => {
+    const nearbyEdge = spatial.edges.find(([a, b]) => !relatedPairs.has(`${a}:${b}`))!;
+    const seed = nearbyEdge[0];
+    const selected = buildLinkLayer({ ...base, selected: seed, zoom: 20 });
+    expect(selected.mode).toBe("selected");
+    expect(selected.highlighted.has(nearbyEdge[1])).toBe(true);
+    expect(selected.edges.some((e) => e.reason === "nearby" && e.distanceM === nearbyEdge[2])).toBe(true);
+
+    const country = buildLinkLayer({ ...base, selected: null, zoom: 1 });
+    expect(country.mode).toBe("city");
+    for (const edge of country.edges) {
+      expect(edge.curve).not.toBe(0);
+      expect(edge.distanceM!).toBeGreaterThan(0);
+      expect(Number.isFinite(edge.x1 + edge.y1 + edge.x2 + edge.y2)).toBe(true);
+    }
   });
 });

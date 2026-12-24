@@ -67,6 +67,8 @@
      бирюзовый оттенок интерфейсного состояния, и три ступени «холодно →
      дорого» без зелёной середины читались бы как один цвет. */
   --map-ramp-mid: #a8d94f;
+  /* Пятая причина связей — географическая близость (≤1,5 км), не похожесть. */
+  --data-proximity: #f78fb3;
 
   /* Map surface — sea, land, region hairline, marker outlines, label halo.
      Re-mapped per theme: a map that kept the old indigo sea inside a One Dark
@@ -246,6 +248,7 @@
   --data-warm: #b45309;
   /* Та же зелёная середина: шкала — не тема, а данные. */
   --map-ramp-mid: #a8d94f;
+  --data-proximity: #9d174d;
 
   --map-sea: #e8e2ba;
   --map-land: #f8f2da;
@@ -310,6 +313,7 @@
   --data-mid: #6ee7d8;
   --data-warm: #ffb84d;
   --map-ramp-mid: #a8d94f;
+  --data-proximity: #fca7ea;
 
   --map-sea: #1a1b26;
   --map-land: #1e2030;

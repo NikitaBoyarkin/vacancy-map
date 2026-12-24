@@ -78,7 +78,8 @@ const ru = {
   "layer.salary.live": "Слой «вилка»: цвет кружка — медианная вилка города, полый — медианы нет",
   "layer.links.note":
     "Слой «связи»: линии между вакансиями по причине связи (та же компания, город и роль, " +
-    "роль и опыт, роль); на кадре страны — пучки между городами, при выборе вакансии — её связи.",
+    "роль и опыт, роль) и географической близости (до 1,5 км по прямой); на кадре страны — " +
+    "дуги между городами с дистанцией, при выборе вакансии — её связи.",
   "layer.links.live": "Слой «связи»: линии между связанными вакансиями",
   "aria.density":
     "Карта вакансий в слое плотности: сетка вакансий, кольца городов, размер — число вакансий",
@@ -91,6 +92,9 @@ const ru = {
   "links.reason.city-role": "тот же город и роль",
   "links.reason.role-experience": "та же роль и опыт",
   "links.reason.role": "та же роль",
+  "links.reason.nearby": "рядом · ≤1,5 км",
+  "links.distance.m": " · {n} м",
+  "links.distance.km": " · {n} км",
   "links.title.edge": "{reason}: {a} ↔ {b}",
   "links.title.city": "{reason}: {a} ↔ {b} · {count} {unit}",
   "links.empty": "В этом срезе связей нет: ослабьте фильтры или выберите вакансию.",
@@ -231,8 +235,9 @@ const en: Record<keyof typeof ru, string> = {
     "Salary layer: dot colour is the city's median salary, a hollow dot means no median",
   "layer.links.note":
     "Links layer: lines between jobs by connection reason — same company, city and role, " +
-    "role and experience, same role; at country zoom they bundle by city pair, and " +
-    "selecting a job shows its own links.",
+    "role and experience, same role — and by straight-line proximity (within 1.5 km); " +
+    "at country zoom they arc between city pairs with distance, and selecting a job " +
+    "shows its own links.",
   "layer.links.live": "Links layer: lines between connected jobs",
   "aria.density": "Job map, density layer: job grid, city rings, radius is the number of jobs",
   "aria.salary":
@@ -244,6 +249,9 @@ const en: Record<keyof typeof ru, string> = {
   "links.reason.city-role": "same city and role",
   "links.reason.role-experience": "same role and experience",
   "links.reason.role": "same role",
+  "links.reason.nearby": "nearby · ≤1.5 km",
+  "links.distance.m": " · {n} m",
+  "links.distance.km": " · {n} km",
   "links.title.edge": "{reason}: {a} ↔ {b}",
   "links.title.city": "{reason}: {a} ↔ {b} · {count} {unit}",
   "links.empty": "No links in this slice: relax the filters or select a job.",

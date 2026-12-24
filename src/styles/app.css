@@ -920,6 +920,13 @@ mark {
   pointer-events: auto;
 }
 
+/* В слое «Связи» города не рисуются как слой, но остаются кликабельными:
+   клик по городу приближает карту, а дуги пучков лежат под мишенью города. */
+#map[data-layer="links"] #cities .city,
+#map[data-layer="links"] #cities .quiet-dot {
+  pointer-events: auto;
+}
+
 /* Рёбра связей лежат под марками: причина читается цветом и толщиной из
    `REASON_COLOR`/`REASON_WIDTH` в `src/lib/map-links.ts`, а подсказка — в
    нативном `<title>` на каждой линии. */
@@ -930,9 +937,32 @@ mark {
   transition: opacity var(--dur-fast) ease;
 }
 
+.map-svg .link-line[data-reason="nearby"] {
+  opacity: 0.88;
+}
+
+.map-svg .link-line[data-click="1"] {
+  cursor: pointer;
+}
+
+.map-svg .link-line[data-hot="1"],
 .map-svg .link-line:hover,
 .map-svg .link-line:focus-visible {
   opacity: 1;
+}
+
+.map-svg .link-line[data-dim="1"] {
+  opacity: 0.14;
+}
+
+.legend-link[data-reason] {
+  cursor: pointer;
+}
+
+.legend-link[data-reason]:hover,
+.legend-link[data-reason]:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* ---------- marks inside #map (их создаёт d3 в map.ts) ---------- */
