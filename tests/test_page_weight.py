@@ -129,32 +129,25 @@ class CriticalPath(unittest.TestCase):
                     "(см. design-plans/2026-12-11-map-fast-start.md)",
                 )
 
-    def test_font_preloads_match_font_face_src(self):
-        """Preload шрифта обязан совпадать с `src` в `@font-face` дословно.
+    def test_menlo_system_font_has_no_webfont_preloads(self):
+        """Menlo — системный шрифт: веб-шрифтов и preload'ов быть не должно.
 
-        даже query-строкой. `rubik-latin…woff2?v=2` и `rubik-latin…woff2`
-         — разные ключи кэша: браузер качает 25 КБ дважды, а preload не даёт
-        приоритета запросу, который реально рисует цифры и `₽`. Байтовый
-        бюджет это не ловит — считается один из двух запросов.
+        Иначе в `@font-face` и `<link rel="preload" as="font">` вернётся
+        колония woff2, которая снова сядет на критический путь первого кадра,
+        а `--font-*` незаметно разойдётся с реально скачанным семейством.
         """
-        css = (ROOT / "public" / "fonts" / "fonts.css").read_text(encoding="utf-8")
-        sources = set(re.findall(r'src:\s*url\("([^"]+)"\)', css))
-        preloaded = set()
-        for match in re.finditer(
-            r'<link\s+rel="preload"[^>]*as="font"[^>]*>', self.html
-        ):
-            href = re.search(r'href="([^"]+)"', match.group(0))
-            if href:
-                # `/vacancy-map/fonts/x.woff2?v=2` → `x.woff2?v=2`.
-                preloaded.add(href.group(1).rsplit("/", 1)[-1])
-        self.assertTrue(preloaded, "в <head> нет preload шрифтов")
-        for url in sorted(preloaded):
-            with self.subTest(font=url):
-                self.assertIn(
-                    url,
-                    sources,
-                    "preload не совпадает с @font-face src: шрифт скачается дважды",
+        tokens = (ROOT / "src" / "styles" / "tokens.css").read_text(encoding="utf-8")
+        for token in ("--font-sans", "--font-display", "--font-mono"):
+            with self.subTest(token=token):
+                self.assertRegex(
+                    tokens,
+                    rf'{token}:\s*"Menlo",',
+                    f"{token} не указывает на Menlo",
                 )
+        preloads = re.findall(r'<link\s+rel="preload"[^>]*as="font"[^>]*>', self.html)
+        self.assertEqual(preloads, [], "в <head> снова preload шрифта")
+        woff = sorted(p.name for p in (ROOT / "public").rglob("*.woff2"))
+        self.assertEqual(woff, [], "в public/ снова лежат веб-шрифты")
 
     def test_basemap_preload_yields_to_the_frame(self):
         """Подложка грузится параллельно, но уступает полосу первому кадру.

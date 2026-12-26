@@ -170,35 +170,8 @@ const blocks = Array.isArray(jsonLd)
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
 
-    <!-- Шрифты лежат рядом с этим файлом и подключены относительными URL.
-         Абсолютный `url("/fonts/…")` внутри собранного CSS Astro переписывает
-         под `base`, а в dev отдаёт как есть — и роутер отвечал 404. Ссылка
-         идёт с `baseSlash`, поэтому оба режима видят `/vacancy-map/fonts/…`. -->
-    <link rel="stylesheet" href={`${baseSlash}fonts/fonts.css`} />
-
-    <!-- Cyrillic subset first: the first screen is all Cyrillic. The Latin
-         subset is not a rounding error either — it carries the digits and `₽`,
-         so every counter, median and salary on the first frame waits for it
-         behind `fonts.css`. Cormorant (the wordmark) stays unpreloaded: two
-         extra fonts would push the critical budget past its ceiling. -->
-    <link
-      rel="preload"
-      href={`${baseSlash}fonts/rubik-cyrillic-wght-normal.woff2`}
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    {/* `?v=2` обязателен: он должен дословно совпадать с `src` в
-         `public/fonts/fonts.css`. Без query это другой ключ кэша — браузер
-         скачивает один и тот же шрифт дважды, а preload не даёт приоритета.
-         Паритет проверяет `tests/test_page_weight.py`. */}
-    <link
-      rel="preload"
-      href={`${baseSlash}fonts/rubik-latin-wght-normal.woff2?v=2`}
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
+    <!-- Шрифт — системный Menlo из `--font-*` в `tokens.css`: ни `fonts.css`,
+         ни preload, ни `@font-face` у сайта нет. -->
 
     {/* Theme before paint: otherwise the first frame flashes dark on a light
         profile. `data-theme` is also what the toggle and the map repaint read.

@@ -10,11 +10,9 @@
  * `#222436`. `--data-*` is deliberately NOT re-mapped to the palettes — the
  * salary ramp is data ink and has to stay readable on every ground.
  *
- * `@font-face` здесь нет намеренно: шрифты объявлены в `public/fonts/fonts.css`,
- * рядом с файлами. URL внутри собранного CSS Astro переписывает под `base`, а
- * dev-сервер отдаёт CSS как есть — поэтому абсолютный `url("/fonts/…")`
- * ломался в dev. Относительный путь в файле рядом со шрифтами работает в обоих
- * режимах; `Base.astro` подключает этот файл через `${baseSlash}`.
+ * Шрифт — системный Menlo (моноширинный, macOS). Веб-шрифтов, `@font-face`
+ * и preload нет: браузер берёт установленный шрифт, поэтому критический путь
+ * первого кадра не тянет ни одного байта шрифта.
  */
 
 :root {
@@ -134,14 +132,15 @@
   --state-warn: #d19a66;
   --state-bad: #e06c75;
 
-  --font-sans: "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  /* The editorial face, not a second UI face. Only where the reference site
-     uses it: the wordmark, a page `<h1>`, an article `<h2>` and a figure
-     numeral. Card titles inside the map panel and the dialog stay
-     `--font-sans` on purpose — a serif card title is the reference's look for
-     a *catalogue card*, and this app has none. */
-  --font-display: "Cormorant", "Georgia", "Times New Roman", "Literata", "Noto Serif", "PT Serif", serif;
-  --font-mono: "SF Mono", Monaco, "Roboto Mono", monospace;
+  /* Menlo — один системный шрифт на все три роли: интерфейс, заголовки и
+     код. Запасной стек повторяет моноширинные системные семейства других
+     ОС; `"Helvetica Neue", Arial` в конце — для знака рубля `₽`, которого в
+     Menlo нет: без них глиф уходил в STIX Two Math. `@font-face` для Menlo
+     нет: это проприетарный системный шрифт, а не веб-шрифт, и в сборку он
+     не копируется. */
+  --font-sans: "Menlo", ui-monospace, SFMono-Regular, Monaco, Consolas, "Liberation Mono", "Helvetica Neue", Arial, monospace;
+  --font-display: "Menlo", ui-monospace, SFMono-Regular, Monaco, Consolas, "Liberation Mono", "Helvetica Neue", Arial, monospace;
+  --font-mono: "Menlo", ui-monospace, SFMono-Regular, Monaco, Consolas, "Liberation Mono", "Helvetica Neue", Arial, monospace;
 
   /* Page-title scale, copied from the reference. The clamp floor is 2.5rem at
      every viewport, so a page `<h1>` cannot sink toward the 1.6rem section

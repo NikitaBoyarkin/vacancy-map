@@ -211,10 +211,9 @@
 | `src/components/VacancyGraph.astro` | SSR-SVG графа + зум, пан, пинч, поиск по Enter, фокус, фильтры по осям, полный экран и индекс без JS |
 | `src/components/pages/GraphPage.astro` | `/graph/`: вкладки «Рынок», срезы ролей, «Компании», «Города», «Вакансии», «Как читать» |
 | `src/components/pages/City*.astro` | `/city/` и `/city/<slug>/`: города-хабы (так же `Company*`, `Role*`, `EdaPage`, `ChangesPage`, `VacancyDetailPage`, `SourceVacancyPage`) |
-| `src/styles/tokens.css` | Токены трёх тем: тёмная, светлая, киберпанк |
+| `src/styles/tokens.css` | Токены трёх тем: тёмная, светлая, киберпанк; шрифт — системный Menlo в `--font-sans`, `--font-display`, `--font-mono` (веб-шрифтов и preload нет) |
 | `src/styles/app.css` | Раскладка, панели, карточки, модалка срезов |
-| `public/fonts/fonts.css` | `@font-face` Rubik и Cormorant относительными URL: файлы лежат рядом, поэтому `base` подставляется сам и в dev, и в сборке |
-| `public/` | Ассеты, шрифты и `.nojekyll` — копируются в `docs/` как есть |
+| `public/` | Ассеты, OG-картинки и `.nojekyll` — копируются в `docs/` как есть |
 | `docs/` | Собранный сайт. Руками не правится: всё, что там лежит, стирается сборкой |
 
 Python — только стандартная библиотека. Из JS-зависимостей — сам Astro и `posthog-js`: d3 не тянется вовсе. Камера (колесо, панорама, пинч, перелёт) и join'ы узлов — свои модули `src/lib/camera.ts` и `src/lib/dom.ts`; проекция, шкала, гексагоны и подписи — `src/lib/map-render.ts` без DOM. Карта — свой SVG без Leaflet/Mapbox и без тайлов.

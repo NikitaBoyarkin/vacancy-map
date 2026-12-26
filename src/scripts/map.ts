@@ -2007,7 +2007,10 @@ function drawLabels(cities, showCities) {
       const node = svgEl("text");
       node.setAttribute("class", "city-label");
       node.setAttribute("dominant-baseline", "middle");
-      node.setAttribute("font-family", "Rubik, system-ui, sans-serif");
+      node.setAttribute(
+        "font-family",
+        'Menlo, ui-monospace, SFMono-Regular, Monaco, Consolas, "Liberation Mono", "Helvetica Neue", Arial, monospace',
+      );
       return node;
     },
     (node, label) => {
