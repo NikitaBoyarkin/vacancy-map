@@ -29,27 +29,29 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import perf as P  # noqa: E402  — тот же сервер и gzip, что на Pages
 
 
-def scale_of(page):
+def globe_state(page):
+    """Состояние вида глобуса: `#globe` пишет lon/lat/zoom в data-атрибуты."""
     return page.evaluate(
         """() => {
-            const layer = document.querySelector('#basemap').firstElementChild;
-            if (!layer) return null;
-            const t = layer.style.transform || '';
-            const m = /scale\\(([\\d.]+)\\)/.exec(t);
-            return m ? Number(m[1]) : null;
+            const node = document.getElementById('globe');
+            if (!node) return null;
+            return {
+                lon: Number(node.dataset.lon),
+                lat: Number(node.dataset.lat),
+                zoom: Number(node.dataset.zoom),
+            };
         }"""
     )
+
+
+def scale_of(page):
+    state = globe_state(page)
+    return state["zoom"] if state else None
 
 
 def translate_of(page):
-    return page.evaluate(
-        """() => {
-            const layer = document.querySelector('#basemap').firstElementChild;
-            const t = layer?.style.transform || '';
-            const m = /translate\\(([-\\d.]+)px, ([-\\d.]+)px\\)/.exec(t);
-            return m ? [Number(m[1]), Number(m[2])] : null;
-        }"""
-    )
+    state = globe_state(page)
+    return [state["lon"], state["lat"]] if state else None
 
 
 def main() -> int:
@@ -77,7 +79,9 @@ def main() -> int:
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            context = browser.new_context(viewport={"width": 1280, "height": 800}, has_touch=True)
+            context = browser.new_context(
+                viewport={"width": 1280, "height": 800}, has_touch=True
+            )
             page = context.new_page()
             errors = []
             page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -98,6 +102,25 @@ def main() -> int:
                 page.evaluate("document.documentElement.dataset.error"),
             )
             check("нет ошибок в консоли", not errors, errors[:2])
+
+            check(
+                "3D-глобус нарисован",
+                page.evaluate(
+                    "Boolean(document.getElementById('globe')) && document.getElementById('globe').width > 0"
+                ),
+                page.evaluate(
+                    "(() => { const c = document.getElementById('globe'); return c ? [c.width, c.height] : null; })()"
+                ),
+            )
+            base_state = globe_state(page)
+            check(
+                "вид центрирован на России",
+                base_state
+                and 80 < base_state["lon"] < 120
+                and 45 < base_state["lat"] < 75
+                and base_state["zoom"] > 0.5,
+                base_state,
+            )
 
             named = page.locator("#cities g.city").count()
             quiet = page.locator("#cities circle.quiet-dot").count()
@@ -168,8 +191,8 @@ def main() -> int:
             page.mouse.up()
             page.wait_for_timeout(250)
             t1 = translate_of(page)
-            moved = t0 and t1 and (abs(t1[0] - t0[0]) > 20 or abs(t1[1] - t0[1]) > 10)
-            check("драг панорамирует", moved, f"{t0} → {t1}")
+            moved = t0 and t1 and (abs(t1[0] - t0[0]) > 2 or abs(t1[1] - t0[1]) > 2)
+            check("драг вращает глобус", moved, f"{t0} → {t1}")
             page.click("#fit")
             page.wait_for_timeout(800)
 
@@ -191,7 +214,7 @@ def main() -> int:
             markers = page.locator("#points g.vac").count()
             check("марки вакансий на городском зуме", markers > 0, markers)
             check(
-                "подложка доехала",
+                "гекс-сетка суши доехала",
                 page.evaluate(
                     "document.querySelector('#basemap').dataset.painted === '1'"
                 ),

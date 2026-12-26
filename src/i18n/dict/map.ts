@@ -93,6 +93,8 @@ const ru = {
 
   // Холст: подписи для чтения с экрана, кнопки камеры, слой-нота.
   "map.aria": "Карта вакансий: города и точки-вакансии",
+  "map.globeAria":
+    "Трёхмерный глобус: Россия в центре, города и вакансии на поверхности",
   "map.layers": "Слой карты",
   "map.layer.density": "Плотность",
   "map.layer.salary": "Вилка",
@@ -232,6 +234,8 @@ const en: Record<keyof typeof ru, string> = {
   "group.day": "By publication date",
 
   "map.aria": "Job map: cities and job dots",
+  "map.globeAria":
+    "3D globe: Russia at the centre, with cities and jobs on its surface",
   "map.layers": "Map layer",
   "map.layer.density": "Density",
   "map.layer.salary": "Salary",

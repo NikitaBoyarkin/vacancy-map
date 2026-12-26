@@ -1,21 +1,18 @@
 // @ts-nocheck
-/* Карта рынка аналитиков: подложка-вектор из SVG, марки — SVG через keyed
- * join (`src/lib/dom.ts`), камера — `src/lib/camera.ts`. Состояние фильтров,
- * выбранная вакансия и шортлист живут в URL и localStorage.
+/* Карта рынка аналитиков: 3D-глобус на Canvas 2D (`globe-render.ts`) под
+ * прозрачным SVG-слоем марок (`src/lib/dom.ts`), математика вида — `globe.ts`.
+ * Состояние фильтров, выбранная вакансия и шортлист живут в URL и localStorage.
  *
  * Что где, чтобы не искать заново:
- *   - математика (проекция, радиус, шкала вилки, гексагоны, раскладка подписей)
- *     в `src/lib/map-render.ts` — здесь только DOM и жесты;
- *   - кадр: `frame` (стартовый кадр из `projectFrame`) + `view` (текущий
- *     `Transform` из `src/lib/camera.ts`). Экран =
- *     `view.apply(frame.world(lon, lat))`;
+ *   - проекция, поворот, зум и разбор гекс-сетки — `src/lib/globe.ts`;
+ *   - океан, суша, сетка и светотень — `src/scripts/globe-render.ts`;
+ *   - жест: перетаскивание вращает шар (lon/lat), колесо и пинч масштабируют
+ *     `zoom`; `view = createGlobeView(globe, {w,h})` даёт `project(lon,lat)`;
  *   - сцена: группы `#hex`, `#cities`, `#points`, `#rings`, `#labels`,
- *     `#focus-ring` — создаются один раз в `ensureScene()`;
+ *     `#focus-ring` — создаются один раз в `ensureScene()`; SVG лежит поверх
+ *     canvas и не имеет непрозрачной подложки;
  *   - слой — атрибут `#map[data-layer]`: CSS гасит `.layer-density` /
  *     `.layer-salary`, скрипт не пересобирает разметку на клик.
- *
- * Подложка остаётся предрендеренным SVG под прозрачным холстом и едет вместе
- * с камерой тем же `translate/scale`: иначе марки уехали бы с суши в море.
  *
  * ponytail: untyped DOM controller | when: the map grows a module boundary worth
  * typing, this file gets an interface per data row.
@@ -63,7 +60,21 @@ import {
   captureVacancyCardOpened,
   captureVacancySaved,
 } from "./analytics";
-import { createCamera, transform } from "../lib/camera";
+import {
+  buildGlobeMesh,
+  clampLat,
+  clampZoom,
+  createGlobeView,
+  degreesPerPixel,
+  fitZoomForPoints,
+  inflateGlobeLand,
+  lonDelta,
+  normalizeLon,
+  type GlobeLandPayload,
+  type GlobeMesh,
+  type GlobeView,
+} from "../lib/globe";
+import { drawGlobe } from "./globe-render";
 import { attr, cls, datum, join, style, svgEl, text } from "../lib/dom";
 import {
   HEX_SIDE,
@@ -71,13 +82,11 @@ import {
   NARROW_WIDTH,
   SALARY_DOT_RADIUS,
   SALARY_COLORS,
-  coreBounds,
   hexbins,
   isOverflow,
   labelLimit,
   layoutLabels,
   layoutMarkers,
-  projectFrame,
   radius,
   salaryColor,
 } from "../lib/map-render";
@@ -131,11 +140,11 @@ let spatialPayload: SpatialPayload | null = null;
 
 
 const SAVED_KEY = "vacancy-map.saved.v1";
-const CITY_ZOOM = 3.4;
-/* Предел зума. 140 не давал московскому кадру заполнить экран: ядро точек
- * города — около 0.9 мировой единицы, то есть 600+ px масштаба на 1440 px.
- * Поднят до 640, чтобы `zoomToCity` упирался в кадр, а не в потолок. */
-const MAX_ZOOM = 640;
+/* Порог «городского кадра»: на глобусе стартовый масштаб равен 1, а прежний
+ * кадр страны (k ≈ 2.5) в новых единицах — это 1. Отношение 3.4 / 2.5 ≈ 1.36;
+ * за ним города сменяются точками вакансий, как и раньше. */
+const CITY_ZOOM = 1.35;
+const CITY_ZOOM_FLOOR = 3.6;
 
 const state = {
   meta: null,
@@ -179,31 +188,57 @@ const state = {
   engine: null,
 };
 
-/* ---------- экран: SVG-сцена и камера ---------- */
+/* ---------- экран: Canvas-глобус и SVG-сцена ---------- */
 
-/* Геометрия кадра живёт здесь, а не в `state`: `state` — про фильтры, выбор и
- * шортлист, а `width`/`height`/`frame`/`view` — про пиксели. `frame` — мир →
- * стартовый кадр (пересчитывается только на resize), `view` — текущий
- * `Transform` (мир → кадр при любом масштабе). */
+/* Состояние вида живёт здесь, а не в `state`: `state` — про фильтры, выбор и
+ * шортлист. `globe` — три степени свободы шара (долгота, широта, зум);
+ * `view` — производный проектор текущего кадра из `globe.ts`. */
 const mapEl = $("map");
+const globeEl = $("globe");
+const basemapEl = $("basemap");
 let width = 0;
 let height = 0;
-let frame = null;
+let dpr = 1;
 let view = null;
-let camera = null;
+let globeMesh = null;
 let scene = null;
 /** Индекс города под клавиатурным фокусом в списке «по числу вакансий». -1 — нет. */
 let focusIndex = -1;
-/** Точка нажатия: по ней отличаем клик от панорамы. */
+/** Точка нажатия: по ней отличаем клик от вращения. */
 let press = null;
+
+const globe = { lon: 0, lat: 0, zoom: 1 };
+const inertia = { lon: 0, lat: 0, active: false };
+let fly = null;
+let rafId = 0;
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Экранные координаты мира при текущем масштабе: `world * k + (tx, ty)`. */
+/** Производный вид: вызывается после каждого изменения углов/зума/размера. */
+function syncView() {
+  if (!(width > 0) || !(height > 0)) {
+    view = null;
+    return;
+  }
+  view = createGlobeView(globe, { w: width, h: height });
+  state.camera = { x: view.cx, y: view.cy, scale: view.zoom };
+  if (globeEl) {
+    globeEl.dataset.lon = globe.lon.toFixed(3);
+    globeEl.dataset.lat = globe.lat.toFixed(3);
+    globeEl.dataset.zoom = globe.zoom.toFixed(4);
+  }
+}
+
+/** Экранные координаты точки на глобусе. Задняя полусфера тоже даёт [x, y],
+ *  поэтому видимость проверяют отдельным `depthOf` (см. draw-функции). */
 function screenOf(lon, lat) {
-  if (!frame || !view) return [0, 0];
-  const [wx, wy] = frame.world(lon, lat);
-  return view.apply([wx, wy]);
+  if (!view) return [0, 0];
+  const point = view.project(lon, lat);
+  return [point.x, point.y];
+}
+
+function depthOf(lon, lat) {
+  return view ? view.project(lon, lat).depth : -1;
 }
 
 /** Координаты кадра под курсором: SVG-система, а не клиентская. */
@@ -212,18 +247,15 @@ function localPoint(event) {
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 }
 
-/* ---------- камера ---------- */
+/* ---------- вид глобуса: перелёт, инерция, жесты ---------- */
 
-/* Камера — своя, `src/lib/camera.ts`: колесо, панорама, пинч, перелёт и
- * ограничения. Раньше это давал `d3-zoom` ценой 19 КБ gz на критическом пути;
- * контракт тот же — состояние камеры держит `view` (см. `applyTransform`), а
- * `state.camera` — производное зеркало для кода, который читает масштаб. */
-
-/** Нижняя граница масштаба: кадр «весь мир», а не планета в точке. */
-function minScale() {
-  const meta = state.meta;
-  if (!meta) return 0.15;
-  return Math.max(0.15, Math.min(width / meta.width, height / meta.height) * 0.9);
+function defaultCenter() {
+  const focus = state.meta?.focus;
+  if (!focus) return { lon: 98, lat: 60 };
+  return {
+    lon: normalizeLon((focus.lonMin + focus.lonMax) / 2),
+    lat: clampLat((focus.latMin + focus.latMax) / 2),
+  };
 }
 
 /** Группа сцены: `g` с id и/или классом, добавленная в родителя. */
@@ -263,88 +295,67 @@ function ensureScene() {
   return scene;
 }
 
-function ensureZoom() {
-  if (camera || !state.meta) return;
-  camera = createCamera({
-    element: mapEl,
-    extent: () => [
-      [0, 0],
-      [width, height],
-    ],
-    scaleExtent: () => [minScale(), MAX_ZOOM],
-    // Мир целиком: камера не уезжает в пустоту за подложкой.
-    translateExtent: () => [
-      [0, 0],
-      [state.meta.width, state.meta.height],
-    ],
-    onStart: () => setPanning(true),
-    onZoom: (next) => applyTransform(next),
-    onEnd: () => setPanning(false),
-  });
-  // Двойной клик приближает к курсору (как раньше), а не к центру кадра.
-  mapEl.addEventListener("dblclick", (event) => {
-    const point = localPoint(event);
-    zoomAt(2.2, point.x, point.y);
-  });
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 }
 
-/** Камера переехала: подложка и марки должны ехать одним кадром. */
-function applyTransform(next) {
-  view = next;
-  state.camera = {
-    scale: next.k,
-    x: (width / 2 - next.x) / next.k,
-    y: (height / 2 - next.y) / next.k,
+/** Остановить перелёт/инерцию, если начинается новый жест. */
+function stopMotion() {
+  fly = null;
+  inertia.active = false;
+}
+
+/** Перелёт к виду `{lon, lat, zoom}`: долгота по кратчайшей дуге, зум
+ *  геометрически (иначе середина пути уезжает в невидимый масштаб). */
+function flyTo(target, animate = true, duration = 460, done = null) {
+  inertia.active = false;
+  const to = {
+    lon: normalizeLon(target.lon),
+    lat: clampLat(target.lat),
+    zoom: clampZoom(target.zoom),
   };
-  positionBasemap(next);
-  // Первый кадр — синхронно: гейт рендера ждёт `data-rendered`, а rAF в
-  // headless-Chrome может не дожить до конца виртуального времени. Следующие
-  // кадры идут через rAF, иначе зум перерисовывал бы карту по десять раз на кадр.
-  if (!document.documentElement.dataset.rendered) draw();
-  else requestDraw();
-}
-
-/** Перелёт к трансформации: с анимацией — если не просят её убрать. */
-function moveToTarget(target, animate) {
-  if (!camera) return;
-  if (animate && !reducedMotion()) {
-    // Финальный кадр после перелёта: камера двигается по ходу, но последний
-    // кадр может опередить отрисовку — тогда карта остаётся «старой» (видно
-    // по скрытым городам после возврата в «Всю Россию»).
-    flying = true;
-    camera.fly(target, 460, () => {
-      flying = false;
-      requestDraw();
-    });
+  if (!animate || reducedMotion()) {
+    fly = null;
+    globe.lon = to.lon;
+    globe.lat = to.lat;
+    globe.zoom = to.zoom;
+    syncView();
+    requestDraw();
+    done?.();
     return;
   }
-  camera.apply(target);
+  fly = {
+    from: { lon: globe.lon, lat: globe.lat, zoom: globe.zoom },
+    to,
+    start: performance.now(),
+    duration: Math.max(1, duration),
+    done,
+  };
+  requestDraw();
 }
 
-/* Стартовый кадр — окно фокуса из меты (Россия): мировая подложка сама по
- * себе оставила бы точки кучкой в углу. */
+/* Стартовый кадр — весь глобус, центрированный на России (фокус из меты). */
 function fitMap(animate) {
   if (!state.meta || !(width > 0)) return;
-  const target = frame ?? projectFrame(state.meta, { w: width, h: height });
-  moveToTarget(transform(target.k, target.tx, target.ty), animate);
+  const center = defaultCenter();
+  flyTo({ lon: center.lon, lat: center.lat, zoom: 1 }, animate, 460);
 }
 
-/** Центр мира и масштаб: `{ x, y, scale }` в мировых координатах. */
-function moveTo(target, animate) {
-  if (!camera) return;
-  const k = Math.max(minScale(), Math.min(MAX_ZOOM, target.scale));
-  moveToTarget(transform(k, width / 2 - target.x * k, height / 2 - target.y * k), animate);
-}
-
-/* Зум вокруг точки кадра: мир под курсором остаётся под курсором. */
-function zoomAt(factor, px = width / 2, py = height / 2) {
-  if (!camera || !view) return;
-  const k = Math.max(minScale(), Math.min(MAX_ZOOM, view.k * factor));
-  const ratio = k / view.k;
-  moveToTarget(
-    transform(k, px - (px - view.x) * ratio, py - (py - view.y) * ratio),
-    false,
-  );
+/** Зум вокруг точки: на глобусе «вокруг курсора» значит повернуть центр к
+ *  этой точке и приблизиться — так же работает двойной клик и клик по
+ *  кластеру. Без координат (кнопки, клавиши) масштабируем текущий центр. */
+function zoomAt(factor, px = null, py = null) {
+  if (!state.meta) return;
+  let targetLon = globe.lon;
+  let targetLat = globe.lat;
+  if (px != null && py != null && view) {
+    const hit = view.unproject(px, py);
+    if (hit) {
+      targetLon = hit.lon;
+      targetLat = hit.lat;
+    }
+  }
+  flyTo({ lon: targetLon, lat: targetLat, zoom: globe.zoom * factor }, true, 320);
 }
 
 /** Выйти из города: снять фильтр, вернуть кадр «Вся Россия», обновить адрес.
@@ -365,28 +376,147 @@ function exitCity(animate = true, push = true) {
 
 function zoomToCity(name, animate = true) {
   const city = state.cities.find((item) => item[0] === name);
-  if (!city || !frame) return;
+  if (!city) return;
   const index = state.cities.indexOf(city);
+  const lat = Number(city[1]);
+  const lng = Number(city[2]);
   const points = state.filtered.filter((point) => point.city === index);
-  // Кадр — по ядру облака (2–98 % по осям), а не по всему bbox: одна
+  // Кадр — по ядру облака (2–98 % по осям касательной плоскости): одна
   // дальняя геокодировка (92 км от центра Москвы) растягивала bbox вшестеро
   // и оставляла город крошкой в пустом экране. Выбросы по-прежнему рисуются
-  // и достижимы панорамой.
-  const box = coreBounds(points.map((point) => [point.world.x, point.world.y]));
-
-  if (!box) {
-    const point = frame.world(city[2], city[1]);
-    moveTo({ x: point[0], y: point[1], scale: Math.max(state.camera.scale, 40) }, animate);
-    return;
-  }
-
-  const spanX = Math.max(box.x1 - box.x0, 0.25);
-  const spanY = Math.max(box.y1 - box.y0, 0.25);
-  const scale = Math.max(
-    9,
-    Math.min(MAX_ZOOM, Math.min(width / (spanX * 1.35), height / (spanY * 1.35)))
+  // и достижимы вращением и зумом.
+  const fitted = fitZoomForPoints(
+    lng,
+    lat,
+    points.map((point) => [point.lng, point.lat]),
+    { w: width, h: height },
   );
-  moveTo({ x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, scale }, animate);
+  const zoom = fitted == null ? Math.max(globe.zoom, 40) : Math.max(CITY_ZOOM_FLOOR, fitted);
+  flyTo({ lon: lng, lat, zoom }, animate, 460);
+}
+
+/* Жесты глобуса: один палец вращает шар с инерцией, два — пинч-зум, колесо
+ * масштабирует; `lon`/`lat` ограничены (±85° широты), зум — в `globe.ts`. */
+function ensureGlobeControls() {
+  if (mapEl.dataset.globeBound === "1") return;
+  mapEl.dataset.globeBound = "1";
+  const pointers = new Map();
+  let gesture = null;
+  let lastMove = 0;
+  let activePointer = null;
+
+  const beginGesture = () => {
+    const points = [...pointers.values()];
+    if (points.length === 1) {
+      gesture = {
+        kind: "pan",
+        lon: globe.lon,
+        lat: globe.lat,
+        from: points[0],
+        last: points[0],
+        lastT: performance.now(),
+      };
+    } else if (points.length >= 2) {
+      const [a, b] = points;
+      gesture = {
+        kind: "pinch",
+        zoom: globe.zoom,
+        dist: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1,
+      };
+    } else gesture = null;
+  };
+
+  mapEl.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (!pointers.size) {
+      stopMotion();
+      setPanning(true);
+      hideTip();
+    }
+    pointers.set(event.pointerId, [localPoint(event).x, localPoint(event).y]);
+    activePointer = event.pointerId;
+    press = { x: event.clientX, y: event.clientY, k: view?.k ?? 1 };
+    beginGesture();
+  });
+
+  window.addEventListener("pointermove", (event) => {
+    if (!pointers.has(event.pointerId)) return;
+    const local = localPoint(event);
+    pointers.set(event.pointerId, [local.x, local.y]);
+    if (!gesture) beginGesture();
+    if (!gesture) return;
+    if (gesture.kind === "pan" && pointers.size === 1) {
+      const point = pointers.get(event.pointerId);
+      const k = view ? degreesPerPixel(view) : 0.05;
+      const dLon = -(point[0] - gesture.from[0]) * k;
+      const dLat = (point[1] - gesture.from[1]) * k;
+      globe.lon = normalizeLon(gesture.lon + dLon);
+      globe.lat = clampLat(gesture.lat + dLat);
+      const now = performance.now();
+      const dt = Math.max(1, now - gesture.lastT);
+      inertia.lon = (-(point[0] - gesture.last[0]) * k) * (16 / dt);
+      inertia.lat = ((point[1] - gesture.last[1]) * k) * (16 / dt);
+      gesture.last = point;
+      gesture.lastT = now;
+      lastMove = now;
+      syncView();
+      requestDraw();
+      return;
+    }
+    if (pointers.size >= 2) {
+      if (gesture.kind !== "pinch") beginGesture();
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+      globe.zoom = clampZoom(gesture.zoom * (dist / gesture.dist));
+      syncView();
+      requestDraw();
+    }
+  });
+
+  const endPointer = (event) => {
+    if (!pointers.delete(event.pointerId)) return;
+    if (activePointer === event.pointerId) activePointer = null;
+    if (!pointers.size) {
+      const wasPan = gesture?.kind === "pan";
+      gesture = null;
+      setPanning(false);
+      const fresh = performance.now() - lastMove < 80;
+      if (!wasPan || reducedMotion() || !fresh || Math.hypot(inertia.lon, inertia.lat) < 0.02) {
+        inertia.active = false;
+        inertia.lon = 0;
+        inertia.lat = 0;
+      } else {
+        inertia.active = true;
+        requestDraw();
+      }
+      return;
+    }
+    beginGesture();
+  };
+  window.addEventListener("pointerup", endPointer);
+  window.addEventListener("pointercancel", endPointer);
+
+  mapEl.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode ? 400 : 1;
+      const dy = event.deltaY * unit;
+      if (!dy) return;
+      stopMotion();
+      globe.zoom = clampZoom(globe.zoom * Math.exp(-dy * 18e-4));
+      syncView();
+      requestDraw();
+    },
+    { passive: false },
+  );
+
+  // Двойной клик приближает к точке: сначала смотрим, куда попал курсор.
+  mapEl.addEventListener("dblclick", (event) => {
+    const point = localPoint(event);
+    const hit = view?.unproject(point.x, point.y);
+    if (hit) flyTo({ lon: hit.lon, lat: hit.lat, zoom: globe.zoom * 2.2 }, true, 320);
+  });
 }
 
 /* ---------- загрузка ---------- */
@@ -395,8 +525,8 @@ async function boot() {
   try {
     // Критический путь — только то, что видно на первом кадре: проекция,
     // строки снимка и счётчики. Навыки поиска (17,7 КБ gz), контакты компаний
-    // (7,7 КБ) и подложка (41 КБ) приезжают следом: ни марки, ни легенду они
-    // не меняют, а держали карту на надписи «загружаем» вместе с данными.
+    // (7,7 КБ) и гекс-сетка суши (7 КБ) приезжают следом: океан и сетка
+    // рисуются сразу, ни марки, ни легенду эти файлы не меняют.
     //
     // `map-meta`, `stats` и `dynamics` вшиты в HTML сборкой (`#map-bootstrap`):
     // 1,4 КБ gz инлайна дешевле трёх запросов, каждый из которых стоит
@@ -442,40 +572,30 @@ async function boot() {
     state.stats = stats;
     state.dynamics = dynamics;
     state.cities = data.cities;
-    // Мировые координаты точки не зависят от размера кадра: `projectFrame` с
-    // любым кадром даёт один и тот же `world()` (проекция ровно как в
-    // `scripts/build_basemap.py`). Это единственное место, где проекция
-    // считается один раз на точку, — дальше только умножение на зум.
-    const world = projectFrame(meta, { w: 1, h: 1 }).world;
     // `prepared` — поисковый индекс вакансии, собранный один раз: скоринг идёт
     // на каждый keystroke и не должен стеммить поля заново. Собирается лениво:
     // если поднялся wasm-движок, индекс ему не нужен и загрузка не тратит 60 мс.
     // Навыки из карточки приходят позже (`loadSkills`): их не видно ни в
     // списке, ни на карточке, но поиск по ним идёт («airflow», «dbt», «jira»).
-    state.points = data.vacancies.map((row) => {
-      const [worldX, worldY] = world(row[4], row[3]);
-      const point = {
-        id: row[0],
-        name: row[1],
-        city: row[2],
-        lat: row[3],
-        lng: row[4],
-        company: row[5],
-        from: row[6],
-        to: row[7],
-        mid: row[8],
-        grade: row[9],
-        cur: row[15],
-        role: row[13],
-        exp: row[14],
-        workplace: row[10],
-        url: row[11],
-        published: row[12],
-        skills: [],
-        world: { x: worldX, y: worldY },
-      };
-      return point;
-    });
+    state.points = data.vacancies.map((row) => ({
+      id: row[0],
+      name: row[1],
+      city: row[2],
+      lat: row[3],
+      lng: row[4],
+      company: row[5],
+      from: row[6],
+      to: row[7],
+      mid: row[8],
+      grade: row[9],
+      cur: row[15],
+      role: row[13],
+      exp: row[14],
+      workplace: row[10],
+      url: row[11],
+      published: row[12],
+      skills: [],
+    }));
     state.experienceMeta = data.experience;
     state.roleNames = data.roles;
     state.grades = data.grades;
@@ -486,12 +606,15 @@ async function boot() {
     renderSlices();
     ensureScene();
     resize();
-    ensureZoom();
+    ensureGlobeControls();
     // Слой приходит из адреса (`?layer=links`) или из разметки; дальше он
     // живёт атрибутом, а описание и легенда обязаны совпадать.
     setLayer(new URLSearchParams(location.search).get("layer") || mapEl.dataset.layer, false);
     applyFilters();
     fitMap(false);
+    // Первый кадр — синхронно: гейт рендера ждёт `data-rendered`, а rAF в
+    // headless-Chrome может не дожить до конца виртуального времени.
+    if (!document.documentElement.dataset.rendered) draw();
     $("status").hidden = true;
     // Готовность объявляет `draw()` атрибутом `data-rendered` на <html> — это
     // тот же контракт, что читает внешний гейт рендера. Ниже — всё, без чего
@@ -503,11 +626,9 @@ async function boot() {
     buildCitySelect();
     restoreFromUrl();
     openFromHash();
-    // Подложка — первая в очереди после кадра, и она не блокирует остальное:
-    // контур страны, навыки и движок поиска друг от друга не зависят. Раньше
-    // навыки ждали, пока подложка доедет и распарсится в DOM, а движок ждал
-    // навыки — 190 КБ по очереди там, где хватало одной полосы.
-    paintBasemap();
+    // Гекс-сетка суши — первая в очереди после кадра и не блокирует остальное:
+    // берега, навыки и движок поиска друг от друга не зависят.
+    loadGlobeLand();
     loadSkills().then(loadEngine);
     loadContacts();
     loadNeo4jMini();
@@ -606,34 +727,18 @@ function loadEngine() {
     .catch((error) => console.warn("движок поиска не поднялся:", error));
 }
 
-/** Подложка — не на критическом пути: марки городов рисуются и без берега. */
-function paintBasemap() {
-  return fetch(asset("basemap.svg"))
-    .then((response) => (response.ok ? response.text() : Promise.reject(new Error("basemap"))))
-    .then((markup) => {
-      const layer = $("basemap");
-      layer.innerHTML = markup;
-      const svg = layer.querySelector("svg");
-      if (svg) {
-        svg.setAttribute("width", String(state.meta.width));
-        svg.setAttribute("height", String(state.meta.height));
-      }
-      // Камера уже стоит там, куда её поставил первый кадр: подложка обязана
-      // встать под те же марки, а не под начало координат.
-      if (view) positionBasemap(view);
-      layer.dataset.painted = "1";
+/** Гекс-сетка суши — не на критическом пути: океан, сетка и марки городов
+ *  рисуются и без берегов; берега догоняют вторым кадром. */
+function loadGlobeLand() {
+  return fetch(asset("globe-land.json"))
+    .then((response) => (response.ok ? response.json() : Promise.reject(new Error("globe-land"))))
+    .then((payload: GlobeLandPayload) => inflateGlobeLand(payload))
+    .then((land) => {
+      globeMesh = buildGlobeMesh(land);
+      if (basemapEl) basemapEl.dataset.painted = "1";
+      requestDraw();
     })
-    .catch((error) => console.warn("подложка не приехала:", error));
-}
-
-/* Подложка остаётся вектором: браузер растеризует её под текущий зум,
- * поэтому на любом приближении нет мыла. Марки над ней рисует `draw()`. */
-function positionBasemap(transform) {
-  const layer = $("basemap").firstElementChild;
-  if (!layer) return;
-  layer.style.transform = `translate(${transform.x}px, ${transform.y}px) scale(${transform.k})`;
-  // на городском зуме границы регионов только мешают: приглушаем их
-  layer.style.opacity = String(Math.max(0.2, Math.min(1, 1 - (transform.k - 6) / 34)));
+    .catch((error) => console.warn("гекс-сетка глобуса не приехала:", error));
 }
 
 /* ---------- состояние ---------- */
@@ -1252,17 +1357,14 @@ function renderList() {
 
 /* ---------- подсказка на карте и связка со списком ---------- */
 
-// Жест панорамы идёт без подсказки: иначе она «прилипает» к пальцу.
+// Жест вращения идёт без подсказки: иначе она «прилипает» к пальцу.
 let isPanning = false;
 let hoverKey = "";
-/** Камера летит: подписи и кольца не пересчитываются по пути. */
-let flying = false;
 let hotCard = null;
 
-/** Панорама началась/кончилась: подложке нужен `will-change` только на жест. */
+/** Вращение началось/кончилось: подсказка и курсор не висят на летящем шаре. */
 function setPanning(on) {
   isPanning = on;
-  $("basemap").classList.toggle("panning", on);
   if (on) hideTip();
 }
 
@@ -1356,6 +1458,10 @@ function showTip(marker, px, py) {
 }
 
 function showPointTip(point) {
+  if (depthOf(point.lng, point.lat) <= 0.01) {
+    hideTip();
+    return;
+  }
   fillTip(
     point.name,
     `${point.company || "—"} · ${placeName(state.cities[point.city][0])}`,
@@ -1407,31 +1513,67 @@ function clearCardHover(point) {
 
 /* ---------- отрисовка ---------- */
 
-let frameId = 0;
+/* Один rAF-поток на всё: перелёт, инерция и обычные обновления. Кадр
+ * рисуется только когда есть изменения; при простое цикл спит. */
 function requestDraw() {
-  if (frameId) return;
-  frameId = requestAnimationFrame(() => {
-    frameId = 0;
-    draw();
-  });
+  if (rafId) return;
+  rafId = requestAnimationFrame(frameStep);
 }
 
-/* Кадр — это не только размер холста: с него считаются порог hexbin, раскладка
- * подписей, врезка и кадр зума. Поэтому resize пересобирает `frame` и заново
- * зажимает текущий вид в новый прямоугольник, а не только меняет width/height. */
+function frameStep(now) {
+  rafId = 0;
+  let keep = false;
+  if (fly) {
+    const t = Math.min(1, (now - fly.start) / Math.max(1, fly.duration));
+    const e = easeInOutCubic(t);
+    globe.lon = normalizeLon(fly.from.lon + lonDelta(fly.from.lon, fly.to.lon) * e);
+    globe.lat = clampLat(fly.from.lat + (fly.to.lat - fly.from.lat) * e);
+    globe.zoom = fly.from.zoom * (fly.to.zoom / fly.from.zoom) ** e;
+    if (t < 1) keep = true;
+    else {
+      const finished = fly;
+      fly = null;
+      globe.lon = finished.to.lon;
+      globe.lat = finished.to.lat;
+      globe.zoom = finished.to.zoom;
+      syncView();
+      draw();
+      finished.done?.();
+      if (fly || inertia.active) requestDraw();
+      return;
+    }
+  } else if (inertia.active) {
+    globe.lon = normalizeLon(globe.lon + inertia.lon);
+    globe.lat = clampLat(globe.lat + inertia.lat);
+    inertia.lon *= 0.94;
+    inertia.lat *= 0.94;
+    if (Math.abs(inertia.lon) < 0.002 && Math.abs(inertia.lat) < 0.002) {
+      inertia.active = false;
+      inertia.lon = 0;
+      inertia.lat = 0;
+    } else keep = true;
+  }
+  syncView();
+  draw();
+  if (keep) requestDraw();
+}
+
+/* Размер кадра: ШИРИНА/ВЫСОТА холста и DPR буфера. Сфера центрируется в
+ * кадре, поэтому при resize достаточно пересчитать `view` и буфер canvas. */
 function resize() {
   const rect = $("map-area").getBoundingClientRect();
   if (!rect.width || !rect.height) return;
   width = rect.width;
   height = rect.height;
-  if (state.meta) frame = projectFrame(state.meta, { w: width, h: height });
-  if (camera) {
-    if (view) camera.apply(view);
-    // Первый измеренный кадр может прийти позже `boot` (на узком экране
-    // `.map-area` получает высоту после раскладки): без этого `view` остался бы
-    // null и карта молча не нарисовалась бы ни разу.
-    else fitMap(false);
+  dpr = Math.min(window.devicePixelRatio || 1, width < 720 ? 1.5 : 2);
+  if (globeEl) {
+    const bufferWidth = Math.max(1, Math.round(width * dpr));
+    const bufferHeight = Math.max(1, Math.round(height * dpr));
+    if (globeEl.width !== bufferWidth) globeEl.width = bufferWidth;
+    if (globeEl.height !== bufferHeight) globeEl.height = bufferHeight;
   }
+  if (state.meta && !view) fitMap(false);
+  else syncView();
   requestDraw();
 }
 
@@ -1496,7 +1638,9 @@ function aggregateCities() {
       // фильтром «senior» общая медиана города врёт про его же вилку.
       // Без фильтров результат совпадает с полем `city[4]` (10 городов из 81).
       const median = salaryStats(bucket.salaries)?.median ?? null;
-      const [x, y] = screenOf(city[2], city[1]);
+      const point = view
+        ? view.project(Number(city[2]), Number(city[1]))
+        : { x: 0, y: 0, depth: -1 };
       return {
         index: bucket.index,
         name: city[0],
@@ -1505,16 +1649,19 @@ function aggregateCities() {
         count: bucket.count,
         median,
         medianAll: city[4],
-        screen: { x, y },
+        screen: { x: point.x, y: point.y },
+        depth: point.depth,
+        visible: point.depth > 0.02,
       };
     })
     .sort((a, b) => a.count - b.count);
 }
 
-/** Города в порядке «крупный вперёд» — для подписей, колец и клавиатуры. */
+/** Города в порядке «крупный вперёд» — для подписей, колец и клавиатуры.
+ *  Задняя полусфера глобуса в обход не попадает: там нечего подписывать. */
 function cityOrder(cities = aggregateCities()) {
   return cities
-    .slice()
+    .filter((city) => city.visible !== false)
     .sort((a, b) => b.count - a.count || placeName(a.name).localeCompare(placeName(b.name), LANG));
 }
 
@@ -1772,7 +1919,11 @@ function drawVacancies(showCities) {
     // Выбранная вакансия рисуется ниже отдельной маркой: она — ответ на клик,
     // и раскладка обязана оставить ей место, а не влить в кружок.
     if (point === state.selected) continue;
-    const [x, y] = screenOf(point.lng, point.lat);
+    if (!view) continue;
+    const projected = view.project(point.lng, point.lat);
+    if (projected.depth <= 0.02) continue;
+    const x = projected.x;
+    const y = projected.y;
     if (!visible(x, y)) continue;
     const key = `p:${point.id}`;
     candidates.push({ key, x, y });
@@ -1780,9 +1931,10 @@ function drawVacancies(showCities) {
   }
 
   const obstacles = [];
-  if (state.selected) {
-    const [x, y] = screenOf(state.selected.lng, state.selected.lat);
-    obstacles.push({ x, y, r: 7 });
+  const selectedProjected =
+    state.selected && view ? view.project(state.selected.lng, state.selected.lat) : null;
+  if (selectedProjected && selectedProjected.depth > 0.02) {
+    obstacles.push({ x: selectedProjected.x, y: selectedProjected.y, r: 7 });
   }
 
   const markers = layoutMarkers(candidates, { obstacles }).map((group) => {
@@ -1801,10 +1953,16 @@ function drawVacancies(showCities) {
   });
 
   // Выбранная вакансия рисуется последней и поверх кластера: она — ответ на клик.
-  if (state.selected) {
+  if (state.selected && selectedProjected && selectedProjected.depth > 0.02) {
     const point = state.selected;
-    const [x, y] = screenOf(point.lng, point.lat);
-    markers.push({ key: `s:${point.id}`, x, y, r: 7, point, active: true });
+    markers.push({
+      key: `s:${point.id}`,
+      x: selectedProjected.x,
+      y: selectedProjected.y,
+      r: 7,
+      point,
+      active: true,
+    });
   }
 
   join(
@@ -1918,9 +2076,9 @@ function moveTip(event) {
 /* ---------- кольца километров на городском зуме ---------- */
 
 /** Пикселей в километре на широте `lat`: 0.0089932° меридиана — это 1 км. */
-function pixelsPerKm(lat) {
-  const [x0, y0] = screenOf(0, lat);
-  const [x1, y1] = screenOf(0, lat + 0.0089932);
+function pixelsPerKm(lat, lng) {
+  const [x0, y0] = screenOf(lng, lat);
+  const [x1, y1] = screenOf(lng, lat + 0.0089932);
   return Math.hypot(x1 - x0, y1 - y0);
 }
 
@@ -1939,8 +2097,12 @@ function drawDistanceRings(showCities) {
   // мог уехать на десятки километров — тогда «5 км» на подписи врали бы.
   const lat = state.cities[index][1];
   const lng = state.cities[index][2];
+  if (depthOf(lng, lat) <= 0.02) {
+    group.replaceChildren();
+    return;
+  }
   const [cx, cy] = screenOf(lng, lat);
-  const perKm = pixelsPerKm(lat);
+  const perKm = pixelsPerKm(lat, lng);
 
   const rings = [5, 15]
     .map((km) => ({ km, r: km * perKm }))
@@ -2105,7 +2267,7 @@ function drawLinks() {
     lat: Number(row[1]),
     lng: Number(row[2]),
   }));
-  const layer = buildLinkLayer({
+  let layer = buildLinkLayer({
     payload: linkPayload,
     spatial: spatialPayload,
     points: state.points,
@@ -2117,6 +2279,26 @@ function drawLinks() {
     viewport: [0, 0, width, height],
     project: screenOf,
   });
+  // Ребро с концом на обратной стороне шара не рисуем: иначе линия шла бы по
+  // диску от видимого города в пустоту.
+  const endsVisible = (edge) => {
+    if (layer.mode === "city") {
+      const ca = state.cities[edge.a];
+      const cb = state.cities[edge.b];
+      return (
+        ca &&
+        cb &&
+        depthOf(Number(ca[2]), Number(ca[1])) > 0.02 &&
+        depthOf(Number(cb[2]), Number(cb[1])) > 0.02
+      );
+    }
+    const pa = byId.get(edge.a);
+    const pb = byId.get(edge.b);
+    return Boolean(
+      pa && pb && depthOf(pa.lng, pa.lat) > 0.02 && depthOf(pb.lng, pb.lat) > 0.02,
+    );
+  };
+  layer = { ...layer, edges: layer.edges.filter(endsVisible) };
   state.linkLayer = layer;
   style(scene.links, "opacity", layer.mode === "selected" ? 0.95 : null);
   const hoverIds =
@@ -2199,17 +2381,24 @@ function drawLinks() {
 /* ---------- кадр ---------- */
 
 function draw() {
-  if (!state.meta || !frame || !view) return;
+  if (!state.meta || !(width > 0) || !(height > 0)) return;
+  syncView();
+  if (!view) return;
+  if (globeEl) drawGlobe(globeEl, view, globeMesh, dpr);
 
-  const cities = aggregateCities();
+  const cities = aggregateCities().filter((city) => city.visible);
   const named = namedCities(cities);
   const showCities = view.k < CITY_ZOOM;
   // Гексагоны — агрегат «где ищут» на кадре страны. На городском зуме те же
   // вакансии уже стоят точками и кружками с числом: сетка под ними дублировала
-  // бы одни и те же марки сплошным пятном.
+  // бы одни и те же марки сплошным пятном. Точки задней полусферы не в счёт:
+  // у них нет экранного места на этом кадре.
+  const visiblePoints = state.filtered.filter(
+    (point) => view.project(point.lng, point.lat).depth > 0.02,
+  );
   const bins = showCities
     ? hexbins(
-        state.filtered.map((point) => screenOf(point.lng, point.lat)),
+        visiblePoints.map((point) => screenOf(point.lng, point.lat)),
         width <= NARROW_WIDTH ? HEX_SIDE_NARROW : HEX_SIDE
       )
     : [];
@@ -2323,6 +2512,7 @@ function nearestCity(px, py, limit = 22) {
   let best = null;
   let bestDistance = Infinity;
   for (const city of aggregateCities()) {
+    if (!city.visible) continue;
     const distance = Math.hypot(px - city.screen.x, py - city.screen.y);
     const reach = Math.max(limit, radius(city.count) + 4);
     if (distance > reach || distance >= bestDistance) continue;
@@ -2582,7 +2772,7 @@ function select(point, recenter) {
   renderMiniGraph(point);
 
   if (recenter) {
-    moveTo({ x: point.world.x, y: point.world.y, scale: Math.max(state.camera.scale, 40) }, true);
+    flyTo({ lon: point.lng, lat: point.lat, zoom: Math.max(globe.zoom, 40) }, true, 460);
   }
   history.replaceState(null, "", `#v=${point.id}`);
   renderList();
@@ -3146,13 +3336,17 @@ function bindUi() {
     }
   });
 
-  /* Жесты карты — колесо, пинч, панорама — живут в камере (см.
-     `ensureZoom`). Здесь только то, чего камера не делает: нажатие
-     запоминается, чтобы отличить клик от конца панорамы, а клик по пустому
-     месту снимает выбор вакансии. */
-  mapEl.addEventListener("pointerdown", (event) => {
-    press = { x: event.clientX, y: event.clientY, k: view?.k ?? 0 };
+  // Тема меняет CSS-переменные (`--map-sea`, `--map-land`, ...): canvas-глобус
+  // их читает на каждом кадре, поэтому достаточно попросить перерисовку.
+  new MutationObserver(() => requestDraw()).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
   });
+
+  /* Жесты глобуса (вращение, пинч, колесо, перелёт) живут в
+     `ensureGlobeControls`. Здесь только клик: отличаем его от конца
+     вращения, снимаем выбор вакансии по пустому месту и попадаем в город
+     с запасом на палец. */
   mapEl.addEventListener("click", (event) => {
     if (gestureMoved(event)) return;
     if (state.selected) clearSelection();

@@ -149,22 +149,22 @@ class CriticalPath(unittest.TestCase):
         woff = sorted(p.name for p in (ROOT / "public").rglob("*.woff2"))
         self.assertEqual(woff, [], "в public/ снова лежат веб-шрифты")
 
-    def test_basemap_preload_yields_to_the_frame(self):
-        """Подложка грузится параллельно, но уступает полосу первому кадру.
+    def test_globe_land_grid_is_preloaded_at_low_priority(self):
+        """Гекс-сетка суши едет параллельно, но уступает полосу первому кадру.
 
-        Без `fetchpriority="low"` браузер тянет её наравне с данными — а это
-        28 КБ gz, которые нужны на 800 мс позже, чем снимок. Без preload
-        вовсе на Fast 3G после кадра проходило 1,8 с, пока контур страны не
-        начинал качаться. Замеры — в design-plans/2026-12-11-map-fast-start.md.
+        Без `fetchpriority="low"` браузер тянет её наравне с данными, а она
+        нужна кадру на 800 мс позже, чем снимок. Без preload вовсе берег
+        начинал качаться только после первого кадра — на Fast 3G это +1,8 с
+        до контура страны (см. `design-plans/2026-12-11-map-fast-start.md`).
         """
-        tag = re.search(r'<link rel="preload"[^>]*basemap\.svg[^>]*>', self.html)
+        tag = re.search(r'<link rel="preload"[^>]*globe-land\.json[^>]*>', self.html)
         self.assertIsNotNone(
-            tag, "нет preload подложки: разрыв между марками и контуром вернётся"
+            tag, "нет preload гекс-сетки глобуса: разрыв между марками и сушей вернётся"
         )
         self.assertIn(
             'fetchpriority="low"',
             tag.group(0),
-            "preload подложки перестал уступать первому кадру",
+            "preload гекс-сетки перестал уступать первому кадру",
         )
 
     def test_subchunks_are_preloaded(self):

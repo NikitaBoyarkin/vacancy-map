@@ -144,11 +144,12 @@ const jsonLd = [
               from “Moscow”.
             </li>
             <li>
-              <strong>The basemap.</strong> Two layers: world countries (Natural Earth 110m) and Russian
-              region borders on top. Both reprojected to Mercator, simplified and baked into one SVG.
-              The camera starts on Russia; the rest of the world opens with pan and zoom-out. At runtime
-              a CSS transform moves the ready layer — the browser rasterises the vector at the current
-              zoom, so there is no blur at any magnification.
+              <strong>The basemap.</strong> A 3D globe on Canvas 2D over a hexagonal land grid
+              (Natural Earth 110m, Russia highlighted): drag rotates the sphere with inertia,
+              wheel or pinch zooms, double-click moves to a point, and the camera starts centred
+              on Russia. No WebGL, no tiles and no external mapping library — the land grid is
+              packed into one zlib+base64 file and drawn with the same orthographic projection
+              as the markers.
             </li>
             <li>
               <strong>Two layers.</strong> A layer is the question the map answers right now, and the
@@ -337,11 +338,12 @@ const jsonLd = [
               «Москвы» точку в Лос-Анджелесе.
             </li>
             <li>
-              <strong>Подложка.</strong> Два слоя: страны мира (Natural Earth 110m) и границы регионов РФ
-              поверх них. Оба перепроецированы в Меркатор, упрощены и запечены в один SVG. Камера стартует
-              по России — остальной мир открывается панорамой и зум-аутом. Рантайм двигает готовый слой
-              CSS-трансформом — браузер растеризует вектор под текущий зум, поэтому мыла нет ни на каком
-              приближении.
+              <strong>Подложка.</strong> Трёхмерный глобус на Canvas 2D поверх гекс-сетки суши
+              (Natural Earth 110m, Россия выделена): перетаскивание вращает шар с инерцией, колесо и
+              пинч масштабируют, двойной клик переносит к точке, камера стартует центрированной на
+              России. Ни WebGL, ни тайлов, ни внешней картографической библиотеки — сетка суши
+              упакована в один zlib+base64 файл и рисуется той же ортографической проекцией, что и
+              марки.
             </li>
             <li>
               <strong>Два слоя.</strong> Слой — это вопрос, на который карта отвечает прямо сейчас, и

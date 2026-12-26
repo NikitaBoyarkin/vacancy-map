@@ -838,38 +838,18 @@ mark {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  pointer-events: none;
 }
 
-/* Подложка приезжает после первого кадра (см. `paintBasemap` в `map.ts`):
-   марки городов уже нарисованы, контур страны догоняет и проявляется, а не
-   появляется рывком. Пока SVG нет — `.basemap` пуст, и виден цвет моря.
-
-   Сама подложка — предрендеренный SVG, который двигается CSS-трансформом:
-   браузер растеризует вектор под текущий зум, поэтому на любом приближении
-   нет мыла, и это дешевле, чем перерисовывать геометрию в canvas. */
-.basemap svg {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform-origin: 0 0;
-  opacity: 0;
-  transition: opacity 260ms ease-out;
-}
-
-.basemap[data-painted] svg {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .basemap svg {
-    transition: none;
-  }
-}
-
-/* `will-change` живет только пока подложку реально тащат (палец на карте или
-   инерционный выбег); постоянный слой на весь SVG — лишняя память. */
-.basemap.panning svg {
-  will-change: transform;
+/* 3D-глобус: один canvas во весь кадр. Океан, гекс-суша, градусная сетка и
+   светотень рисуются в `src/scripts/globe-render.ts`; CSS-трансформа больше
+   нет — кадр пересчитывает проекцию и перерисовывает только при движении.
+   Размер буфера задаёт `map.ts` с учётом DPR (≤2 на десктопе, ≤1.5 на узком). */
+.globe-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 /* Холст на весь `.map-area`. В разметке нет `viewBox`, поэтому единица системы

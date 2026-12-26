@@ -168,7 +168,8 @@ def run_once(pw, url: str, profile: dict) -> dict:
                 fcp: Math.round((performance.getEntriesByName('first-contentful-paint')[0] || {}).startTime || 0),
                 error: document.documentElement.dataset.error || null,
                 cities: document.querySelectorAll('#cities [data-city]').length,
-                basemap: document.querySelector('#basemap svg') ? 1 : 0,
+                globe: document.querySelector('#globe') ? 1 : 0,
+                land: document.querySelector('#basemap')?.dataset.painted === '1' ? 1 : 0,
                 res,
             };
         }"""
