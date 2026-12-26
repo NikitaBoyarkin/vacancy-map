@@ -31,8 +31,12 @@ const ru = {
   "index.lead":
     "{count} {companies} с тремя и более вакансиями. Из {total} вакансий снимка hh.ru от {date}. Медиана — только по рублёвым вилкам, рядом стоит ",
   "index.lead.after": ".",
-  "index.links.roles": "Роли",
-  "index.links.changes": "Изменения",
+  "view.label": "Вид доски",
+  "view.table": "Таблица",
+  "view.cards": "Карточки",
+  "view.list": "Список",
+  "groups.tabs.label": "Разделы доски",
+  "tabs.all": "Все компании",
   "index.tools.group": "Группировка",
   "index.tools.sort": "Сортировка",
   "index.tools.search": "Поиск",
@@ -156,9 +160,12 @@ const ru = {
   "page.footer.about": "Метод и ограничения",
 
   // Общая таблица срезов на странице работодателя.
+  "table.company": "Компания",
   "table.vacancies": "Вакансий",
   "table.withSalary": "С вилкой",
   "table.median": "Медиана",
+  "table.coverage": "{withSalary} из {n}",
+  "table.industry": "Отрасль",
 
   // Внешний ориентир Levels.fyi.
   "bench.title": "Внешний ориентир: сколько платят там же",
@@ -196,8 +203,12 @@ const en: Record<keyof typeof ru, string> = {
   "index.lead":
     "{count} {companies} with three or more postings. Out of {total} postings in the hh.ru snapshot of {date}. The median covers ruble ranges only, and ",
   "index.lead.after": " next to it is the number of ranges it was computed over.",
-  "index.links.roles": "Roles",
-  "index.links.changes": "Changes",
+  "view.label": "Board view",
+  "view.table": "Table",
+  "view.cards": "Cards",
+  "view.list": "List",
+  "groups.tabs.label": "Board sections",
+  "tabs.all": "All companies",
   "index.tools.group": "Grouping",
   "index.tools.sort": "Sorting",
   "index.tools.search": "Search",
@@ -307,9 +318,12 @@ const en: Record<keyof typeof ru, string> = {
   "page.footer.eda": "Market analysis",
   "page.footer.about": "Method and limitations",
 
+  "table.company": "Company",
   "table.vacancies": "Jobs",
   "table.withSalary": "With a range",
   "table.median": "Median",
+  "table.coverage": "{withSalary} of {n}",
+  "table.industry": "Industry",
 
   "bench.title": "External benchmark: what the same place pays",
   "bench.note":

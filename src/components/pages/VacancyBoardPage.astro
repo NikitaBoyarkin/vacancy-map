@@ -35,7 +35,6 @@ import { collectionPage } from "../../lib/schema";
 import {
   closedVacancies,
   externalVacancies,
-  hasSnapshotPair,
   money,
   snapshotDate,
   stats,
@@ -109,7 +108,6 @@ const noSalary = [...items]
 const nonRub = items.filter((item) => item.currency && item.currency !== "RUR").length;
 
 const total = items.length;
-const hasPair = hasSnapshotPair();
 const archive = closedVacancies();
 const external = externalVacancies();
 
@@ -265,12 +263,6 @@ const jsonLd = collectionPage({
     <a class="page-back" href={href(lang, "")}>{t("link.toMap")}</a>
     <h1>{t("page.heading")}</h1>
     <p class="page-lead">{lead}</p>
-
-    <p class="company-links">
-      <a href={href(lang, "eda/")}>{t("link.marketAnalysis")}</a>
-      <a href={href(lang, "company/")}>{t("link.companies")}</a>
-      {hasPair && <a href={href(lang, "changes/")}>{t("link.changes")}</a>}
-    </p>
 
     <SectionTabs label={t("tabs.label")} items={TABS} sticky={false} wide>
       <div class="section-panel" id="board" data-tab-panel="board">

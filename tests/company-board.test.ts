@@ -12,16 +12,21 @@ import {
 } from "../src/data/industries";
 import type { CompanyEntry } from "../src/lib/aggregates";
 import {
+  DEFAULT_COMPANY_VIEW,
   boardCountLabel,
   companiesWord,
   companyBoard,
   companyGroups,
+  companyIndustryLabel,
   companySorts,
+  companyTableColumns,
+  companyViews,
   compareCompanies,
   describeCompanyGroup,
   filterCompanies,
   isCompanyGroup,
   isCompanySort,
+  isCompanyView,
   vacanciesWord,
 } from "../src/lib/company-board";
 
@@ -307,6 +312,53 @@ describe("подписи на английском", () => {
   test("буква группы — данные, переводить нечего", () => {
     expect(describeCompanyGroup(entry({ company: "Яндекс" }), "letter", "en").label).toBe("Я");
     expect(describeCompanyGroup(entry({ company: "Ozon" }), "letter", "en").label).toBe("O");
+  });
+});
+
+describe("вид доски работодателей", () => {
+  test("три кнопки в порядке чтения, дефолт — карточки", () => {
+    expect(DEFAULT_COMPANY_VIEW).toBe("cards");
+    expect(companyViews("ru")).toEqual([
+      { value: "table", label: "Таблица" },
+      { value: "cards", label: "Карточки" },
+      { value: "list", label: "Список" },
+    ]);
+    expect(companyViews("en").map((view) => view.label)).toEqual(["Table", "Cards", "List"]);
+    expect(companyViews("en").map((view) => view.value)).toEqual(
+      companyViews("ru").map((view) => view.value),
+    );
+  });
+
+  test("валидатор адреса принимает только три ключа", () => {
+    expect(["table", "cards", "list"].every(isCompanyView)).toBe(true);
+    expect(isCompanyView("grid")).toBe(false);
+    expect(isCompanyView("")).toBe(false);
+  });
+
+  test("колонки таблицы — по-русски и по-английски, в одном порядке", () => {
+    const ids = companyTableColumns("ru").map((column) => column.id);
+    expect(ids).toEqual(["company", "vacancies", "median", "coverage", "industry"]);
+    expect(companyTableColumns("ru").map((column) => column.label)).toEqual([
+      "Компания",
+      "Вакансий",
+      "Медиана",
+      "С вилкой",
+      "Отрасль",
+    ]);
+    expect(companyTableColumns("en").map((column) => column.id)).toEqual(ids);
+    expect(companyTableColumns("en").map((column) => column.label)).toEqual([
+      "Company",
+      "Jobs",
+      "Median",
+      "With a range",
+      "Industry",
+    ]);
+  });
+
+  test("подпись отрасли — из того же словаря полос", () => {
+    expect(companyIndustryLabel("ru", "finance")).toBe("Финансы и страхование");
+    expect(companyIndustryLabel("en", "it")).toBe("IT and internet");
+    expect(companyIndustryLabel("ru", "other")).toBe("Другое");
   });
 });
 

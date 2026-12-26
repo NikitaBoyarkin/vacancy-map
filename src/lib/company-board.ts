@@ -86,6 +86,44 @@ export function isCompanySort(value: string): value is CompanySortKey {
   return (SORT_KEYS as string[]).includes(value);
 }
 
+export type CompanyViewKey = "table" | "cards" | "list";
+
+/** Дефолт — серверные колонки карточек: без JS читатель видит тот же вид. */
+export const DEFAULT_COMPANY_VIEW: CompanyViewKey = "cards";
+
+/** Порядок кнопок переключателя — порядок чтения, а не алфавит. */
+const VIEW_ROWS: readonly { value: CompanyViewKey; key: CompanyKey }[] = [
+  { value: "table", key: "view.table" },
+  { value: "cards", key: "view.cards" },
+  { value: "list", key: "view.list" },
+];
+
+const VIEW_KEYS = VIEW_ROWS.map((row) => row.value);
+
+export function isCompanyView(value: string): value is CompanyViewKey {
+  return (VIEW_KEYS as string[]).includes(value);
+}
+
+/** «Таблица», «Карточки», «Список» — подписи кнопок на языке страницы. */
+export function companyViews(lang: Lang): { value: CompanyViewKey; label: string }[] {
+  const t = binder(lang, companyDict);
+  return VIEW_ROWS.map((row) => ({ value: row.value, label: t(row.key) }));
+}
+
+/** Заголовки таблицы доски работодателей. */
+const TABLE_COLUMNS: readonly { id: string; key: CompanyKey }[] = [
+  { id: "company", key: "table.company" },
+  { id: "vacancies", key: "table.vacancies" },
+  { id: "median", key: "table.median" },
+  { id: "coverage", key: "table.withSalary" },
+  { id: "industry", key: "table.industry" },
+];
+
+export function companyTableColumns(lang: Lang): { id: string; label: string }[] {
+  const t = binder(lang, companyDict);
+  return TABLE_COLUMNS.map((column) => ({ id: column.id, label: t(column.key) }));
+}
+
 /** Название компании без учёта регистра и «ё» — как в фильтре таблицы. */
 function byName(a: CompanyEntry, b: CompanyEntry): number {
   return a.company.localeCompare(b.company, "ru") || a.slug.localeCompare(b.slug);
@@ -170,6 +208,11 @@ const INDUSTRY_ORDER: readonly IndustryId[] = [
 /** Подпись полосы по её `id`: `band.median-100-150`. */
 function bandLabel(lang: Lang, id: string): string {
   return binder(lang, companyDict)(`band.${id}` as CompanyKey);
+}
+
+/** Подпись отрасли работодателя — тот же словарь, что у полос группировки. */
+export function companyIndustryLabel(lang: Lang, industry: IndustryId): string {
+  return bandLabel(lang, `industry-${industry}`);
 }
 
 export type GroupDescriptor = { id: string; label: string; order: number | string };

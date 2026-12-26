@@ -21,9 +21,6 @@ const ru = {
   "meta.archive": " Архив — {count} {unit} прошлых снимков.",
 
   "link.toMap": "К карте",
-  "link.marketAnalysis": "Аналитика рынка",
-  "link.companies": "Компании",
-  "link.changes": "Изменения",
 
   "page.heading": "Вакансии",
   // Лид отвечает только на «что это за страница». Числа архива и второго
@@ -129,9 +126,6 @@ const en: Record<keyof typeof ru, string> = {
   "meta.archive": " Archive — {count} {unit} from past snapshots.",
 
   "link.toMap": "To the map",
-  "link.marketAnalysis": "Market analysis",
-  "link.companies": "Companies",
-  "link.changes": "Changes",
 
   "page.heading": "Jobs",
   "page.lead":

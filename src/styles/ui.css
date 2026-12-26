@@ -537,6 +537,58 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Вид доски работодателей — три раскладки тех же карточек, как у `/vacancy/`.
+   Одна колонка на всю ширину панели, а не колонки `.board-cols`. */
+#company-board[data-view="table"] > *,
+#company-board[data-view="list"] > *,
+#company-board[data-view="cards"] > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.company-card-stack .company-card {
+  padding: var(--space-4);
+}
+
+/* В таблице и списке от карточки остаётся только название-ссылка: число,
+   медиана и покрытие переехали в свои ячейки / бейджи, а узел не клонируется. */
+.company-table-title .company-card,
+.vacancy-view-list .company-card {
+  display: inline;
+  min-width: 0;
+  padding: 0;
+  font-weight: 600;
+  background: none;
+  border: 0;
+}
+
+.company-table-title .company-card:hover,
+.vacancy-view-list .company-card:hover {
+  color: var(--text-accent);
+  box-shadow: none;
+}
+
+.company-table-title .company-card .company-card-top,
+.vacancy-view-list .company-card .company-card-top {
+  display: inline;
+}
+
+.company-table-title .company-card .company-n,
+.company-table-title .company-card .company-median,
+.company-table-title .company-card .company-cover,
+.company-table-title .company-card .company-cover-label,
+.vacancy-view-list .company-card .company-n,
+.vacancy-view-list .company-card .company-median,
+.vacancy-view-list .company-card .company-cover,
+.vacancy-view-list .company-card .company-cover-label {
+  display: none;
+}
+
+.company-table td:nth-child(3) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 /* --------------------------------------------------------- vacancy board --- */
 
 /* `/vacancy/` — доска на всю ширину, как `/company/`; `width` обязателен,

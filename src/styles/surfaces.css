@@ -210,8 +210,7 @@
   padding-inline: var(--page-gutter);
 }
 
-.page--wide h1,
-.page--wide .company-links {
+.page--wide h1 {
   max-width: 46rem;
 }
 
@@ -227,18 +226,6 @@
 
 .page-back:hover {
   color: var(--text-accent);
-}
-
-/* Перекрёстные ссылки под лидом. Три инлайн-`<a>` без зазора читаются как
-   одна фраза: замер в Chromium — 4px между соседями, «Аналитика рынкаКомпании
-   Изменения». `flex` + `gap` даёт зазор, `flex-wrap` — перенос на узком экране
-   вместо горизонтальной прокрутки. Пунктуационный разделитель не нужен:
-   подчёркивание у каждой ссылки уже отделяет её от соседней. */
-.page .company-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
-  margin-bottom: var(--space-6);
 }
 
 .page h1 {

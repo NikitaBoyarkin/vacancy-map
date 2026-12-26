@@ -26,14 +26,16 @@ import Base from "../../layouts/Base.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import { companyIndex } from "../../lib/aggregates";
 import {
+  DEFAULT_COMPANY_VIEW,
   boardCountLabel,
   companyBoard,
   companyGroups,
   companySorts,
+  companyViews,
 } from "../../lib/company-board";
 import { breadcrumbList, collectionPage } from "../../lib/schema";
 import { sectionCrumbs } from "../../lib/crumbs";
-import { hasSnapshotPair, money, snapshotDate } from "../../lib/site";
+import { money, snapshotDate } from "../../lib/site";
 import { canonicalUrl, href, type Lang } from "../../i18n/lang";
 import { binder, plural } from "../../i18n/t";
 import { chrome } from "../../i18n/dict/chrome";
@@ -52,7 +54,6 @@ const rows = entries.map((entry) => entry.data);
 
 const list = companyIndex(rows, 60);
 const snapshotLabel = snapshotDate(lang);
-const hasPair = hasSnapshotPair();
 
 // Дефолт доски: по числу вакансий, внутри полосы — от большего к меньшему.
 const DEFAULT_GROUP = "size";
@@ -100,11 +101,6 @@ const jsonLd = [
       }<b>n</b>{t("index.lead.after")}
     </p>
 
-    <p class="company-links">
-      <a href={href(lang, "role/")}>{t("index.links.roles")}</a>
-      {hasPair && <a href={href(lang, "changes/")}>{t("index.links.changes")}</a>}
-    </p>
-
     {/*
       Все инструменты доски — в правом верхнем углу, одной строкой, как на
       `/vacancy/`. Выбор работодателя: одно поле вместо сорока двух кнопок.
@@ -136,6 +132,23 @@ const jsonLd = [
             }
           </select>
         </label>
+        <div class="board-field">
+          <span id="company-view-label">{t("view.label")}</span>
+          <div class="view-switch" id="company-view" role="group" aria-labelledby="company-view-label">
+            {
+              companyViews(lang).map((view) => (
+                <button
+                  type="button"
+                  class="view-btn"
+                  data-view={view.value}
+                  aria-pressed={view.value === DEFAULT_COMPANY_VIEW}
+                >
+                  {view.label}
+                </button>
+              ))
+            }
+          </div>
+        </div>
         <label class="board-field">
           <span>{t("index.tools.group")}</span>
           <select id="company-group">
@@ -179,7 +192,12 @@ const jsonLd = [
       </div>
     </div>
 
-    <div class="board-cols" id="company-board">
+    <div
+      class="board-cols"
+      id="company-board"
+      data-lang={lang}
+      data-view={DEFAULT_COMPANY_VIEW}
+    >
       {
         groups.map((group) => (
           <section class="board-col" data-key={group.key}>
@@ -245,184 +263,8 @@ const jsonLd = [
 </Base>
 
 <script>
-  import {
-    boardCountLabel,
-    companyBoard,
-    companySearchIndex,
-    isCompanyGroup,
-    isCompanySort,
-    type CompanyEntry,
-    type CompanyGroupKey,
-    type CompanySortKey,
-  } from "../../lib/company-board";
-  import { rank } from "../../lib/search";
-  import type { IndustryId } from "../../data/industries";
-  import { isLang } from "../../i18n/lang";
-  import { binder } from "../../i18n/t";
-  import { company as companyDict } from "../../i18n/dict/company";
-
-  // Язык страницы знает только документ: у клиентского скрипта нет frontmatter,
-  // а `<html lang>` уже стоит из `Base`. Незнакомое значение — русский, как и в
-  // `langFromPath()`.
-  const lang = isLang(document.documentElement.lang) ? document.documentElement.lang : "ru";
-  const t = binder(lang, companyDict);
-
-  // Выбор работодателя — навигация, а не фильтр: значение опции уже адрес.
-  const picker = document.querySelector<HTMLSelectElement>("#company-pick");
-  picker?.addEventListener("change", () => {
-    if (picker.value) location.href = picker.value;
-  });
-
-  const board = document.querySelector<HTMLElement>("#company-board");
-  const groupSelect = document.querySelector<HTMLSelectElement>("#company-group");
-  const sortSelect = document.querySelector<HTMLSelectElement>("#company-sort");
-  const input = document.querySelector<HTMLInputElement>("#company-filter");
-  const count = document.querySelector<HTMLElement>("#company-count");
-  const empty = document.querySelector<HTMLElement>("#company-empty");
-
-  if (board && groupSelect && sortSelect && input && count && empty) {
-    const cards = [...board.querySelectorAll<HTMLElement>(".company-card")];
-    const total = cards.length;
-
-    // Карточка — единственный источник данных: скрипт не пересобирает разметку,
-    // а переставляет уже отрендеренные узлы, поэтому ссылки и подписи целы.
-    const byEntry = new Map<CompanyEntry, HTMLElement>();
-    const entries = cards.map((card) => {
-      const entry: CompanyEntry = {
-        slug: card.dataset.slug ?? "",
-        company: card.dataset.company ?? "",
-        n: Number(card.dataset.n ?? 0),
-        median: card.dataset.median ? Number(card.dataset.median) : null,
-        withSalary: Number(card.dataset.salary ?? 0),
-        share: 0,
-        industry: (card.dataset.industry ?? "other") as IndustryId,
-      };
-      byEntry.set(entry, card);
-      return entry;
-    });
-
-    // Индекс собирается один раз: `prepare` свёртывает регистр и «ё» и стеммит
-    // название работодателя — на каждый keystroke это ни к чему.
-    const index = companySearchIndex(entries);
-    const entryOfCard = new Map(cards.map((card, i) => [card, entries[i]]));
-
-    const applyFilter = () => {
-      // Ранкер карты, а не подстрока: «тинькофф» находит «Т-Банк», «альфабанк»
-      // — «Альфа-Банк», а опечатка не обнуляет доску.
-      const matched = new Set<CompanyEntry>(rank(index, input.value).items);
-      const visible = new Set<HTMLElement>();
-      for (const card of cards) {
-        const entry = entryOfCard.get(card);
-        const show = entry !== undefined && matched.has(entry);
-        card.hidden = !show;
-        if (show) visible.add(card);
-      }
-
-      for (const column of board.querySelectorAll<HTMLElement>(".board-col")) {
-        const shown = [...column.querySelectorAll<HTMLElement>(".company-card")].filter(
-          (card) => !card.hidden,
-        );
-        column.hidden = shown.length === 0;
-        const label = column.querySelector<HTMLElement>(".board-col-count");
-        if (label) {
-          const vacancies = shown.reduce((sum, card) => sum + Number(card.dataset.n ?? 0), 0);
-          label.textContent = boardCountLabel(lang, shown.length, vacancies);
-        }
-      }
-
-      count.textContent = t("index.count", { shown: visible.size, total });
-      empty.hidden = visible.size !== 0;
-    };
-
-    const render = () => {
-      const group = groupSelect.value as CompanyGroupKey;
-      const sort = sortSelect.value as CompanySortKey;
-      const fragment = document.createDocumentFragment();
-
-      for (const bucket of companyBoard(entries, group, sort, lang)) {
-        const column = document.createElement("section");
-        column.className = "board-col";
-        column.dataset.key = bucket.key;
-
-        if (bucket.label) {
-          const head = document.createElement("header");
-          head.className = "board-col-head";
-          const heading = document.createElement("h2");
-          heading.textContent = bucket.label;
-          const label = document.createElement("span");
-          label.className = "board-col-count";
-          label.textContent = boardCountLabel(lang, bucket.companies, bucket.vacancies);
-          head.append(heading, label);
-          column.append(head);
-        }
-
-        const body = document.createElement("div");
-        body.className = "board-col-body";
-        for (const entry of bucket.items) {
-          const card = byEntry.get(entry);
-          if (card) body.append(card);
-        }
-        column.append(body);
-        fragment.append(column);
-      }
-
-      board.replaceChildren(fragment);
-      applyFilter();
-    };
-
-    // Разрез живёт в адресе: ссылкой передаётся и вид доски. Дефолт в URL не
-    // пишется, иначе каждая ссылка на `/company/` обрастает `?g=size&s=…`.
-    const syncUrl = () => {
-      const url = new URL(location.href);
-      const group = groupSelect.value;
-      const sort = sortSelect.value;
-      if (group === "size") url.searchParams.delete("g");
-      else url.searchParams.set("g", group);
-      if (sort === "vacancies-desc") url.searchParams.delete("s");
-      else url.searchParams.set("s", sort);
-      // Текстовый фильтр тоже состояние доски: без него отфильтрованную
-      // страницу нельзя было ни переслать, ни перезагрузить.
-      const filter = input.value.trim();
-      if (!filter) url.searchParams.delete("f");
-      else url.searchParams.set("f", filter);
-      history.replaceState(null, "", url);
-    };
-
-    const fromUrl = (name: string) => new URLSearchParams(location.search).get(name) ?? "";
-    const groupParam = fromUrl("g");
-    const sortParam = fromUrl("s");
-    const filterParam = fromUrl("f");
-    if (isCompanyGroup(groupParam)) groupSelect.value = groupParam;
-    if (isCompanySort(sortParam)) sortSelect.value = sortParam;
-
-    // Первый render приводит серверную разметку к состоянию из адреса: без
-    // параметров он переставляет те же узлы в тот же порядок.
-    render();
-    if (filterParam) {
-      input.value = filterParam;
-      applyFilter();
-    }
-    if (groupParam || sortParam || filterParam) syncUrl();
-
-    groupSelect.addEventListener("change", () => {
-      render();
-      syncUrl();
-    });
-    sortSelect.addEventListener("change", () => {
-      render();
-      syncUrl();
-    });
-
-    input.addEventListener("input", () => {
-      applyFilter();
-      syncUrl();
-    });
-    // Safari очищает `type="search"` крестиком событием `search`, не `input`.
-    input.addEventListener("search", () => {
-      applyFilter();
-      syncUrl();
-    });
-  }
+  import { initCompanyBoard } from "../../scripts/company-board";
+  initCompanyBoard();
 </script>
 <style>
   /* Селект не сжимается ниже своего содержимого: самое длинное название
