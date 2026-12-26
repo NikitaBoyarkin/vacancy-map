@@ -65,6 +65,29 @@ const ru = {
   "panel.cities.title": "Города",
   "panel.cities.lead":
     "Показаны города с пятью и более вакансиями. Медиана считается, если вилок не меньше трёх; иначе — «мало данных». Ссылка ведёт на карту с этим городом в фильтре.",
+  "panel.maps.title": "Карта рынка в равновеликой проекции",
+  "panel.maps.lead":
+    "Четыре карты снимка: где ищут аналитиков, как выглядит страна при равном весе регионов и насколько точна медиана вилки по регионам. Проекция — равновеликая Albers, а не Меркатор; неопределённость показана цветом и пикселем, а не спрятана.",
+  "panel.maps.note":
+    "Статичные карты снимка от {date}: их собирает R-скрипт design-plans/r-spatial-map/build_maps.R; фильтры выше эти карты не пересчитывают.",
+  "panel.maps.stale":
+    "Карты построены для снимка {mapDate}, текущий снимок страницы — {pageDate}: пересоберите карты скриптом build_maps.R.",
+  "maps.cities.title": "Города: где ищут аналитиков",
+  "maps.cities.caption":
+    "Площадь кружка пропорциональна числу вакансий; равновеликая проекция Albers. Города вне контура границ показаны точками и в региональных агрегатах не участвуют.",
+  "maps.cities.alt": "Карта России: кружки городов с числом вакансий, крупнее всего Москва",
+  "maps.regions.title": "Регионы: один гекс — один регион",
+  "maps.regions.caption":
+    "Равновесный hexmap: у каждого региона одинаковая площадь гекса, цвет — число вакансий по log1p-шкале. Это равный вес, а не площадь земли и не расстояние.",
+  "maps.regions.alt": "Hexmap России: равные гексы регионов, тёмным выделена Москва",
+  "maps.salary.title": "Вилка по регионам: медиана и SE",
+  "maps.salary.caption":
+    "VSUP: оттенок — медиана вилки, насыщенность — её бутстреп-SE; регионы с шумной оценкой светлеют. Бежевые регионы — меньше трёх вилок, медианы нет.",
+  "maps.salary.alt": "VSUP-карта регионов России: цветные регионы с медианой и стандартной ошибкой, остальные бежевые",
+  "maps.pixel.title": "Равные гексы + пиксельная неопределённость",
+  "maps.pixel.caption":
+    "Регионы с медианой на равных гексах: пиксель — выборка из N(медиана, SE²), поэтому шумные оценки выглядят пестрее. Бежевые гексы — медианы нет.",
+  "maps.pixel.alt": "Hexmap регионов России с цветными пикселями неопределённости в регионах с медианой",
 
   /* ---------- «как это читать» ---------- */
   "read.title": "Как это читать",
@@ -304,6 +327,29 @@ const en: Record<keyof typeof ru, string> = {
   "panel.cities.title": "Cities",
   "panel.cities.lead":
     "Cities with five or more jobs are shown. A median is computed when at least three ranges are named; otherwise the row says “too little data”. The link opens the map with that city as a filter.",
+  "panel.maps.title": "Market map in equal-area projection",
+  "panel.maps.lead":
+    "Four maps of the snapshot: where analysts are hired, what the country looks like with equal regional weight, and how certain the median salary range is by region. The projection is equal-area Albers, not Mercator; uncertainty is shown in colour and pixels rather than hidden.",
+  "panel.maps.note":
+    "Static maps of the {date} snapshot, built by the R script design-plans/r-spatial-map/build_maps.R; the filters above do not recompute them.",
+  "panel.maps.stale":
+    "The maps were built for the {mapDate} snapshot while the page shows {pageDate}: rebuild them with build_maps.R.",
+  "maps.cities.title": "Cities: where analysts are hired",
+  "maps.cities.caption":
+    "Circle area is proportional to the number of vacancies; equal-area Albers projection. Cities outside the boundary contour are shown as dots and do not participate in regional aggregates.",
+  "maps.cities.alt": "Map of Russia: city circles sized by vacancy count, Moscow is the largest",
+  "maps.regions.title": "Regions: one hex, one region",
+  "maps.regions.caption":
+    "Equal-weight hexmap: every region gets an equally sized hex, colour is the vacancy count on a log1p scale. Equal weight, not land area and not distance.",
+  "maps.regions.alt": "Hexmap of Russia: equal region hexes with Moscow highlighted dark",
+  "maps.salary.title": "Salary by region: median and SE",
+  "maps.salary.caption":
+    "VSUP: hue is the median salary range, saturation is its bootstrap SE, so noisy estimates fade. Beige regions have fewer than three ranges, hence no median.",
+  "maps.salary.alt": "VSUP map of Russian regions: coloured regions with median and standard error, the rest beige",
+  "maps.pixel.title": "Equal hexes + pixel uncertainty",
+  "maps.pixel.caption":
+    "Regions with a median on equal hexes: each pixel is a draw from N(median, SE²), so noisier estimates look grainier. Beige hexes have no median.",
+  "maps.pixel.alt": "Hexmap of Russian regions with coloured uncertainty pixels in regions that have a median",
 
   /* ---------- how to read ---------- */
   "read.title": "How to read this",

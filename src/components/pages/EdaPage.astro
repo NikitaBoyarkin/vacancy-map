@@ -99,6 +99,66 @@ const snapshotLabel = snapshotDate(lang, payload.generated);
 const title = t("page.title");
 const description = t("page.description");
 
+/**
+ * Карты снимка — статичные PNG/WebP из `design-plans/r-spatial-map/`.
+ * Их дату читает `checks.txt` R-скрипта: если снимок страницы новее карт,
+ * в GEO-панели печатается явное предупреждение, а не вчерашний рынок под
+ * видом текущего. Данные карт от фильтров не зависят.
+ */
+const mapSnapshot = (() => {
+  try {
+    const text = fs.readFileSync(
+      path.join(process.cwd(), "design-plans", "r-spatial-map", "checks.txt"),
+      "utf-8",
+    );
+    return text.match(/^snapshot generated:\s*(\d{4}-\d{2}-\d{2})/m)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+})();
+const mapSnapshotLabel = mapSnapshot ? snapshotDate(lang, mapSnapshot) : null;
+const mapsStale = Boolean(mapSnapshot && mapSnapshot !== payload.generated);
+const mapAsset = (name: string, ext: "webp" | "png") =>
+  `${import.meta.env.BASE_URL.replace(/\/?$/, "/")}assets/r-spatial-map/${name}.${ext}`;
+const MAPS = [
+  {
+    id: "cities",
+    file: "cities-equal-area",
+    width: 1800,
+    height: 1275,
+    title: t("maps.cities.title"),
+    caption: t("maps.cities.caption"),
+    alt: t("maps.cities.alt"),
+  },
+  {
+    id: "regions",
+    file: "regions-hexmap",
+    width: 1800,
+    height: 1200,
+    title: t("maps.regions.title"),
+    caption: t("maps.regions.caption"),
+    alt: t("maps.regions.alt"),
+  },
+  {
+    id: "salary",
+    file: "salary-vsup",
+    width: 2025,
+    height: 1275,
+    title: t("maps.salary.title"),
+    caption: t("maps.salary.caption"),
+    alt: t("maps.salary.alt"),
+  },
+  {
+    id: "pixel",
+    file: "salary-hex-pixel",
+    width: 1875,
+    height: 1200,
+    title: t("maps.pixel.title"),
+    caption: t("maps.pixel.caption"),
+    alt: t("maps.pixel.alt"),
+  },
+];
+
 /** Оговорки для диалога — те же строки, что и в прозе «Как это читать». */
 const caveats = [
   { term: t("read.minority.term"), text: t("read.minority.text") },
@@ -237,6 +297,44 @@ const TABS = [
       }
 
       <div class="section-panel" id="geo" data-tab-panel="geo">
+        <section class="eda-maps" id="eda-maps" aria-labelledby="eda-maps-title">
+          <h2 id="eda-maps-title">{t("panel.maps.title")}</h2>
+          <p>{t("panel.maps.lead")}</p>
+          <div class="eda-maps-grid">
+            {
+              MAPS.map((item) => (
+                <figure class="eda-map" data-map={item.id}>
+                  <picture>
+                    <source type="image/webp" srcset={mapAsset(item.file, "webp")} />
+                    <img
+                      src={mapAsset(item.file, "png")}
+                      alt={item.alt}
+                      width={item.width}
+                      height={item.height}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </picture>
+                  <figcaption>
+                    <b>{item.title}</b>
+                    {item.caption}
+                  </figcaption>
+                </figure>
+              ))
+            }
+          </div>
+          <p class="eda-note">
+            {t("panel.maps.note", { date: mapSnapshotLabel ?? snapshotLabel })}
+          </p>
+          {
+            mapsStale && mapSnapshotLabel ? (
+              <p class="eda-note eda-maps-stale" role="status">
+                {t("panel.maps.stale", { mapDate: mapSnapshotLabel, pageDate: snapshotLabel })}
+              </p>
+            ) : null
+          }
+        </section>
+
         <section>
           <h2>{t("panel.cities.title")}</h2>
           <p>{t("panel.cities.lead")}</p>

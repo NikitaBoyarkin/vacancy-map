@@ -1,0 +1,54 @@
+snapshot generated: 2026-12-26
+input: 68 cities, 588 vacancies
+vacancies with gross RUR mid: 121; cities with >=1 such salary: 41
+OK: vacancy rows parsed == snapshot rows
+OK: every city_idx in vacancies exists in cities
+OK: anti_join(vacancies, cities, by='city_idx') is empty
+OK: sum(cities$count) == nrow(vacancies)
+OK: city_idx is a unique key
+OK: city join preserves nrow
+OK: no city without vacancies after join
+OK: city counts recomputed from vacancies match
+OK: city salary counts recomputed match
+OK: published city medians match recomputed medians (rounding <= 0.5)
+cities with reliable city median (n_salary >= 3): 4 of 68
+OK: region code (cartodb_id) is unique
+OK: region names are unique
+region polygons: 83 features, 10 invalid geometries before st_make_valid
+OK: st_transform + st_make_valid preserve region nrow
+OK: all region geometries valid after st_make_valid
+OK: region CRS is Albers equal-area
+OK: spatial join does not duplicate city rows
+OK: each city matches at most one region
+OK: exactly the 2 known cities fall outside the region contour
+OK: outside-contour cities are Симферополь and Донецк (not silently assigned)
+outside-contour cities: Симферополь, Донецк; their vacancies: 2 (excluded from regional aggregates, still on point map)
+caveat: cities spatially inside region 'Москва' polygon (join by coordinates, not by name): Москва, Подольск (Московская область), Химки (Московская область), Ташкент
+OK: vacancy -> region join preserves vacancy rows
+OK: anti_join(region aggregates, regions, by='region_code') is empty
+OK: region-assigned vacancies + outside-contour vacancies == all vacancies
+OK: region join preserves nrow (83 regions)
+OK: hexmap input total equals assigned vacancies
+regions: 83; regions with >=1 vacancy: 43; zero-vacancy regions: 40
+OK: salary estimate regions all exist in region codes
+OK: salary estimates only where n_salary >= 3
+OK: salary join preserves nrow
+OK: salary table keeps region name column
+regions with median salary (n_salary >= 3): 5 of 83
+  Москва: n=55, median=192100, SE=15855 (thousand RUB), 95% bootstrap CI = 161025..223175
+  Санкт-Петербург: n=14, median=144775, SE=12003 (thousand RUB), 95% bootstrap CI = 121250..168300
+  Московская область: n=9, median=135600, SE=14413 (thousand RUB), 95% bootstrap CI = 107350..163850
+  Свердловская область: n=6, median=105938, SE=24305 (thousand RUB), 95% bootstrap CI = 58300..153575
+  Нижегородская область: n=4, median=92850, SE=20561 (thousand RUB), 95% bootstrap CI = 52550..133150
+Web Mercator area scale (1/cos^2 lat): focus 41.19..81.86 N -> 1.77x..49.88x (spread 28.2x); cities 42.90..60.94 N -> 1.86x..4.24x (spread 2.3x)
+rendered 01_cities_equal_area.png
+OK: hexmap preserves region rows
+OK: hexmap CRS == region equal-area CRS
+OK: hexmap geometries are valid
+OK: hexmap hexes have equal area in Albers (max/min = 1.000000)
+rendered 02_regions_hexmap.png
+OK: estimate table row count matches nrow(sal_est)
+rendered 03_salary_vsup.png
+OK: salary join onto hexmap preserves nrow
+rendered 04_salary_hex_pixel.png
+mirrored 4 maps to public/assets/r-spatial-map/ (PNG + WebP when cwebp is available)
