@@ -368,25 +368,32 @@ export function stemsOf(words: string[]): string[] {
 /** Правка расстоянием, если оно `<= max`; иначе `Infinity`. */
 export function distanceWithin(a: string, b: string, max = 2): number {
   if (a === b) return 0;
-  if (Math.abs(a.length - b.length) > max) return Infinity;
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  const n = b.length;
+  if (Math.abs(a.length - n) > max) return Infinity;
+  let prev = new Int32Array(n + 1);
+  let cur = new Int32Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
   for (let i = 1; i <= a.length; i++) {
-    const cur: number[] = [i];
+    cur[0] = i;
     let rowMin = i;
-    for (let j = 1; j <= b.length; j++) {
-      cur[j] = Math.min(
-        prev[j] + 1, // удаление
-        cur[j - 1] + 1, // вставка
-        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1), // совпадение/замена
-      );
-      if (cur[j] < rowMin) rowMin = cur[j];
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= n; j++) {
+      const del = prev[j] + 1; // удаление
+      const ins = cur[j - 1] + 1; // вставка
+      const sub = prev[j - 1] + (ca === b.charCodeAt(j - 1) ? 0 : 1); // совпадение/замена
+      const value = del < ins ? (del < sub ? del : sub) : ins < sub ? ins : sub;
+      cur[j] = value;
+      if (value < rowMin) rowMin = value;
     }
     // Левенштейн не убывает по строкам — выходим, как только дешёвое
     // выравнивание уже дороже бюджета.
     if (rowMin > max) return Infinity;
+    const swap = prev;
     prev = cur;
+    cur = swap;
   }
-  return prev[b.length] <= max ? prev[b.length] : Infinity;
+  const last = prev[n];
+  return last <= max ? last : Infinity;
 }
 
 /**
@@ -408,12 +415,36 @@ export function typoBudget(token: string): number {
  * основы достаёт до флективной формы («когорты» → «когортный»).
  */
 export function bestWordIn(token: string, words: string[], max = 2): number {
+  return bestWordInWords(token, words, max, new Map());
+}
+
+/**
+ * Тот же поиск, но с общим кэшем расстояний до слов на весь `run` одного
+ * токена: `metaWords` соседних вакансий повторяются (роль, город, опыт,
+ * компания), и без кэша один и тот же `distanceWithin` считается сотни раз.
+ */
+function bestWordInWords(
+  token: string,
+  words: string[],
+  max: number,
+  cache: Map<string, number>,
+): number {
   let best = max + 1;
+  const tokenLength = token.length;
   for (const word of words) {
-    const whole = distanceWithin(token, word, Math.min(max, best - 1));
+    let whole = cache.get(word);
+    if (whole === undefined) {
+      whole = distanceWithin(token, word, max);
+      cache.set(word, whole);
+    }
     if (whole < best) best = whole;
-    if (word.length > token.length) {
-      const prefix = distanceWithin(token, word.slice(0, token.length), Math.min(max, best - 1));
+    if (word.length > tokenLength) {
+      const prefixWord = word.slice(0, tokenLength);
+      let prefix = cache.get(prefixWord);
+      if (prefix === undefined) {
+        prefix = distanceWithin(token, prefixWord, max);
+        cache.set(prefixWord, prefix);
+      }
       if (prefix < best) best = prefix;
     }
     if (best === 0) return 0;
@@ -575,12 +606,17 @@ function byStrength<T>(a: Row<T>, b: Row<T>): number {
   return b.matched - a.matched || b.score - a.score || a.index - b.index;
 }
 
-function scoreEntry<T>(entry: Prepared<T>, infos: TokenInfo[]): EntryScore {
+function scoreEntry<T>(
+  entry: Prepared<T>,
+  infos: TokenInfo[],
+  typoCaches?: Map<string, number>[],
+): EntryScore {
   let score = 0;
   let matched = 0;
   const native: boolean[] = [];
 
-  for (const { token, stem, len, budget } of infos) {
+  for (let infoIndex = 0; infoIndex < infos.length; infoIndex += 1) {
+    const { token, stem, len, budget } = infos[infoIndex];
     let add = 0;
 
     // Заголовок — самый сильный сигнал: точное равенство целиком, затем основа,
@@ -636,13 +672,14 @@ function scoreEntry<T>(entry: Prepared<T>, infos: TokenInfo[]): EntryScore {
     // Опечатка закрывает дыру, но никогда не обгоняет литеральное совпадение:
     // в поле, которое уже совпало точно, бонуса нет вовсе.
     if (budget) {
+      const cache = typoCaches?.[infoIndex] ?? new Map<string, number>();
       if (titleAdd === 0) {
-        const inTitle = bestWordIn(token, entry.titleWords, budget);
+        const inTitle = bestWordInWords(token, entry.titleWords, budget, cache);
         if (inTitle === 1) add += 2;
         else if (inTitle === 2) add += 1;
       }
       if (!nativeHit) {
-        if (bestWordIn(token, entry.metaWords, budget) === 1) add += 1;
+        if (bestWordInWords(token, entry.metaWords, budget, cache) === 1) add += 1;
       }
     }
 
@@ -683,9 +720,10 @@ function run<T>(
   tokens: string[],
 ): { items: T[]; nativeCounts: number[]; rows: Row<T>[] } {
   const infos = tokenInfos(tokens);
+  const typoCaches = infos.map(() => new Map<string, number>());
   const nativeCounts = tokens.map(() => 0);
   const scored = entries.map((entry, index) => {
-    const row = scoreEntry(entry, infos);
+    const row = scoreEntry(entry, infos, typoCaches);
     row.native.forEach((hit, i) => {
       if (hit) nativeCounts[i] += 1;
     });
