@@ -86,15 +86,15 @@ export function isCompanySort(value: string): value is CompanySortKey {
   return (SORT_KEYS as string[]).includes(value);
 }
 
-export type CompanyViewKey = "table" | "cards" | "list";
+export type CompanyViewKey = "table" | "buttons" | "list";
 
-/** Дефолт — серверные колонки карточек: без JS читатель видит тот же вид. */
-export const DEFAULT_COMPANY_VIEW: CompanyViewKey = "cards";
+/** Дефолт — серверные кнопки: без JS читатель видит тот же вид. */
+export const DEFAULT_COMPANY_VIEW: CompanyViewKey = "buttons";
 
 /** Порядок кнопок переключателя — порядок чтения, а не алфавит. */
 const VIEW_ROWS: readonly { value: CompanyViewKey; key: CompanyKey }[] = [
   { value: "table", key: "view.table" },
-  { value: "cards", key: "view.cards" },
+  { value: "buttons", key: "view.buttons" },
   { value: "list", key: "view.list" },
 ];
 
@@ -104,10 +104,19 @@ export function isCompanyView(value: string): value is CompanyViewKey {
   return (VIEW_KEYS as string[]).includes(value);
 }
 
-/** «Таблица», «Карточки», «Список» — подписи кнопок на языке страницы. */
+/** «Таблица», «Кнопки», «Список» — подписи кнопок на языке страницы. */
 export function companyViews(lang: Lang): { value: CompanyViewKey; label: string }[] {
   const t = binder(lang, companyDict);
   return VIEW_ROWS.map((row) => ({ value: row.value, label: t(row.key) }));
+}
+
+/**
+ * Старый ключ `?v=cards` из опубликованных ссылок: вид «Карточки» заменён
+ * кнопками, но адрес не должен ломаться. `null` — значение неизвестно.
+ */
+export function normalizeCompanyView(value: string): CompanyViewKey | null {
+  if (isCompanyView(value)) return value;
+  return value === "cards" ? "buttons" : null;
 }
 
 /** Заголовки таблицы доски работодателей. */

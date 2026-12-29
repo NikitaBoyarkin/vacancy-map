@@ -55,6 +55,14 @@ const meta = [
 ]
   .filter(Boolean)
   .join(" · ");
+
+/** Теги кнопки: компания, город и уровень (опыт). Роль остаётся в мете и в
+ *  таблице/списке — в кнопке она была бы четвёртым тегом и дублировала группу. */
+const tags = [
+  item.company || t("card.noCompany"),
+  cityLabel(lang, item.city),
+  experienceLabel(lang, item.experience),
+].filter(Boolean);
 ---
 
 <a
@@ -77,6 +85,11 @@ const meta = [
   <span class="vacancy-card-top">
     <span class="vacancy-title">{item.title}</span>
     <span class:list={["vacancy-salary", { "is-missing": missing }]}>{salary}</span>
+  </span>
+  <span class="vacancy-tags">
+    {tags.map((tag) => (
+      <span class="vacancy-tag">{tag}</span>
+    ))}
   </span>
   <span class="vacancy-meta">{meta}</span>
 </a>

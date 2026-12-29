@@ -28,7 +28,7 @@ const ru = {
   // в лидах этих вкладок: в одном абзаце три счёта читатель не разводил, а
   // два хвоста дословно повторяли то, что он увидит одним кликом.
   "page.lead":
-    "Снимок hh.ru {date}: {count} {unit} продуктовой и дата-аналитики. Это те же объявления, что на карте и в аналитике, только разложенные по группам — роль, опыт, формат, вилка и свежесть.",
+    "Снимок hh.ru {date}: {count} {unit} продуктовой и дата-аналитики. Это те же объявления, что на карте и в аналитике, только разложенные по группам — роль, компания, опыт, формат, вилка и свежесть.",
 
   "tabs.label": "Разделы вакансий",
   "tab.board": "Доска",
@@ -49,7 +49,7 @@ const ru = {
   "view.label": "Вид доски",
   "groups.tabs.label": "Разделы доски",
   "view.table": "Таблица",
-  "view.cards": "Карточки",
+  "view.buttons": "Кнопки",
   "view.list": "Список",
   "table.col.title": "Вакансия",
   "table.col.salary": "Вилка",
@@ -74,7 +74,7 @@ const ru = {
 
   "external.heading": "Другие источники",
   "external.lead":
-    "{count} {unit} с карьерных сайтов работодателей, снято {date}. Это не снимок hh и не рынок: у источников своя модель данных и своя вилка — или её нет, поэтому эти строки не входят ни в медианы, ни в денежные полосы доски. Каждая карточка ведёт на свою страницу с фактами, текстом объявления и ссылкой на оригинал.",
+    "{count} {unit} с карьерных сайтов работодателей, снято {date}. Это не снимок hh и не рынок: у источников своя модель данных и своя вилка — или её нет, поэтому эти строки не входят ни в медианы, ни в денежные полосы доски. Каждая кнопка ведёт на свою страницу с фактами, текстом объявления и ссылкой на оригинал.",
   "external.noSalary": "вилка — у источника",
 
   "closed.heading": "Закрытые вакансии",
@@ -129,7 +129,7 @@ const en: Record<keyof typeof ru, string> = {
 
   "page.heading": "Jobs",
   "page.lead":
-    "hh.ru snapshot of {date}: {count} {unit} in the Russian product and data analytics market. These are the same postings as on the map and in the analysis, only laid out by group — role, experience, format, salary range and freshness.",
+    "hh.ru snapshot of {date}: {count} {unit} in the Russian product and data analytics market. These are the same postings as on the map and in the analysis, only laid out by group — role, company, experience, format, salary range and freshness.",
 
   "tabs.label": "Job sections",
   "tab.board": "Board",
@@ -148,7 +148,7 @@ const en: Record<keyof typeof ru, string> = {
   "view.label": "Board view",
   "groups.tabs.label": "Board sections",
   "view.table": "Table",
-  "view.cards": "Cards",
+  "view.buttons": "Buttons",
   "view.list": "List",
   "table.col.title": "Job",
   "table.col.salary": "Salary range",
@@ -168,7 +168,7 @@ const en: Record<keyof typeof ru, string> = {
   "noSalary.lead":
     "{count} of {total} postings name no range. That is not zero and not “cheap”: the employer left the range out, so these jobs enter no ruble band on the board and no median — just as a city with fewer than three ranges gets no median.",
   "noSalary.otherCurrency":
-    "Another {count} {unit} name a range in a different currency: that range enters no median either, and on the board these cards sit in the “no ruble range” band.",
+    "Another {count} {unit} name a range in a different currency: that range enters no median either, and on the board these buttons sit in the “no ruble range” band.",
   "noSalary.empty": "every job in this snapshot names a range",
 
   "external.heading": "Other sources",

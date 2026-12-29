@@ -53,7 +53,7 @@ describe("sliceBoardTools", () => {
     expect(sorts).not.toContain("salary-desc");
     expect(sorts).not.toContain("salary-asc");
     // Оси, которые у среза есть, остаются: срез — не «доска без инструментов».
-    expect(groups).toEqual(["role", "experience", "workplace", "age"]);
+    expect(groups).toEqual(["role", "company", "experience", "workplace", "age"]);
     expect(tools.defaultGroup).toBe("role");
   });
 
@@ -73,11 +73,12 @@ describe("sliceBoardTools", () => {
   test("у архива нет оси свежести, у свежих есть все", () => {
     expect(sliceBoardTools("closed", "ru").groups.map((o) => o.value)).toEqual([
       "role",
+      "company",
       "experience",
       "workplace",
       "salary",
     ]);
-    expect(sliceBoardTools("fresh", "ru").groups).toHaveLength(5);
+    expect(sliceBoardTools("fresh", "ru").groups).toHaveLength(6);
     expect(sliceBoardTools("fresh", "ru").sorts).toHaveLength(6);
   });
 

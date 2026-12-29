@@ -31,6 +31,7 @@ import Base from "../../layouts/Base.astro";
 import SectionTabs from "../../components/SectionTabs.astro";
 import VacancyCard from "../../components/VacancyCard.astro";
 import VacancySliceBoard from "../../components/VacancySliceBoard.astro";
+import { companyIndex } from "../../lib/aggregates";
 import { collectionPage } from "../../lib/schema";
 import {
   closedVacancies,
@@ -250,6 +251,20 @@ const jsonLd = collectionPage({
     url: absolute(`/vacancy/${item.id}/`),
   })),
 });
+
+/** Работодатели, для которых сборка делает страницу: имя из снимка → адрес.
+ *  Клиентский скрипт берёт его при группировке «По компании»: название
+ *  компании в полосе вкладок становится ссылкой на её страницу, а не только
+ *  переключателем группы. У остальных компаний (меньше трёх вакансий) страницы
+ *  нет — их вкладка остаётся кнопкой. */
+const companyLinks = Object.fromEntries(
+  companyIndex(
+    entries.map((entry) => entry.data),
+    60,
+  )
+    .filter((entry) => entry.company !== "Без компании")
+    .map((entry) => [entry.company, href(lang, `company/${entry.slug}/`)]),
+);
 ---
 
 <Base
@@ -455,6 +470,12 @@ const jsonLd = collectionPage({
         )
       }
     </SectionTabs>
+    <script
+      type="application/json"
+      id="employer-links"
+      is:inline
+      set:html={JSON.stringify(companyLinks).replace(/</g, "\\u003c")}
+    ></script>
   </main>
 </Base>
 

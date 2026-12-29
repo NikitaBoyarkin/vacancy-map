@@ -17,6 +17,7 @@ import {
   isVacancyGroup,
   isVacancySort,
   isVacancyView,
+  normalizeVacancyView,
   rubMid,
   sliceBoardTools,
   vacancyBoard,
@@ -213,10 +214,12 @@ describe("поиск и подписи", () => {
   test("ключи из адреса проверяются, а не принимаются на веру", () => {
     expect(isVacancyGroup("role")).toBe(true);
     expect(isVacancyGroup("salary")).toBe(true);
-    // Оси разрезов — валидные ключи доски (`company`, `city`, `source` есть у
-    // «Других источников»), но основная доска их select не предлагает: движок
+    // Компания есть и на основной доске, и у срезов; город и источник —
+    // валидные ключи доски, но основная доска их select не предлагает: движок
     // валидирует адрес по option-ам конкретной доски, а не по общему списку.
     expect(isVacancyGroup("city")).toBe(true);
+    expect(isVacancyGroup("company")).toBe(true);
+    expect(vacancyGroups("ru").some((option) => option.value === "company")).toBe(true);
     expect(vacancyGroups("ru").some((option) => option.value === "city")).toBe(false);
     expect(
       sliceBoardTools("no-salary", "ru").groups.some((option) => option.value === "salary"),
@@ -234,27 +237,33 @@ describe("поиск и подписи", () => {
  * языка: по ним скрипт находит уже отрендеренные колонки.
  */
 describe("виды доски", () => {
-  test("кнопки идут в порядке table, cards, list, дефолт — cards", () => {
-    expect(vacancyViews("ru").map((view) => view.value)).toEqual(["table", "cards", "list"]);
+  test("кнопки идут в порядке table, buttons, list, дефолт — buttons", () => {
+    expect(vacancyViews("ru").map((view) => view.value)).toEqual(["table", "buttons", "list"]);
     expect(vacancyViews("en").map((view) => view.value)).toEqual(
       vacancyViews("ru").map((view) => view.value),
     );
-    expect(DEFAULT_VACANCY_VIEW).toBe("cards");
+    expect(DEFAULT_VACANCY_VIEW).toBe("buttons");
   });
 
   test("вид из адреса проверяется по списку, а не принимается на веру", () => {
-    for (const key of ["table", "cards", "list"]) expect(isVacancyView(key)).toBe(true);
+    for (const key of ["table", "buttons", "list"]) expect(isVacancyView(key)).toBe(true);
     expect(isVacancyView("grid")).toBe(false);
     expect(isVacancyView("")).toBe(false);
+  });
+
+  test("старый ?v=cards ведёт в кнопки, неизвестное значение отбрасывается", () => {
+    expect(normalizeVacancyView("cards")).toBe("buttons");
+    expect(normalizeVacancyView("buttons")).toBe("buttons");
+    expect(normalizeVacancyView("grid")).toBeNull();
   });
 
   test("подписи кнопок и колонок таблицы переведены, ключи колонок одни", () => {
     expect(vacancyViews("ru").map((view) => view.label)).toEqual([
       "Таблица",
-      "Карточки",
+      "Кнопки",
       "Список",
     ]);
-    expect(vacancyViews("en").map((view) => view.label)).toEqual(["Table", "Cards", "List"]);
+    expect(vacancyViews("en").map((view) => view.label)).toEqual(["Table", "Buttons", "List"]);
     expect(vacancyTableColumns("ru").map((column) => column.id)).toEqual([
       "title",
       "salary",
@@ -277,12 +286,13 @@ describe("подписи на двух языках", () => {
   const label = (
     lang: "ru" | "en",
     over: Partial<VacancyItem>,
-    key: "role" | "experience" | "workplace" | "salary" | "age",
+    key: "role" | "company" | "experience" | "workplace" | "salary" | "age",
   ) => describeVacancyGroup(lang, item(over), key, SNAPSHOT).label;
 
   test("группировки и сортировки переведены, значения не изменились", () => {
     expect(vacancyGroups("ru").map((row) => row.label)).toEqual([
       "По роли",
+      "По компании",
       "По опыту",
       "По формату",
       "По вилке",
@@ -290,6 +300,7 @@ describe("подписи на двух языках", () => {
     ]);
     expect(vacancyGroups("en").map((row) => row.label)).toEqual([
       "By role",
+      "By company",
       "By experience",
       "By format",
       "By salary",
@@ -320,12 +331,32 @@ describe("подписи на двух языках", () => {
   });
 
   test("ключ колонки один на два языка: по нему скрипт находит узлы", () => {
-    for (const key of ["role", "experience", "workplace", "salary", "age"] as const) {
+    for (const key of ["role", "company", "experience", "workplace", "salary", "age"] as const) {
       expect(describeVacancyGroup("en", item(), key, SNAPSHOT).id).toBe(
         describeVacancyGroup("ru", item(), key, SNAPSHOT).id,
       );
     }
     expect(describeVacancyGroup("en", item(), "role", SNAPSHOT).id).toBe("role-данные");
+    expect(describeVacancyGroup("en", item(), "company", SNAPSHOT).id).toBe(
+      describeVacancyGroup("ru", item(), "company", SNAPSHOT).id,
+    );
+  });
+
+  test("группировка по компании: пустая компания — своя группа, крупные выше", () => {
+    const list = [
+      item({ id: 1, company: "Яндекс" }),
+      item({ id: 2, company: "Яндекс" }),
+      item({ id: 3, company: "  " }),
+      item({ id: 4, company: "Ozon" }),
+    ];
+    const groups = vacancyBoard(list, "company", "published-desc", SNAPSHOT, "ru");
+    expect(groups[0]).toMatchObject({ key: "company-Яндекс", label: "Яндекс", vacancies: 2 });
+    expect(groups.reduce((sum, group) => sum + group.vacancies, 0)).toBe(4);
+    expect(groups.find((group) => group.key === "company-none")?.label).toBe(
+      "компания не указана",
+    );
+    const en = vacancyBoard(list, "company", "published-desc", SNAPSHOT, "en");
+    expect(en.find((group) => group.key === "company-none")?.label).toBe("company not stated");
   });
 
   test("подпись колонки на английском не склоняется по-русски", () => {

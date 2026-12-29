@@ -170,6 +170,13 @@ const total = groups.reduce((sum, group) => sum + group.vacancies, 0);
                     <span class="vacancy-title">{item.title}</span>
                     <span class="vacancy-salary is-missing">{t("external.noSalary")}</span>
                   </span>
+                  <span class="vacancy-tags">
+                    {[item.company, cityLabel(lang, item.city)]
+                      .filter(Boolean)
+                      .map((tag) => (
+                        <span class="vacancy-tag">{tag}</span>
+                      ))}
+                  </span>
                   <span class="vacancy-meta">
                     {[
                       item.company,
@@ -213,6 +220,17 @@ const total = groups.reduce((sum, group) => sum + group.vacancies, 0);
                     <span class:list={["vacancy-salary", { "is-missing": item.missing }]}>
                       {item.salary}
                     </span>
+                  </span>
+                  <span class="vacancy-tags">
+                    {[
+                      item.company || t("card.noCompany"),
+                      cityLabel(lang, item.city),
+                      experienceLabel(lang, item.experience),
+                    ]
+                      .filter(Boolean)
+                      .map((tag) => (
+                        <span class="vacancy-tag">{tag}</span>
+                      ))}
                   </span>
                   <span class="vacancy-meta">
                     {[

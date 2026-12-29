@@ -442,27 +442,40 @@
 }
 
 .board-col-body {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
   gap: var(--space-2);
 }
 
+/* Работодатель в виде «Кнопки»: компактная кнопка-ссылка (имя + число
+   вакансий). Медиана и покрытие живут в таблице и списке — в кнопке они
+   раздували бы плитку обратно в карточку. */
 .company-card {
-  display: grid;
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3);
+  max-width: 100%;
+  padding: 0.4rem 0.65rem;
   color: inherit;
   text-decoration: none;
   background: var(--card-background);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   transition:
+    color var(--dur-fast) ease,
     border-color var(--dur-fast) ease,
-    box-shadow var(--dur-fast) ease;
+    background-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
 }
 
-.company-card:hover {
-  border-color: var(--border-active);
-  box-shadow: var(--shadow-sm);
+.company-card:hover,
+.company-card:focus-visible {
+  color: var(--text-accent);
+  border-color: var(--text-accent);
+  background: var(--interactive-hover);
+  transform: translateY(-1px);
 }
 
 .company-card:focus-visible {
@@ -471,16 +484,17 @@
 }
 
 .company-card-top {
-  display: flex;
+  display: inline-flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .company-name {
-  font-size: 0.94rem;
+  font-size: 0.88rem;
   font-weight: 600;
   line-height: 1.25;
+  text-wrap: pretty;
 }
 
 .company-n {
@@ -489,9 +503,17 @@
   background: color-mix(in srgb, var(--text-accent) 14%, transparent);
   border-radius: var(--radius-full);
   color: var(--text-accent);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* В виде кнопок у ссылки только имя и счётчик; в таблице/списке эти подписи
+   переезжают в свои ячейки и бейджи, внутри ссылки они не нужны. */
+.company-card .company-median,
+.company-card .company-cover,
+.company-card .company-cover-label {
+  display: none;
 }
 
 .company-median {
@@ -541,13 +563,9 @@
    Одна колонка на всю ширину панели, а не колонки `.board-cols`. */
 #company-board[data-view="table"] > *,
 #company-board[data-view="list"] > *,
-#company-board[data-view="cards"] > * {
+#company-board[data-view="buttons"] > * {
   grid-column: 1 / -1;
   min-width: 0;
-}
-
-.company-card-stack .company-card {
-  padding: var(--space-4);
 }
 
 /* В таблице и списке от карточки остаётся только название-ссылка: число,
@@ -555,11 +573,14 @@
 .company-table-title .company-card,
 .vacancy-view-list .company-card {
   display: inline;
+  gap: 0;
   min-width: 0;
   padding: 0;
   font-weight: 600;
   background: none;
   border: 0;
+  border-radius: 0;
+  transform: none;
 }
 
 .company-table-title .company-card:hover,
@@ -683,8 +704,108 @@
   background: var(--text-accent);
 }
 
-/* Список: компактные строки «маркер · заголовок · бейджи», а не карточки
-   на всю ширину — этим он отличается от вида «Карточки». */
+/* Вакансии в виде «Кнопки»: компактные кнопки-ссылки в свободной сетке.
+   Скоуп — только доски (`.board-cols`), потому что тот же `.vacancy-card`
+   живёт ещё в списке соседей на странице второго источника и там остаётся
+   обычной карточкой с метаданными. */
+.board-cols .vacancy-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0.4rem 0.65rem;
+  color: inherit;
+  text-decoration: none;
+  background: var(--card-background);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.board-cols .vacancy-card:hover,
+.board-cols .vacancy-card:focus-visible {
+  color: var(--text-accent);
+  border-color: var(--text-accent);
+  background: var(--interactive-hover);
+  transform: translateY(-1px);
+}
+
+.board-cols .vacancy-card:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: 2px;
+}
+
+.board-cols .vacancy-card-top {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.board-cols .vacancy-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+.board-cols .vacancy-salary {
+  flex: none;
+  padding: 0 0.45rem;
+  color: var(--text-accent);
+  font-size: 0.72rem;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--text-accent) 12%, transparent);
+  border-radius: var(--radius-full);
+}
+
+/* «Вилку не назвали» — состояние, а не ноль: приглушено, но не спрятано. */
+.board-cols .vacancy-salary.is-missing {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  background: color-mix(in srgb, var(--text-muted) 12%, transparent);
+}
+
+/* Теги компании, города и уровня — отдельные пилюли под названием: так
+   кнопка остаётся компактной, а контекст объявления читается сразу. */
+.board-cols .vacancy-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.board-cols .vacancy-tag {
+  max-width: 100%;
+  padding: 0 0.4rem;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  line-height: 1.55;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--background-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+}
+
+/* Мета и источник остаются в разметке (их читают таблица и список), но в
+   кнопке не показываются: их заменяют теги, иначе кнопка снова становится
+   карточкой. */
+.board-cols .vacancy-card .vacancy-meta,
+.board-cols .vacancy-card .vacancy-source {
+  display: none;
+}
+
+/* Список: компактные строки «маркер · заголовок · бейджи», а не кнопки —
+   этим он отличается от вида «Кнопки». */
 .vacancy-view-list {
   display: grid;
   gap: var(--space-5);
@@ -723,13 +844,21 @@
    переехали в бейджи рядом, но узел не меняется — таблица читает его подписи. */
 .vacancy-view-list .vacancy-card {
   display: inline;
+  gap: 0;
   min-width: 0;
   padding: 0;
   background: none;
   border: 0;
+  border-radius: 0;
+  transform: none;
+}
+
+.vacancy-view-list .vacancy-card .vacancy-card-top {
+  display: inline;
 }
 
 .vacancy-view-list .vacancy-card .vacancy-salary,
+.vacancy-view-list .vacancy-card .vacancy-tags,
 .vacancy-view-list .vacancy-card .vacancy-meta,
 .vacancy-view-list .vacancy-card .vacancy-source {
   display: none;
@@ -786,10 +915,23 @@
   font: inherit;
   font-size: 0.82rem;
   color: var(--text-muted);
+  text-decoration: none;
   background: none;
   border: 0;
   border-bottom: 2px solid transparent;
   cursor: pointer;
+}
+
+/* Компания со своей страницей в группировке «По компании»: вкладка ведёт на
+   /company/<slug>/, а стрелка говорит, что это переход, а не переключатель. */
+.board-group-tab--link::after {
+  content: "↗";
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.board-group-tab--link:hover {
+  color: var(--text-accent);
 }
 
 .board-group-tab:hover {
@@ -815,7 +957,7 @@
    `.board-cols`: вкладки и строки считаются как единая таблица. */
 #vacancy-board[data-view="table"] > *,
 #vacancy-board[data-view="list"] > *,
-#vacancy-board[data-view="cards"] > * {
+#vacancy-board[data-view="buttons"] > * {
   grid-column: 1 / -1;
   min-width: 0;
 }
@@ -833,47 +975,20 @@
   min-width: 0;
 }
 
-/* Карточки: вкладки по группам, внутри активной — все карточки на всю ширину. */
-.vacancy-cards-view {
+/* Кнопки: вкладки по группам, внутри активной — свободная сетка кнопок-ссылок. */
+.vacancy-buttons-view {
   display: grid;
   gap: var(--space-4);
   min-width: 0;
 }
 
-.vacancy-card-stack {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-/* На широком экране карточки идут в две колонки: одна карточка во всю
-   строку 1356px растягивала доску на 14 000px и оставляла пустую середину. */
-@media (min-width: 861px) {
-  .vacancy-card-stack {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
-  }
-}
-
-.vacancy-card-stack .vacancy-card {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-4);
-}
-
-.vacancy-card-stack .vacancy-card-top {
+.vacancy-button-stack {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.vacancy-card-stack .vacancy-title {
-  font-size: 1rem;
-}
-
-.vacancy-card-stack .vacancy-meta {
-  font-size: 0.82rem;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 /* Таблица: карточка остаётся ссылкой в первой ячейке, остальные ячейки —
@@ -913,20 +1028,37 @@
 
 .vacancy-table-title .vacancy-card {
   display: inline;
+  gap: 0;
   padding: 0;
   font-weight: 600;
   background: none;
   border: 0;
+  border-radius: 0;
+  transform: none;
 }
 
-.vacancy-table-title .vacancy-card:hover {
+.vacancy-table-title .vacancy-card .vacancy-card-top {
+  display: inline;
+}
+
+/* В списке и таблице ссылка снова текст: hover кнопки (рамка, фон, подъём)
+   к ней не применяется — только акцентный цвет. */
+.vacancy-view-list .vacancy-card:hover,
+.vacancy-view-list .vacancy-card:focus-visible,
+.vacancy-table-title .vacancy-card:hover,
+.vacancy-table-title .vacancy-card:focus-visible {
   color: var(--text-accent);
+  background: none;
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
+  transform: none;
 }
 
 /* В таблице вилка и мета видны в своих ячейках: внутри ссылки их прячем,
    иначе каждая строка печатает одно и то же дважды. */
 .vacancy-table-title .vacancy-card .vacancy-salary,
+.vacancy-table-title .vacancy-card .vacancy-tags,
 .vacancy-table-title .vacancy-card .vacancy-meta,
 .vacancy-table-title .vacancy-card .vacancy-source {
   display: none;

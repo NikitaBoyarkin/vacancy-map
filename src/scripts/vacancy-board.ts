@@ -14,9 +14,9 @@
  *
  * Правила, которые здесь важнее кода:
  *
- * 1. **Карточка — источник данных, разметка — рабочая страница.** Карточки
- *    рендерит сервер, скрипт только переставляет узлы, поэтому ссылки и
- *    подписи от перегруппировки не пересобираются.
+ * 1. **Кнопка-ссылка — источник данных, разметка — рабочая страница.** Узлы
+ *    рендерит сервер, скрипт только переставляет их, поэтому ссылки и подписи
+ *    от перегруппировки не пересобираются.
  * 2. **Параметр адреса валидируется по option-ам самой доски**, а не по
  *    глобальному списку осей: у «Без вилки» денежной оси нет, поэтому
  *    `?no-salary-g=salary` откатит к дефолту, хотя такая ось вообще существует.
@@ -30,6 +30,7 @@ import {
   DEFAULT_VACANCY_VIEW,
   boardCountLabel,
   isVacancyView,
+  normalizeVacancyView,
   vacancyBoard,
   vacancySearchIndex,
   vacancyTableColumns,
@@ -45,8 +46,30 @@ import { board as boardDict } from "../i18n/dict/board";
 
 /** Все доски страницы размечены `data-vacancy-board="<имя>"`. */
 export function initVacancyBoards(): void {
+  const companyLinks = readCompanyLinks();
   for (const board of document.querySelectorAll<HTMLElement>("[data-vacancy-board]")) {
-    initVacancyBoard(board);
+    initVacancyBoard(board, companyLinks);
+  }
+}
+
+/**
+ * Карта «компания → адрес её страницы» из JSON-блока страницы. Без блока или
+ * с битым JSON возвращаем пустую карту: вкладки компаний тогда остаются
+ * кнопками переключения группы, а не ломают доску.
+ */
+function readCompanyLinks(): Record<string, string> {
+  const node = document.getElementById("employer-links");
+  if (!node?.textContent) return {};
+  try {
+    const parsed: unknown = JSON.parse(node.textContent);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return Object.fromEntries(
+      Object.entries(parsed as Record<string, unknown>).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    );
+  } catch {
+    return {};
   }
 }
 
@@ -55,7 +78,7 @@ export function initVacancyBoards(): void {
  * что был у единственной доски: `board`, `group`, `sort`, `filter`, `count`,
  * `empty`, `view`, `view-label`.
  */
-function initVacancyBoard(board: HTMLElement): void {
+function initVacancyBoard(board: HTMLElement, companyLinks: Record<string, string>): void {
   const name = board.dataset.vacancyBoard ?? "vacancy";
   const gid = (part: string): string => `${name}-${part}`;
   // Параметр адреса доски: у главной — старые однобуквенные `g/s/f/v`, у
@@ -75,7 +98,7 @@ function initVacancyBoard(board: HTMLElement): void {
     const lang: Lang = isLang(board.dataset.lang) ? board.dataset.lang : "ru";
     const t = binder(lang, boardDict);
 
-    // Вид — состояние раскладки, а не выбор данных: `cards` совпадает с HTML,
+    // Вид — состояние раскладки, а не выбор данных: `buttons` совпадает с HTML,
     // который отдаёт сервер, поэтому без JS читатель видит тот же список.
     let view: VacancyViewKey = DEFAULT_VACANCY_VIEW;
 
@@ -96,8 +119,8 @@ function initVacancyBoard(board: HTMLElement): void {
     const serverDefaultGroup = groupSelect.value;
     const serverDefaultSort = sortSelect.value;
 
-    // Карточка — источник данных: скрипт переставляет уже отрендеренные узлы,
-    // поэтому ссылки, подписи и числа в них не пересобираются.
+    // Узел вакансии — источник данных: скрипт переставляет уже отрендеренные
+    // ссылки, поэтому подписи и числа в них не пересобираются.
     const byEntry = new Map<VacancyItem, HTMLElement>();
     const num = (value: string | undefined) => (value ? Number(value) : null);
     const entries = cards.map((card) => {
@@ -120,7 +143,7 @@ function initVacancyBoard(board: HTMLElement): void {
       byEntry.set(entry, card);
       return entry;
     });
-    // Обратная связка: отбор возвращает элементы, а прятать надо карточки.
+    // Обратная связка: отбор возвращает элементы, а прятать надо узлы-ссылки.
     const entryOfCard = new Map(cards.map((card, i) => [card, entries[i]]));
 
     // Индекс собирается один раз: `prepare` стеммит поля заголовка, компании и
@@ -157,10 +180,24 @@ function initVacancyBoard(board: HTMLElement): void {
       tablist.setAttribute("role", "tablist");
       tablist.setAttribute("aria-label", t("groups.tabs.label"));
       tabByKey.clear();
+      const byCompany = groupSelect.value === "company";
       buckets.forEach((bucket, index) => {
-        const tab = document.createElement("button");
-        tab.type = "button";
-        tab.className = "board-group-tab";
+        // В группировке «По компании» у работодателя с собранной страницей
+        // вкладка — ссылка на неё; у остальных (меньше трёх вакансий) —
+        // кнопка переключения группы, как раньше.
+        const link = byCompany ? companyLinks[bucket.label] : undefined;
+        let tab: HTMLElement;
+        if (link) {
+          const anchor = document.createElement("a");
+          anchor.href = link;
+          anchor.className = "board-group-tab board-group-tab--link";
+          tab = anchor;
+        } else {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "board-group-tab";
+          tab = button;
+        }
         // Имя доски в id: пять досок на одной странице не должны получить
         // одинаковые `aria-controls`, как только каждая собрала свои вкладки.
         tab.id = `vg-${name}-tab-${index}`;
@@ -354,15 +391,15 @@ function initVacancyBoard(board: HTMLElement): void {
         });
         fragment.append(wrapper);
       } else {
-        // Карточки: вкладки по группам, внутри активной — все её карточки в
-        // одном столбце на всю ширину. Узел карточки не клонируется.
+        // Кнопки: вкладки по группам, внутри активной — компактные
+        // кнопки-ссылки в свободной сетке. Узел ссылки не клонируется.
         const wrapper = document.createElement("div");
-        wrapper.className = "vacancy-cards-view";
+        wrapper.className = "vacancy-buttons-view";
         wrapper.append(createGroupTabs(buckets));
 
         buckets.forEach((bucket, index) => {
           const panel = document.createElement("section");
-          panel.className = "vacancy-card-stack";
+          panel.className = "vacancy-button-stack";
           panel.dataset.key = bucket.key;
           panel.dataset.groupPanel = bucket.key;
           panel.id = `vg-${name}-panel-${index}`;
@@ -378,7 +415,7 @@ function initVacancyBoard(board: HTMLElement): void {
       }
 
       board.replaceChildren(fragment);
-      if (view === "table" || view === "list" || view === "cards") {
+      if (view === "table" || view === "list" || view === "buttons") {
         const keys = [...tabByKey.keys()];
         // Выбор переживает смену вида и сортировки, пока группа существует;
         // при смене группировки ключей уже нет — открываем первую.
@@ -419,7 +456,8 @@ function initVacancyBoard(board: HTMLElement): void {
     const viewParam = fromUrl(urlKey("v"));
     if (hasOption(groupSelect, groupParam)) groupSelect.value = groupParam;
     if (hasOption(sortSelect, sortParam)) sortSelect.value = sortParam;
-    if (isVacancyView(viewParam)) view = viewParam;
+    const normalizedView = normalizeVacancyView(viewParam);
+    if (normalizedView) view = normalizedView;
 
     // Первый render приводит серверную разметку к состоянию из адреса: без
     // параметров он переставляет те же узлы в тот же порядок.

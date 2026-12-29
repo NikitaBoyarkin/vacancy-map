@@ -64,6 +64,28 @@ class VacancyBoardTest(unittest.TestCase):
     def test_default_panel_is_the_board(self):
         self.assertEqual("board", PANEL.findall(self.html)[0][1])
 
+    def test_main_board_offers_grouping_by_company(self):
+        panel = self.slices.get("board", "")
+        select = re.search(r'<select id="vacancy-group">(.*?)</select>', panel, re.S)
+        self.assertIsNotNone(select, "нет select группировки основной доски")
+        self.assertIn('<option value="company"', select.group(1), "нет группировки по компании")
+
+    def test_employer_links_lead_to_company_pages(self):
+        """Карта компаний для вкладок группировки «По компании».
+
+        Клиентский скрипт берёт её из JSON-блока: работодатель с собранной
+        страницей получает вкладку-ссылку, остальные — кнопку переключения.
+        """
+        for page, prefix in ((PAGE, "/vacancy-map/"), (DOCS / "en" / "vacancy" / "index.html", "/vacancy-map/en/")):
+            raw = page.read_text(encoding="utf-8")
+            block = re.search(
+                r'<script[^>]*id="employer-links"[^>]*>(.*?)</script>', raw, re.S
+            )
+            self.assertIsNotNone(block, f"{page}: нет карты employer-links")
+            links = json.loads(block.group(1))
+            self.assertEqual(f"{prefix}company/ozon/", links.get("Ozon"))
+            self.assertNotIn("Без компании", links)
+
     def test_board_tools_live_in_the_board_panel(self):
         """Инструменты — в правом верхнем углу панели, а не в рейле вкладок.
 
@@ -136,6 +158,32 @@ class VacancyBoardTest(unittest.TestCase):
             with self.subTest(field=field):
                 self.assertIn(field, card)
 
+    def test_buttons_show_company_city_and_level_as_tags(self):
+        """В кнопке вакансии — теги компании, города и уровня (опыта).
+
+        Мета и источник скрыты в этом виде; теги обязаны быть в разметке,
+        иначе кнопка останется без контекста объявления.
+        """
+        for tab in ("board", "fresh", "no-salary", "external", "closed"):
+            panel = self.slices.get(tab)
+            if panel is None:
+                continue
+            with self.subTest(tab=tab):
+                cards = panel.count(CARD)
+                self.assertEqual(
+                    cards,
+                    panel.count('class="vacancy-tags"'),
+                    f"{tab}: не у каждой кнопки есть теги",
+                )
+                first = panel[panel.index(CARD) :]
+                card = first[: first.index("</a>")]
+                minimum = 2 if tab == "external" else 3
+                self.assertGreaterEqual(
+                    card.count('class="vacancy-tag"'),
+                    minimum,
+                    f"{tab}: у кнопки меньше {minimum} тегов",
+                )
+
 
 class BoardPanelsTest(unittest.TestCase):
     """Инструменты разрезов — в их панелях, оси — те, что у среза есть.
@@ -207,7 +255,7 @@ class BoardPanelsTest(unittest.TestCase):
     def test_axes_match_what_the_slice_holds(self):
         expected = {
             "fresh": {
-                "groups": ["role", "experience", "workplace", "salary", "age"],
+                "groups": ["role", "company", "experience", "workplace", "salary", "age"],
                 "sorts": [
                     "published-desc",
                     "published-asc",
@@ -220,7 +268,7 @@ class BoardPanelsTest(unittest.TestCase):
             # Сама вкладка — отсутствие вилки: денежные оси здесь ничего не
             # группируют и не сортируют.
             "no-salary": {
-                "groups": ["role", "experience", "workplace", "age"],
+                "groups": ["role", "company", "experience", "workplace", "age"],
                 "sorts": ["published-desc", "published-asc", "title", "company"],
             },
             # У источников нет роли, опыта, даты и вилки — их оси свои.
@@ -230,7 +278,7 @@ class BoardPanelsTest(unittest.TestCase):
             },
             # У архива нет свежести: все записи старше недели.
             "closed": {
-                "groups": ["role", "experience", "workplace", "salary"],
+                "groups": ["role", "company", "experience", "workplace", "salary"],
                 "sorts": [
                     "published-desc",
                     "published-asc",
@@ -349,10 +397,10 @@ class VacancyViewSwitchTest(unittest.TestCase):
         bounds = marks + [raw.rfind("</main>")]
         return {key: raw[bounds[i] : bounds[i + 1]] for i, key in enumerate(keys)}
 
-    def test_buttons_are_in_reading_order_and_cards_is_pressed(self):
+    def test_buttons_are_in_reading_order_and_buttons_is_pressed(self):
         expected = {
-            "ru": [("table", "Таблица"), ("cards", "Карточки"), ("list", "Список")],
-            "en": [("table", "Table"), ("cards", "Cards"), ("list", "List")],
+            "ru": [("table", "Таблица"), ("buttons", "Кнопки"), ("list", "Список")],
+            "en": [("table", "Table"), ("buttons", "Buttons"), ("list", "List")],
         }
         for lang, path in self.PAGES.items():
             with self.subTest(lang=lang):
@@ -385,13 +433,13 @@ class VacancyViewSwitchTest(unittest.TestCase):
                             if self._attr(match.group(0), "aria-pressed") == "true"
                         ]
                         self.assertEqual(
-                            ["cards"],
+                            ["buttons"],
                             pressed,
                             f"{path}: у «{board}» активен не серверный вид",
                         )
                         tag = re.search(rf'<[^>]*\bid="{board}-board"[^>]*>', raw)
                         self.assertIsNotNone(tag, f"{path}: нет тега доски «{board}»")
-                        self.assertEqual("cards", self._attr(tag.group(0), "data-view"))
+                        self.assertEqual("buttons", self._attr(tag.group(0), "data-view"))
 
     def test_each_board_group_is_labelled(self):
         for lang, path in self.PAGES.items():

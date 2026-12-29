@@ -4,9 +4,9 @@
 значит, если разметка или `data-view` на доске разошлись с тем, что ждёт
 клиентский скрипт. Три обещания:
 
-1. над доской три кнопки в порядке «Таблица / Карточки / Список» (EN — свои
-   подписи), активна серверная `cards`;
-2. у `#company-board` стоит `data-view="cards"` и `data-lang` страницы —
+1. над доской три кнопки в порядке «Таблица / Кнопки / Список» (EN — свои
+   подписи), активна серверная `buttons`;
+2. у `#company-board` стоит `data-view="buttons"` и `data-lang` страницы —
    скрипт читает язык и вид из разметки, а не угадывает;
 3. перекрёстные ссылки из тела `/vacancy/` и `/company/` убраны: навигация
    между разделами живёт в шапке и меню, а не строкой под лидом.
@@ -36,14 +36,14 @@ class CompanyBoardViewsTest(unittest.TestCase):
         "en": DOCS / "en" / "company" / "index.html",
     }
 
-    def test_view_buttons_in_order_and_cards_is_pressed(self) -> None:
+    def test_view_buttons_in_order_and_buttons_is_pressed(self) -> None:
         expected = {
-            "ru": [("table", "Таблица"), ("cards", "Карточки"), ("list", "Список")],
-            "en": [("table", "Table"), ("cards", "Cards"), ("list", "List")],
+            "ru": [("table", "Таблица"), ("buttons", "Кнопки"), ("list", "Список")],
+            "en": [("table", "Table"), ("buttons", "Buttons"), ("list", "List")],
         }
         pressed_expected = {
-            "ru": "Карточки",
-            "en": "Cards",
+            "ru": "Кнопки",
+            "en": "Buttons",
         }
         for lang, path in self.PAGES.items():
             with self.subTest(lang=lang):
@@ -77,7 +77,7 @@ class CompanyBoardViewsTest(unittest.TestCase):
                 self.assertIn('aria-labelledby="company-view-label"', raw)
                 tag = re.search(r'<[^>]*\bid="company-board"[^>]*>', raw)
                 self.assertIsNotNone(tag, f"{path}: нет тега доски")
-                self.assertEqual("cards", attr(tag.group(0), "data-view"))
+                self.assertEqual("buttons", attr(tag.group(0), "data-view"))
                 self.assertEqual(lang, attr(tag.group(0), "data-lang"))
 
     def test_view_switch_sits_in_the_tools_before_the_board(self) -> None:

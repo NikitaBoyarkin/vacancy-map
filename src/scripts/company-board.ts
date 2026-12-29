@@ -3,11 +3,11 @@
  * (`vacancy-board.ts`) — группировка, сортировка, поиск, три вида и вкладки
  * групп.
  *
- * Карточка — источник данных: сервер отдаёт колонки с `.company-card` и
+ * Кнопка-ссылка — источник данных: сервер отдаёт колонки с `.company-card` и
  * `data-*`, скрипт переставляет уже отрендеренные узлы, поэтому ссылки и
  * подписи не пересобираются. Без JS страница остаётся доской колонок; с JS
- * группы собираются во вкладки, а вид (таблица / карточки / список) — это
- * раскладка тех же карточек, а не третий набор данных.
+ * группы собираются во вкладки, а вид (таблица / кнопки / список) — это
+ * раскладка тех же ссылок, а не третий набор данных.
  */
 
 import {
@@ -20,6 +20,7 @@ import {
   isCompanyGroup,
   isCompanySort,
   isCompanyView,
+  normalizeCompanyView,
   vacanciesWord,
   type CompanyEntry,
   type CompanyGroupKey,
@@ -193,7 +194,7 @@ export function initCompanyBoard(): void {
     };
 
     /**
-     * Три раскладки одного набора узлов: карточка не клонируется и не
+     * Три раскладки одного набора узлов: ссылка не клонируется и не
      * пересобирается, она переезжает в нужную обёртку. Поэтому ссылки, числа и
      * подписи остаются серверными, а вид можно вернуть кнопкой без перезагрузки.
      */
@@ -307,12 +308,12 @@ export function initCompanyBoard(): void {
         fragment.append(wrapper);
       } else {
         const wrapper = document.createElement("div");
-        wrapper.className = "vacancy-cards-view";
+        wrapper.className = "vacancy-buttons-view";
         wrapper.append(createGroupTabs(buckets));
 
         buckets.forEach((bucket, index) => {
           const panel = document.createElement("section");
-          panel.className = "vacancy-card-stack company-card-stack";
+          panel.className = "vacancy-button-stack company-button-stack";
           panel.dataset.key = bucket.key;
           panel.dataset.groupPanel = bucket.key;
           panel.id = `cg-panel-${index}`;
@@ -362,7 +363,8 @@ export function initCompanyBoard(): void {
     const viewParam = fromUrl("v");
     if (isCompanyGroup(groupParam)) groupSelect.value = groupParam;
     if (isCompanySort(sortParam)) sortSelect.value = sortParam;
-    if (isCompanyView(viewParam)) view = viewParam;
+    const normalizedView = normalizeCompanyView(viewParam);
+    if (normalizedView) view = normalizedView;
 
     // Первый render приводит серверную разметку к состоянию из адреса: без
     // параметров он переставляет те же узлы в тот же порядок.

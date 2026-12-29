@@ -5,7 +5,7 @@
  * Ключи разведены по маршрутам: `index.` — доска, `page.` — страница одного
  * работодателя. Внутри доски отдельные семейства: `group.` и `sort.` (подписи
  * селектов), `band.` (полосы группировок — ключ совпадает с `id` полосы в
- * `src/lib/company-board.ts`), `index.card.` (подписи карточки).
+ * `src/lib/company-board.ts`), `index.card.` (подписи кнопки).
  *
  * Название работодателя здесь не лежит: это данные объявления, и на английской
  * странице оно остаётся как написал работодатель (`src/i18n/README.md`).
@@ -33,7 +33,7 @@ const ru = {
   "index.lead.after": ".",
   "view.label": "Вид доски",
   "view.table": "Таблица",
-  "view.cards": "Карточки",
+  "view.buttons": "Кнопки",
   "view.list": "Список",
   "groups.tabs.label": "Разделы доски",
   "tabs.all": "Все компании",
@@ -205,7 +205,7 @@ const en: Record<keyof typeof ru, string> = {
   "index.lead.after": " next to it is the number of ranges it was computed over.",
   "view.label": "Board view",
   "view.table": "Table",
-  "view.cards": "Cards",
+  "view.buttons": "Buttons",
   "view.list": "List",
   "groups.tabs.label": "Board sections",
   "tabs.all": "All companies",

@@ -27,6 +27,7 @@ import {
   isCompanyGroup,
   isCompanySort,
   isCompanyView,
+  normalizeCompanyView,
   vacanciesWord,
 } from "../src/lib/company-board";
 
@@ -316,23 +317,26 @@ describe("подписи на английском", () => {
 });
 
 describe("вид доски работодателей", () => {
-  test("три кнопки в порядке чтения, дефолт — карточки", () => {
-    expect(DEFAULT_COMPANY_VIEW).toBe("cards");
+  test("три кнопки в порядке чтения, дефолт — кнопки", () => {
+    expect(DEFAULT_COMPANY_VIEW).toBe("buttons");
     expect(companyViews("ru")).toEqual([
       { value: "table", label: "Таблица" },
-      { value: "cards", label: "Карточки" },
+      { value: "buttons", label: "Кнопки" },
       { value: "list", label: "Список" },
     ]);
-    expect(companyViews("en").map((view) => view.label)).toEqual(["Table", "Cards", "List"]);
+    expect(companyViews("en").map((view) => view.label)).toEqual(["Table", "Buttons", "List"]);
     expect(companyViews("en").map((view) => view.value)).toEqual(
       companyViews("ru").map((view) => view.value),
     );
   });
 
-  test("валидатор адреса принимает только три ключа", () => {
-    expect(["table", "cards", "list"].every(isCompanyView)).toBe(true);
+  test("валидатор адреса принимает три ключа, старый cards ведёт в кнопки", () => {
+    expect(["table", "buttons", "list"].every(isCompanyView)).toBe(true);
     expect(isCompanyView("grid")).toBe(false);
     expect(isCompanyView("")).toBe(false);
+    expect(normalizeCompanyView("cards")).toBe("buttons");
+    expect(normalizeCompanyView("buttons")).toBe("buttons");
+    expect(normalizeCompanyView("grid")).toBeNull();
   });
 
   test("колонки таблицы — по-русски и по-английски, в одном порядке", () => {

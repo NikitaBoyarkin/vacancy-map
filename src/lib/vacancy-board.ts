@@ -72,14 +72,15 @@ export type VacancySortKey =
   | "company";
 
 /**
- * Вид доски: три раскладки одного и того же набора карточек. `table` и `list`
- * не второй источник данных, а способ показать те же объявления, поэтому все
- * три строятся из уже отрендеренных узлов и не меняют счётчики.
+ * Вид доски: три раскладки одного и того же набора объявлений. `buttons` —
+ * компактные кнопки-ссылки (дефолт), `table` и `list` — плотные раскладки для
+ * сравнения. Это не второй источник данных: все три строятся из уже
+ * отрендеренных узлов и не меняют счётчики.
  */
-export type VacancyViewKey = "table" | "cards" | "list";
+export type VacancyViewKey = "table" | "buttons" | "list";
 
-/** Дефолт совпадает с серверной разметкой: без JS читатель видит колонки. */
-export const DEFAULT_VACANCY_VIEW: VacancyViewKey = "cards";
+/** Дефолт совпадает с серверной разметкой: без JS читатель видит кнопки. */
+export const DEFAULT_VACANCY_VIEW: VacancyViewKey = "buttons";
 
 /**
  * Ключ словаря доски. `binder(lang, boardDict)` типизирован объединением ключей
@@ -93,7 +94,7 @@ type GroupRow = { value: VacancyGroupKey; key: BoardKey };
 /** Порядок кнопок переключателя — порядок чтения, а не алфавит. */
 const VIEW_ROWS: readonly { value: VacancyViewKey; key: BoardKey }[] = [
   { value: "table", key: "view.table" },
-  { value: "cards", key: "view.cards" },
+  { value: "buttons", key: "view.buttons" },
   { value: "list", key: "view.list" },
 ];
 
@@ -112,6 +113,7 @@ const TABLE_COLUMNS: readonly { id: string; key: BoardKey }[] = [
  */
 const GROUP_ROWS: readonly GroupRow[] = [
   { value: "role", key: "group.role" },
+  { value: "company", key: "group.company" },
   { value: "experience", key: "group.experience" },
   { value: "workplace", key: "group.workplace" },
   { value: "salary", key: "group.salary" },
@@ -119,13 +121,13 @@ const GROUP_ROWS: readonly GroupRow[] = [
 ];
 
 /**
- * Оси доски-разреза, которых нет на основной доске. Компания, город и источник
- * — строки снимка («Career.avito.com»), подпись — данные, а не словарь; ключи
- * словаря ниже нужны только для пустого значения («не указано»).
+ * Оси доски-разреза, которых нет на основной доске: город и источник — строки
+ * снимка («Career.avito.com»), подпись — данные, а не словарь; ключи словаря
+ * ниже нужны только для пустого значения («не указано»). Компания уже есть в
+ * `GROUP_ROWS`: по ней группируются и основная доска, и срезы.
  * «Роли» у внешних источников нет: их модель данных не различает роли.
  */
 const SLICE_GROUP_ROWS: readonly GroupRow[] = [
-  { value: "company", key: "group.company" },
   { value: "city", key: "group.city" },
   { value: "source", key: "group.source" },
 ];
@@ -164,10 +166,10 @@ export type SliceBoardSlice = "fresh" | "no-salary" | "external" | "closed";
  * недели, и одна полоса «старше недели» тоже ничего не группирует.
  */
 const SLICE_GROUP_SET: Record<SliceBoardSlice, readonly VacancyGroupKey[]> = {
-  fresh: ["role", "experience", "workplace", "salary", "age"],
-  "no-salary": ["role", "experience", "workplace", "age"],
+  fresh: ["role", "company", "experience", "workplace", "salary", "age"],
+  "no-salary": ["role", "company", "experience", "workplace", "age"],
   external: ["company", "city", "workplace", "source"],
-  closed: ["role", "experience", "workplace", "salary"],
+  closed: ["role", "company", "experience", "workplace", "salary"],
 };
 
 /** Денежные и календарные сортировки предлагаются только там, где есть данные. */
@@ -244,10 +246,20 @@ export function isVacancyView(value: string): value is VacancyViewKey {
   return (VIEW_KEYS as string[]).includes(value);
 }
 
-/** «Таблица», «Карточки», «Список» — подписи кнопок на языке страницы. */
+/** «Таблица», «Кнопки», «Список» — подписи кнопок на языке страницы. */
 export function vacancyViews(lang: Lang): { value: VacancyViewKey; label: string }[] {
   const t = binder(lang, boardDict);
   return VIEW_ROWS.map((row) => ({ value: row.value, label: t(row.key) }));
+}
+
+/**
+ * Старый ключ `?v=cards` из опубликованных ссылок: вид «Карточки» заменён
+ * кнопками, но адрес не должен ломаться и откатываться к дефолту. Возвращает
+ * `null` для неизвестного значения — параметр тогда отбрасывается.
+ */
+export function normalizeVacancyView(value: string): VacancyViewKey | null {
+  if (isVacancyView(value)) return value;
+  return value === "cards" ? "buttons" : null;
 }
 
 /** Подписи колонок таблицы: те же правила, что у групп и сортировок. */
