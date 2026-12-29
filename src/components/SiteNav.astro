@@ -123,6 +123,23 @@ const SECTIONS = NAV.filter((item) => HEADER_KEYS.has(item.key));
     <input id="site-q" type="search" name="q" placeholder={t("search.placeholder")} autocomplete="off" />
   </form>
 
+  {/* Сравнение отложенных: счётчик читает тот же ключ localStorage, что
+      «Отложить» на странице вакансии и шортлист карты. Ссылка ведёт на карту
+      с `?compare=1` — она откроет готовое сравнение, а не пустую карту. */}
+  <a
+    class="site-compare"
+    id="site-compare"
+    href={href(lang, "?compare=1")}
+    aria-label={t("saved.compare")}
+    title={t("saved.compare")}
+  >
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 4h12v16l-6-4-6 4z"></path>
+    </svg>
+    <span class="site-compare-label">{t("saved.compare")}</span>
+    <span class="site-compare-count" data-saved-count hidden>0</span>
+  </a>
+
   <button
     class="theme-toggle"
     id="theme-toggle"
@@ -148,4 +165,5 @@ const SECTIONS = NAV.filter((item) => HEADER_KEYS.has(item.key));
 
 <script>
   import "../scripts/theme.ts";
+  import "../scripts/saved.ts";
 </script>

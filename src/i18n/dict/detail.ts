@@ -49,6 +49,8 @@ const ru = {
   "action.backMap": "К карте",
   "action.openHh": "Открыть на hh",
   "action.showOnMap": "Показать на карте",
+  "action.save": "Отложить",
+  "action.saved": "Отложено",
 
   // Медиана рынка рядом с вилкой вакансии.
   "market.aria": "Медиана по рынку",
@@ -188,6 +190,8 @@ const en: Record<keyof typeof ru, string> = {
   "action.backMap": "To the map",
   "action.openHh": "Open on hh",
   "action.showOnMap": "Show on the map",
+  "action.save": "Save",
+  "action.saved": "Saved",
 
   "market.aria": "Market median",
   "market.label": "Median {source}",

@@ -32,6 +32,8 @@ const ru = {
   "search.label": "Поиск по вакансиям",
   "search.placeholder": "Найти",
 
+  "saved.compare": "Сравнить отложенные",
+
   "theme.toggle": "Сменить тему",
   "theme.dark": "Тёмная",
   "theme.light": "Светлая",
@@ -91,6 +93,8 @@ const en: Record<keyof typeof ru, string> = {
 
   "search.label": "Search jobs",
   "search.placeholder": "Search",
+
+  "saved.compare": "Compare saved jobs",
 
   "theme.toggle": "Change theme",
   "theme.dark": "Dark",

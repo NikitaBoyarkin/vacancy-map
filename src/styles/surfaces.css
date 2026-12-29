@@ -373,19 +373,26 @@
   margin-top: var(--space-4);
 }
 
-.compare-pick label {
+.compare-pick-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   max-width: 100%;
-  padding: 6px 10px;
+  padding: 4px 4px 4px 10px;
   font-size: 0.76rem;
   background: var(--background-tertiary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-full);
 }
 
-.compare-pick span {
+.compare-pick label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.compare-pick label span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -400,6 +407,35 @@
 
 .compare-pick label:has(input:disabled) {
   opacity: 0.45;
+}
+
+/* Крестик «убрать из отложенных» — рядом с чипом, не внутри label: клик по
+   label переключает чекбокс, а этот — удаляет вакансию из списка. */
+.compare-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.compare-remove:hover {
+  color: var(--text-accent);
+  background: var(--interactive-hover);
+}
+
+.compare-remove:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: 1px;
 }
 
 .compare-table-wrap {

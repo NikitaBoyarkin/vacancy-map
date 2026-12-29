@@ -128,6 +128,7 @@ const ru = {
   "compare.empty":
     "Отложенных вакансий нет. Откройте вакансию на карте и нажмите «Отложить» — сравнение собирается из отложенных.",
   "compare.pick": "Отметьте минимум {min} вакансии — до {max} в одной таблице.",
+  "compare.remove": "Убрать из отложенных: {name}",
   "compare.metric": "Метрика",
   "compare.row.company": "Компания",
   "compare.row.city": "Город",
@@ -285,6 +286,7 @@ const en: Record<keyof typeof ru, string> = {
   "compare.empty":
     "No saved jobs yet. Open a job on the map and press “Save” — the comparison is built from saved jobs.",
   "compare.pick": "Pick at least {min} jobs — up to {max} per table.",
+  "compare.remove": "Remove from saved: {name}",
   "compare.metric": "Metric",
   "compare.row.company": "Company",
   "compare.row.city": "City",

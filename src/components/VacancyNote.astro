@@ -260,6 +260,17 @@ const TABS = [
       data-vacancy-id={data.id}
     >{t("action.openHh")}</a>
     <a class="button" data-back-map href={link(`#v=${data.id}`)}>{t("action.showOnMap")}</a>
+    <button
+      class="button save-btn"
+      type="button"
+      data-save-vacancy={data.id}
+      data-save-label={t("action.save")}
+      data-saved-label={t("action.saved")}
+      aria-pressed="false"
+    >
+      <svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg>
+      <span class="save-label">{t("action.save")}</span>
+    </button>
   </p>
 
   {/* Разделы — вкладками, как на `/eda/`, `/changes/` и `/graph/`. В HTML
@@ -473,8 +484,26 @@ const TABS = [
   .vacancy-actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.6rem;
     margin: 0 0 1.4rem;
+  }
+  /* Кнопка «Отложить» — тот же .button, но это <button>, а не ссылка:
+     возвращаем курсор и шрифт, которые браузер не наследует у <a>. */
+  .save-btn {
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .save-btn .icon {
+    width: 16px;
+    height: 16px;
+  }
+  .save-btn[aria-pressed="true"] {
+    color: var(--text-accent);
+    border-color: var(--text-accent);
+    background: color-mix(in srgb, var(--text-accent) 12%, var(--card-background));
   }
   .vacancy-description-note {
     margin: 0 0 0.8rem;

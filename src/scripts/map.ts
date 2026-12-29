@@ -600,6 +600,12 @@ async function boot() {
     state.roleNames = data.roles;
     state.grades = data.grades;
     restore();
+    // Отложенные из прошлого снимка могли исчезнуть из выдачи: стираем их
+    // сразу, чтобы compare-count/shortlist-count и шапка не считали призраков.
+    // `persist()` ниже (в fillStats) запишет очищенный список и сообщит шапке.
+    const knownIds = new Set(state.points.map((point) => point.id));
+    const keptSaved = [...state.saved].filter((id) => knownIds.has(id));
+    if (keptSaved.length !== state.saved.size) state.saved = new Set(keptSaved);
     bindUi();
     bindLayers();
     fillStats();
@@ -626,6 +632,20 @@ async function boot() {
     buildCitySelect();
     restoreFromUrl();
     openFromHash();
+    // Шапка ведёт на карту с `?compare=1`: открываем готовое сравнение
+    // отложенных и убираем служебный параметр из адреса, чтобы закрытая
+    // модалка не открывалась снова после перезагрузки.
+    const compareParams = new URLSearchParams(location.search);
+    if (compareParams.get("compare") === "1") {
+      openCompare();
+      compareParams.delete("compare");
+      const query = compareParams.toString();
+      history.replaceState(
+        null,
+        "",
+        `${location.pathname}${query ? `?${query}` : ""}${location.hash}`,
+      );
+    }
     // Гекс-сетка суши — первая в очереди после кадра и не блокирует остальное:
     // берега, навыки и движок поиска друг от друга не зависят.
     loadGlobeLand();
@@ -758,6 +778,9 @@ function persist() {
   } catch {
     /* приватный режим: шортлист живёт до перезагрузки */
   }
+  // Та же кнопка «Сравнить отложенные» живёт в шапке на всех страницах:
+  // сообщаем ей, что счётчик изменился, не перезагружая страницу.
+  window.dispatchEvent(new Event("vacancy-map:saved-change"));
   $("shortlist-count").textContent = state.saved.size;
   updateCompareButton();
 }
@@ -2966,6 +2989,8 @@ function renderCompare() {
 
   const atLimit = compare.ids.length >= MAX_COMPARE;
   for (const row of rows) {
+    const item = document.createElement("div");
+    item.className = "compare-pick-item";
     const label = document.createElement("label");
     const box = document.createElement("input");
     box.type = "checkbox";
@@ -2982,9 +3007,29 @@ function renderCompare() {
       renderCompare();
     });
     const text = document.createElement("span");
-    text.textContent = `${row.company || "—"} · ${row.name}`;
+    const rowName = row.company ? `${row.company} · ${row.name}` : row.name;
+    text.textContent = rowName;
     label.append(box, text);
-    pick.append(label);
+
+    // Убрать из отложенных можно прямо здесь: чекбокс только выбирает
+    // колонки для таблицы, а крестик удаляет вакансию из списка и из
+    // localStorage (и из шортлиста карты — это один список).
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "compare-remove";
+    remove.textContent = "×";
+    remove.title = t("compare.remove", { name: rowName });
+    remove.setAttribute("aria-label", t("compare.remove", { name: rowName }));
+    remove.addEventListener("click", () => {
+      state.saved.delete(row.id);
+      compare.ids = compare.ids.filter((id) => id !== row.id);
+      $("live").textContent = t("live.unsaved");
+      persist();
+      if (state.selected) select(state.selected, false);
+      else renderList();
+    });
+    item.append(label, remove);
+    pick.append(item);
   }
 
   const chosen = rows.filter((row) => compare.ids.includes(row.id));
@@ -3297,6 +3342,18 @@ function bindUi() {
   $("slices-close").addEventListener("click", closeSlices);
   $("slices").addEventListener("click", (event) => {
     if (event.target === $("slices")) closeSlices();
+  });
+
+  // Отложенные меняются и в другой вкладке (страница вакансии, шапка):
+  // перечитываем тот же ключ, иначе карта при следующем persist вернула бы
+  // удалённую вакансию обратно своим устаревшим state.saved.
+  window.addEventListener("storage", (event) => {
+    if (event.key !== null && event.key !== SAVED_KEY) return;
+    restore();
+    $("shortlist-count").textContent = state.saved.size;
+    updateCompareButton();
+    if (state.selected) select(state.selected, false);
+    else renderList();
   });
 
   $("compare-open").addEventListener("click", openCompare);

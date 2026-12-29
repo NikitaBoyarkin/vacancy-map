@@ -185,6 +185,65 @@
   border-color: var(--text-accent);
 }
 
+/* Сравнить отложенные. Та же пилюля, что у быстрых разделов, плюс счётчик
+   отложенных; подпись прячется раньше, чем шапка перестаёт помещаться. */
+.site-compare {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 30px;
+  padding: 2px var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  background: var(--card-background);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    background var(--dur-fast) ease;
+}
+
+.site-compare .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.site-compare:hover {
+  color: var(--text-accent);
+  border-color: var(--text-accent);
+}
+
+.site-compare-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--text-accent) 16%, transparent);
+  color: var(--text-accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.site-compare-count[hidden] {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .site-compare-label {
+    display: none;
+  }
+}
+
 .site-footer {
   flex: none;
   margin-top: auto;
@@ -308,6 +367,15 @@ html {
   }
 
   .site-nav {
+    gap: var(--space-2);
     padding-inline: var(--space-3);
+  }
+
+  .site-compare {
+    padding: 2px var(--space-2);
+  }
+
+  .site-search input {
+    width: 5.5rem;
   }
 }

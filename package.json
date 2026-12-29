@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "LAUNCH_EDITOR=$HOME/.local/bin/zed-open astro dev",
-    "prebuild": "bun run scripts/vacancy-notes.ts --prune && bun run scripts/neo4j-mini.ts && bun run scripts/export-map-links.ts && uv run --with 'city2graph==1.2.1' python data/spatial_links.py",
+    "prebuild": "bun run scripts/vacancy-notes.ts --prune && bun run scripts/neo4j-mini.ts && bun run scripts/export-map-links.ts && bun run scripts/export-vacancy-ids.ts && uv run --with 'city2graph==1.2.1' python data/spatial_links.py",
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
