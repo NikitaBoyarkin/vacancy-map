@@ -27,7 +27,7 @@ hh — один слой; второй слой «Другие источник�
 - Сейчас источники: `career.avito.com` (`data/collect_avito.py`, публичная ручка публикаций),
   `career.habr.com` (`data/collect_habr.py`: список — `/api/frontend/vacancies`, карточка —
   JSON-LD `JobPosting` с городом, датой и полным HTML описания), `geekjob.ru`, `t.me` и
-  `cian.huntflow.io` (импорт из Z-core — `data/collect_zcore.py`, по файлу на источник и дату).
+  `cian.huntflow.io` и `getmatch.ru` (импорт из Z-core — `data/collect_zcore.py`, по файлу на источник и дату).
   Заметка Z-core — наш конспект, не текст работодателя: её строка обязана нести
   `description_state: "unavailable"` и ссылку на оригинал, а не пересказ объявления.
 - Добавляя третий источник, проверь те же три вещи: адрес страницы вакансии уникален между

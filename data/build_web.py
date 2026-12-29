@@ -370,7 +370,7 @@ def build_external(root, generated):
     hh значило бы сравнивать разные единицы.
     """
     sources = []
-    for folder in ("avito", "habr", "geekjob", "telegram", "cian"):
+    for folder in ("avito", "habr", "geekjob", "telegram", "cian", "getmatch"):
         files = (
             sorted((root / "data" / folder).glob("*.json"))
             if (root / "data" / folder).exists()

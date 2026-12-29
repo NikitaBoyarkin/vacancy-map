@@ -25,6 +25,7 @@ FOLDERS = {
     "geekjob.ru": "geekjob",
     "t.me": "telegram",
     "cian.huntflow.io": "cian",
+    "getmatch.ru": "getmatch",
 }
 SOURCE = {folder: host for host, folder in FOLDERS.items()}
 
