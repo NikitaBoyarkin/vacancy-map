@@ -29,7 +29,7 @@ const ru = {
   "index.h1": "Компании",
   "index.back": "К карте",
   "index.lead":
-    "{count} {companies} с тремя и более вакансиями. Из {total} вакансий снимка hh.ru от {date}. Медиана — только по рублёвым вилкам, рядом стоит ",
+    "{count} {companies} с тремя и более вакансиями. Из {total} вакансий сайта на {date}. Медиана — только по рублёвым вилкам, рядом стоит ",
   "index.lead.after": ".",
   "view.label": "Вид доски",
   "view.table": "Таблица",
@@ -97,9 +97,9 @@ const ru = {
   // Страница работодателя.
   "page.title": "{company} — вакансии аналитика, снимок {date}",
   "page.description":
-    "Вакансии аналитики «{company}»: {count} в снимке hh.ru от {date}, медиана вилки {median} по {withSalary}. Роли, опыт и города.",
+    "Вакансии аналитики «{company}»: {count} на сайте, снимок {date}, медиана вилки {median} по {withSalary}. Роли, опыт и города.",
   "page.description.noMedian":
-    "Вакансии аналитики «{company}»: {count} в снимке hh.ru от {date}. Вилка указана у {withSalary}; медиана не считается, вилок меньше трёх.",
+    "Вакансии аналитики «{company}»: {count} на сайте, снимок {date}. Вилка указана у {withSalary}; медиана не считается, вилок меньше трёх.",
   "page.back": "К карте",
   "page.lead": "{count} вакансий в снимке от {date} — {share}% всех вакансий карты.",
   "page.lead.median": "Вилку указывают {withSalary} из {count}; медиана по ним — {median}.",
@@ -197,11 +197,11 @@ const ru = {
 const en: Record<keyof typeof ru, string> = {
   "index.title": "Companies — who hires analysts",
   "index.description":
-    "Employers of the analytics market: a board by job count, median and salary-range coverage, with groupings and sorts. hh.ru snapshot.",
+    "Employers of the analytics market: a board by job count, median and salary-range coverage, with groupings and sorts.",
   "index.h1": "Companies",
   "index.back": "To the map",
   "index.lead":
-    "{count} {companies} with three or more postings. Out of {total} postings in the hh.ru snapshot of {date}. The median covers ruble ranges only, and ",
+    "{count} {companies} with three or more postings. Out of {total} postings on the site, snapshot of {date}. The median covers ruble ranges only, and ",
   "index.lead.after": " next to it is the number of ranges it was computed over.",
   "view.label": "Board view",
   "view.table": "Table",
@@ -263,9 +263,9 @@ const en: Record<keyof typeof ru, string> = {
 
   "page.title": "{company} — analytics jobs, snapshot {date}",
   "page.description":
-    "Analytics jobs at {company}: {count} in the hh.ru snapshot of {date}, median range {median} over {withSalary} ranges. Roles, experience and cities.",
+    "Analytics jobs at {company}: {count} on the site, snapshot of {date}, median range {median} over {withSalary} ranges. Roles, experience and cities.",
   "page.description.noMedian":
-    "Analytics jobs at {company}: {count} in the hh.ru snapshot of {date}. {withSalary} name a range; no median is published because fewer than three do.",
+    "Analytics jobs at {company}: {count} on the site, snapshot of {date}. {withSalary} name a range; no median is published because fewer than three do.",
   "page.back": "To the map",
   "page.lead": "{count} postings in the snapshot of {date} — {share}% of all jobs on the map.",
   "page.lead.median": "{withSalary} of {count} name a range; their median is {median}.",

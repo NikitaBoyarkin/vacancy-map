@@ -42,7 +42,11 @@ const salary = (() => {
   if (item.salaryTo !== null) {
     return t("card.to", { money: fmtCurrency(lang, item.salaryTo, item.currency) });
   }
-  return t("card.missingSalary");
+  // У других источников вилка не публикуется — это состояние источника, а не
+  // «вилку не назвали» в том же смысле, что у вакансии hh.
+  return item.source && item.source !== "hh.ru"
+    ? t("external.noSalary")
+    : t("card.missingSalary");
 })();
 
 const missing = item.salaryFrom === null && item.salaryTo === null;
@@ -56,18 +60,20 @@ const meta = [
   .filter(Boolean)
   .join(" · ");
 
-/** Теги кнопки: компания, город и уровень (опыт). Роль остаётся в мете и в
- *  таблице/списке — в кнопке она была бы четвёртым тегом и дублировала группу. */
+/** Теги кнопки: компания, город и уровень (опыт); у других источников —
+ *  ещё и источник, чтобы карточка не выглядела вакансией hh. Роль остаётся в
+ *  мете и в таблице/списке. */
 const tags = [
   item.company || t("card.noCompany"),
   cityLabel(lang, item.city),
   experienceLabel(lang, item.experience),
+  ...(item.source && item.source !== "hh.ru" ? [item.source] : []),
 ].filter(Boolean);
 ---
 
 <a
   class="vacancy-card"
-  href={href(lang, `vacancy/${item.id}/`)}
+  href={item.url ?? href(lang, `vacancy/${item.id}/`)}
   data-id={item.id}
   data-title={item.title}
   data-company={item.company}
@@ -77,6 +83,7 @@ const tags = [
   data-workplace={item.workplace}
   data-grade={item.grade ?? ""}
   data-published={item.published}
+  data-source={item.source ?? ""}
   data-mid={item.mid ?? ""}
   data-from={item.salaryFrom ?? ""}
   data-to={item.salaryTo ?? ""}

@@ -47,10 +47,12 @@ export interface VacancyItem {
   mid: number | null;
   currency: string | null;
   /**
-   * Источник объявления — только у «Других источников» (`external.json`), у hh
-   * пусто: доска группирует по нему этот разрез («на доске hh» оси источника нет).
+   * Источник объявления: `hh.ru` у снимка hh и домен карьерного сайта у
+   * остальных строк. Доска группирует по нему и показывает тег на карточке.
    */
   source?: string | null;
+  /** Готовый адрес страницы вакансии (вместе с префиксом языка). */
+  url?: string;
 }
 
 export type VacancyGroupKey =
@@ -118,6 +120,8 @@ const GROUP_ROWS: readonly GroupRow[] = [
   { value: "workplace", key: "group.workplace" },
   { value: "salary", key: "group.salary" },
   { value: "age", key: "group.age" },
+  { value: "city", key: "group.city" },
+  { value: "source", key: "group.source" },
 ];
 
 /**
@@ -127,10 +131,7 @@ const GROUP_ROWS: readonly GroupRow[] = [
  * `GROUP_ROWS`: по ней группируются и основная доска, и срезы.
  * «Роли» у внешних источников нет: их модель данных не различает роли.
  */
-const SLICE_GROUP_ROWS: readonly GroupRow[] = [
-  { value: "city", key: "group.city" },
-  { value: "source", key: "group.source" },
-];
+const SLICE_GROUP_ROWS: readonly GroupRow[] = [];
 
 /** Порядки сортировки в том виде, в каком их видит читатель: новые сверху. */
 const SORT_ROWS: readonly { value: VacancySortKey; key: BoardKey }[] = [
@@ -155,7 +156,7 @@ export function vacancySorts(lang: Lang): { value: VacancySortKey; label: string
 }
 
 /** Разрезы-вкладки `/vacancy/`: доски с теми же инструментами, что у «Доски». */
-export type SliceBoardSlice = "fresh" | "no-salary" | "external" | "closed";
+export type SliceBoardSlice = "fresh" | "no-salary" | "closed";
 
 /**
  * Оси каждого разреза — то, что у его строк вообще есть. «Без вилки» не
@@ -168,7 +169,6 @@ export type SliceBoardSlice = "fresh" | "no-salary" | "external" | "closed";
 const SLICE_GROUP_SET: Record<SliceBoardSlice, readonly VacancyGroupKey[]> = {
   fresh: ["role", "company", "experience", "workplace", "salary", "age"],
   "no-salary": ["role", "company", "experience", "workplace", "age"],
-  external: ["company", "city", "workplace", "source"],
   closed: ["role", "company", "experience", "workplace", "salary"],
 };
 
@@ -176,22 +176,19 @@ const SLICE_GROUP_SET: Record<SliceBoardSlice, readonly VacancyGroupKey[]> = {
 const SLICE_SORT_SET: Record<SliceBoardSlice, readonly VacancySortKey[]> = {
   fresh: ["published-desc", "published-asc", "salary-desc", "salary-asc", "title", "company"],
   "no-salary": ["published-desc", "published-asc", "title", "company"],
-  external: ["title", "company"],
   closed: ["published-desc", "published-asc", "salary-desc", "salary-asc", "title", "company"],
 };
 
-/** Дефолт каждого разреза: источник — ось, которая отвечает «кто это». */
+/** Дефолт каждого разреза: роль отвечает «кто это». */
 const SLICE_DEFAULT_GROUP: Record<SliceBoardSlice, VacancyGroupKey> = {
   fresh: "role",
   "no-salary": "role",
-  external: "source",
   closed: "role",
 };
 
 const SLICE_DEFAULT_SORT: Record<SliceBoardSlice, VacancySortKey> = {
   fresh: "published-desc",
   "no-salary": "published-desc",
-  external: "title",
   closed: "published-desc",
 };
 
@@ -275,13 +272,6 @@ export function vacancyTableColumns(
 }
 
 /**
- * Карточки разреза «Другие источники»: к полям доски добавляется только адрес
- * страницы объявления. Роли, опыта и даты у источника нет — на карточке они
- * пустые, и доска не предлагает оси, которых нет у данных.
- */
-export type ExternalSliceItem = VacancyItem & { url: string };
-
-/**
  * Карточки разреза «Закрытые»: доска считает по сырым полям снимка, а подписи
  * (вилка словами, даты «в базе до») считает сборка — они уже на языке страницы.
  */
@@ -294,7 +284,13 @@ export type ClosedSliceItem = VacancyItem & {
 };
 
 /** Порядок опыта — тот же, что в выпадающем фильтре карты, а не алфавит. */
-const EXPERIENCE_ORDER: readonly Experience[] = ["без опыта", "1–3 года", "3–6 лет", "6+ лет"];
+const EXPERIENCE_ORDER: readonly Experience[] = [
+  "без опыта",
+  "1–3 года",
+  "3–6 лет",
+  "6+ лет",
+  "не указан",
+];
 
 /** «Свежие» — три дня до снимка включительно: день снимка, −1 и −2. */
 export const FRESH_DAYS = 3;
@@ -448,14 +444,22 @@ function compareNullable(av: number | null, bv: number | null, dir: 1 | -1): num
   return (av - bv) * dir;
 }
 
+/** Дата публикации; пустая (источник не отдал дату) всегда в конце списка. */
+function byPublished(a: VacancyItem, b: VacancyItem, dir: 1 | -1): number {
+  if (!a.published && !b.published) return byTitle(a, b);
+  if (!a.published) return 1;
+  if (!b.published) return -1;
+  return a.published.localeCompare(b.published) * dir || byTitle(a, b);
+}
+
 export function compareVacancies(
   key: VacancySortKey,
 ): (a: VacancyItem, b: VacancyItem) => number {
   switch (key) {
     case "published-desc":
-      return (a, b) => b.published.localeCompare(a.published) || byTitle(a, b);
+      return (a, b) => byPublished(a, b, -1);
     case "published-asc":
-      return (a, b) => a.published.localeCompare(b.published) || byTitle(a, b);
+      return (a, b) => byPublished(a, b, 1);
     case "salary-desc":
       return (a, b) => compareNullable(rubMid(a), rubMid(b), -1) || byTitle(a, b);
     case "salary-asc":

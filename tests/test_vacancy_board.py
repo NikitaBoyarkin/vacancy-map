@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 PAGE = DOCS / "vacancy" / "index.html"
 SNAPSHOT = ROOT / "public" / "assets" / "vacancies.json"
+EXTERNAL = ROOT / "public" / "assets" / "external.json"
 
 TAB = re.compile(r'<a class="section-tab" href="#([^"]+)" data-tab="([^"]+)">')
 PANEL = re.compile(r'<div class="section-panel" id="([^"]+)" data-tab-panel="([^"]+)">')
@@ -43,6 +44,12 @@ class VacancyBoardTest(unittest.TestCase):
         cls.html = PAGE.read_text(encoding="utf-8")
         payload = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
         cls.rows = payload["vacancies"]
+        cls.role_list = payload["roles"]
+        cls.external = (
+            json.loads(EXTERNAL.read_text(encoding="utf-8"))["items"]
+            if EXTERNAL.exists()
+            else []
+        )
         cls.generated = date.fromisoformat(payload["generated"])
         cls.tabs = [key for _, key in TAB.findall(cls.html)]
 
@@ -68,7 +75,9 @@ class VacancyBoardTest(unittest.TestCase):
         panel = self.slices.get("board", "")
         select = re.search(r'<select id="vacancy-group">(.*?)</select>', panel, re.S)
         self.assertIsNotNone(select, "нет select группировки основной доски")
-        self.assertIn('<option value="company"', select.group(1), "нет группировки по компании")
+        self.assertIn(
+            '<option value="company"', select.group(1), "нет группировки по компании"
+        )
 
     def test_employer_links_lead_to_company_pages(self):
         """Карта компаний для вкладок группировки «По компании».
@@ -76,7 +85,10 @@ class VacancyBoardTest(unittest.TestCase):
         Клиентский скрипт берёт её из JSON-блока: работодатель с собранной
         страницей получает вкладку-ссылку, остальные — кнопку переключения.
         """
-        for page, prefix in ((PAGE, "/vacancy-map/"), (DOCS / "en" / "vacancy" / "index.html", "/vacancy-map/en/")):
+        for page, prefix in (
+            (PAGE, "/vacancy-map/"),
+            (DOCS / "en" / "vacancy" / "index.html", "/vacancy-map/en/"),
+        ):
             raw = page.read_text(encoding="utf-8")
             block = re.search(
                 r'<script[^>]*id="employer-links"[^>]*>(.*?)</script>', raw, re.S
@@ -108,12 +120,18 @@ class VacancyBoardTest(unittest.TestCase):
     def test_board_holds_every_vacancy_of_the_snapshot(self):
         self.assertIn("board", self.slices, "нет панели доски")
         cards = self.slices["board"].count(CARD)
-        self.assertEqual(len(self.rows), cards, "на доске не все вакансии снимка")
+        self.assertEqual(
+            len(self.rows) + len(self.external),
+            cards,
+            "на доске не все вакансии сайта: снимок hh и другие источники",
+        )
 
     def test_columns_follow_the_default_grouping(self):
         """Дефолт — группировка по роли: одна колонка на роль, без пустых."""
         keys = COLUMN.findall(self.slices["board"])
-        roles = {row[13] for row in self.rows}
+        roles = {self.role_list[row[13]] for row in self.rows} | {
+            item.get("role") for item in self.external if item.get("role")
+        }
         self.assertEqual(len(roles), len(keys), f"колонки ролей: {keys}")
         for key in keys:
             self.assertTrue(key.startswith("role-"), f"колонка не по роли: {key}")
@@ -124,13 +142,22 @@ class VacancyBoardTest(unittest.TestCase):
             1
             for row in self.rows
             if 0 <= (self.generated - date.fromisoformat(row[12])).days < FRESH_DAYS
+        ) + sum(
+            1
+            for item in self.external
+            if item.get("published")
+            and 0
+            <= (self.generated - date.fromisoformat(item["published"][:10])).days
+            < FRESH_DAYS
         )
         self.assertEqual(expected, self.slices["fresh"].count(CARD), "срез «свежих»")
         self.assertGreater(expected, 0, "снимок без свежих вакансий — сверять нечего")
 
     def test_no_salary_panel_holds_only_vacancies_without_a_range(self):
         panel = self.slices["no-salary"]
-        expected = sum(1 for row in self.rows if row[6] is None and row[7] is None)
+        expected = sum(
+            1 for row in self.rows if row[6] is None and row[7] is None
+        ) + len(self.external)
         self.assertEqual(expected, panel.count(CARD), "срез «без вилки»")
         self.assertNotRegex(panel, r'data-from="\d', "в панели без вилки есть вилка")
         self.assertNotRegex(panel, r'data-to="\d', "в панели без вилки есть вилка")
@@ -164,7 +191,7 @@ class VacancyBoardTest(unittest.TestCase):
         Мета и источник скрыты в этом виде; теги обязаны быть в разметке,
         иначе кнопка останется без контекста объявления.
         """
-        for tab in ("board", "fresh", "no-salary", "external", "closed"):
+        for tab in ("board", "fresh", "no-salary", "closed"):
             panel = self.slices.get(tab)
             if panel is None:
                 continue
@@ -177,7 +204,7 @@ class VacancyBoardTest(unittest.TestCase):
                 )
                 first = panel[panel.index(CARD) :]
                 card = first[: first.index("</a>")]
-                minimum = 2 if tab == "external" else 3
+                minimum = 3
                 self.assertGreaterEqual(
                     card.count('class="vacancy-tag"'),
                     minimum,
@@ -202,7 +229,6 @@ class BoardPanelsTest(unittest.TestCase):
     SLICES = {
         "fresh": ("fresh", True),
         "no-salary": ("no-salary", True),
-        "external": ("external", False),
         "closed": ("closed", False),
     }
     OPTION = re.compile(r'<option value="([^"]+)"')
@@ -255,7 +281,14 @@ class BoardPanelsTest(unittest.TestCase):
     def test_axes_match_what_the_slice_holds(self):
         expected = {
             "fresh": {
-                "groups": ["role", "company", "experience", "workplace", "salary", "age"],
+                "groups": [
+                    "role",
+                    "company",
+                    "experience",
+                    "workplace",
+                    "salary",
+                    "age",
+                ],
                 "sorts": [
                     "published-desc",
                     "published-asc",
@@ -270,11 +303,6 @@ class BoardPanelsTest(unittest.TestCase):
             "no-salary": {
                 "groups": ["role", "company", "experience", "workplace", "age"],
                 "sorts": ["published-desc", "published-asc", "title", "company"],
-            },
-            # У источников нет роли, опыта, даты и вилки — их оси свои.
-            "external": {
-                "groups": ["company", "city", "workplace", "source"],
-                "sorts": ["title", "company"],
             },
             # У архива нет свежести: все записи старше недели.
             "closed": {
@@ -313,29 +341,39 @@ class BoardPanelsTest(unittest.TestCase):
                             f"{path}: оси «{tab}-{select_id}» разошлись с данными среза",
                         )
 
-    def test_source_cards_carry_the_fields_the_script_reads(self):
-        """Карточки «Других источников» — не `VacancyCard`: поля, по которым
-        скрипт группирует и ищет, обязаны приехать с сервера и не врать.
-
-        Пустые `data-role`/`data-experience`/`data-published` здесь — не
-        недоделка: у источника этих полей нет, и поиск не должен находить
-        «другое» у каждой карточки.
-        """
+    def test_source_cards_are_on_the_shared_board(self):
+        """Другие источники — не отдельная полка, а карточки общей доски:
+        тег источника виден, ссылка ведёт на страницу источника, поля для
+        группировки и поиска приехали с сервера."""
         for lang, path in self.PAGES.items():
             raw = path.read_text(encoding="utf-8")
             panels = self.panels(raw)
-            if "external" not in panels:
-                continue
-            panel = panels["external"]
-            start = panel.find('<a class="vacancy-card"')
-            self.assertGreater(start, -1, f"{path}: нет карточек источников")
-            card = panel[start : panel.find("</a>", start)]
-            for marker in ('data-source="', 'data-workplace="', 'data-company="'):
+            board = panels.get("board", "")
+            self.assertNotIn(
+                "external", panels, f"{path}: вкладка «Другие источники» вернулась"
+            )
+            self.assertIn(
+                'data-source="hh.ru"', board, f"{path}: у карточек hh нет источника"
+            )
+            foreign = re.search(
+                r'<a class="vacancy-card"[^>]*data-source="(?!hh\.ru)[^"]+"', board
+            )
+            self.assertIsNotNone(
+                foreign, f"{path}: на доске нет карточек других источников"
+            )
+            tag = foreign.group(0)
+            block = board[foreign.start() : board.find("</a>", foreign.start())]
+            self.assertIn(
+                "vacancy/source/", block, f"{path}: карточка источника ведёт не туда"
+            )
+            for marker in (
+                'data-source="',
+                'data-workplace="',
+                'data-company="',
+                'data-role="',
+            ):
                 with self.subTest(lang=lang, field=marker):
-                    self.assertIn(marker, card)
-            for marker in ('data-role=""', 'data-experience=""', 'data-published=""'):
-                with self.subTest(lang=lang, field=marker):
-                    self.assertIn(marker, card)
+                    self.assertIn(marker, tag)
 
     def test_closed_cards_keep_the_raw_snapshot_fields(self):
         """У «Закрытых» доска считает по сырым полям: подписи — в тексте
@@ -381,7 +419,6 @@ class VacancyViewSwitchTest(unittest.TestCase):
         "board": "vacancy",
         "fresh": "fresh",
         "no-salary": "no-salary",
-        "external": "external",
         "closed": "closed",
     }
     VIEW_BUTTON = re.compile(r'<button\b[^>]*class="view-btn"[^>]*>([^<]*)</button>')
@@ -439,7 +476,9 @@ class VacancyViewSwitchTest(unittest.TestCase):
                         )
                         tag = re.search(rf'<[^>]*\bid="{board}-board"[^>]*>', raw)
                         self.assertIsNotNone(tag, f"{path}: нет тега доски «{board}»")
-                        self.assertEqual("buttons", self._attr(tag.group(0), "data-view"))
+                        self.assertEqual(
+                            "buttons", self._attr(tag.group(0), "data-view")
+                        )
 
     def test_each_board_group_is_labelled(self):
         for lang, path in self.PAGES.items():

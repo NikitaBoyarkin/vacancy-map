@@ -12,25 +12,22 @@
  * Astro оттуда выбрасывает и падает с «X is not defined».
  */
 
-import { getCollection } from "astro:content";
 import { cityIndex, companyIndex, ROLES, uniqueSlugs } from "./aggregates";
-import type { VacancyRow } from "./vacancy-graph";
+import { allRows } from "./catalog";
 import { externalVacancies, hasSnapshotPair } from "./site";
 
 /** `/city/<slug>/` — города, у которых есть вакансии сверх порога. */
 export async function cityStaticPaths() {
-  const entries = await getCollection("vacancies");
-  const rows: VacancyRow[] = entries.map((entry) => entry.data);
+  const rows = await allRows();
   return cityIndex(rows).map((city) => ({
     params: { slug: city.slug },
     props: { city: city.city, slug: city.slug },
   }));
 }
 
-/** `/company/<slug>/` — работодатели с `n >= 3` по снимку. */
+/** `/company/<slug>/` — работодатели с `n >= 3` по всем вакансиям сайта. */
 export async function companyStaticPaths() {
-  const entries = await getCollection("vacancies");
-  const rows: VacancyRow[] = entries.map((entry) => entry.data);
+  const rows = await allRows();
   return companyIndex(rows, 60).map((entry) => ({
     params: { slug: entry.slug },
     props: { company: entry.company, slug: entry.slug },

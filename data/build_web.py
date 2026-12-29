@@ -358,16 +358,93 @@ def build_history(available, current_ids, generated):
     }
 
 
+# Строки, которые источники кладут в `city`, но города в них нет: страна,
+# «города присутствия» или пустое поле. Считать их городом — заводить на карте
+# и в справочнике несуществующий населённый пункт.
+NON_CITIES = {
+    "",
+    "не указан",
+    "россия",
+    "рф",
+    "russia",
+    "города присутствия",
+}
+
+
+def primary_city(value):
+    """Первый город из строки источника: «Москва, Санкт-Петербург» → «Москва».
+
+    Источник умеет перечислять несколько локаций, а счётчики и страницы города
+    считают вакансию один раз. Полная строка остаётся в `city`/`location` для
+    карточки; для статистики и группировки берём первый город.
+    """
+    text = (value or "").strip()
+    for separator in (" или ", ",", " / "):
+        if separator in text:
+            text = text.split(separator, 1)[0].strip()
+    return "" if text.lower() in NON_CITIES else text
+
+
+# Города источников, которых нет в справочнике hh (зарубежье и столицы
+# соседей). Координаты — центр города: у источника нет адреса здания, и
+# точка на карте значит «вакансия в этом городе», а не офис на улице.
+CITY_COORDS_MANUAL = {
+    "Алматы": (43.238949, 76.889709),
+    "Баку": (40.409264, 49.867092),
+    "Белград": (44.786568, 20.448922),
+    "Минск": (53.902284, 27.561831),
+    "Кипр": (34.707130, 33.022617),
+    "Limassol": (34.707130, 33.022617),
+    "Lithuania": (54.687157, 25.279653),
+    "Poland": (52.229676, 21.012229),
+}
+# Куда ставить вакансии без города (удалёнка, «Россия», «не указан»): у карты
+# каждая точка обязана иметь координаты, но выдавать их за город нельзя —
+# подпись прямо говорит «Город не указан», а координаты — центр России.
+UNKNOWN_MAP_CITY = ("Город не указан", 61.524010, 105.318756)
+_GEO_CITIES = None
+
+
+def geo_cities():
+    """Справочник `areas.json` (вложенные области hh) → `{имя города: (lat, lng)}`."""
+    global _GEO_CITIES
+    if _GEO_CITIES is not None:
+        return _GEO_CITIES
+    found = {}
+
+    def walk(node):
+        if isinstance(node, dict):
+            name = node.get("name")
+            lat, lng = node.get("lat"), node.get("lng")
+            if name and lat is not None and lng is not None:
+                found.setdefault(name, (lat, lng))
+            for child in node.get("areas") or []:
+                walk(child)
+        elif isinstance(node, list):
+            for child in node:
+                walk(child)
+
+    if AREAS.exists():
+        walk(json.loads(AREAS.read_text(encoding="utf-8")))
+    _GEO_CITIES = found
+    return found
+
+
 def build_external(root, generated):
-    """Другие источники: вакансии карьерных сайтов, а не снимка hh.
+    """Вакансии других источников: карьерные сайты и импорт из Z-core.
 
     Сейчас источники — Авито (`data/avito/`), Хабр (`data/habr/`), GeekJob,
-    Telegram и карьерный портал Циана (импорт из Z-core, `data/collect_zcore.py`),
-    по файлу на источник и дату. Строки всех источников складываются в один ассет: полка
-    «Другие источники» одна, а `source` в каждой строке говорит, откуда она.
-    В рынок эти строки не входят ни счётчиком, ни медианой: у источников другая
-    модель данных (своя дата, свой формат, часто нет вилки), и складывать её с
-    hh значило бы сравнивать разные единицы.
+    Telegram, карьерный портал Циана и Getmatch (импорт из Z-core,
+    `data/collect_zcore.py`), по файлу на источник и дату. Строки всех
+    источников складываются в один ассет; `source` в каждой строке говорит,
+    откуда она, а `role`, `grade`, `city_primary` и `published` приводят её к
+    той же форме, что строки hh, чтобы сайт считал их в общих числах.
+
+    Роль и грейд у источников не всегда заполнены, поэтому они выводятся из
+    заголовка тем же классификатором, что у hh (`role_of`, `grade_of`).
+    Опыт не выдумываем: поле остаётся пустым и на сайте значит «не указан».
+    Вилки источники не публикуют, поэтому медианы считаются только по строкам
+    с вилкой — по hh.
     """
     sources = []
     for folder in ("avito", "habr", "geekjob", "telegram", "cian", "getmatch"):
@@ -379,15 +456,32 @@ def build_external(root, generated):
         if not files:
             continue
         latest = json.loads(files[-1].read_text(encoding="utf-8"))
-        items = [
-            item for item in (latest.get("items") or []) if item.get("id") is not None
-        ]
+        collected = latest.get("collected") or generated
+        items = []
+        for raw in latest.get("items") or []:
+            if raw.get("id") is None:
+                continue
+            item = dict(raw)
+            item.setdefault("source", latest.get("source") or folder)
+            item.setdefault("collected", collected)
+            item["role"] = role_of(item.get("title"))
+            item["grade"] = grade_of(item.get("title"))
+            item["city_primary"] = primary_city(item.get("city"))
+            item.setdefault("published", None)
+            city = item["city_primary"]
+            coords = geo_cities().get(city) or CITY_COORDS_MANUAL.get(city)
+            if coords:
+                item["map_city"] = city
+                item["lat"], item["lng"] = coords
+            else:
+                item["map_city"], item["lat"], item["lng"] = UNKNOWN_MAP_CITY
+            items.append(item)
         if not items:
             continue
         sources.append(
             {
                 "source": latest.get("source") or folder,
-                "generated": latest.get("collected") or generated,
+                "generated": collected,
                 "total": len(items),
                 "items": items,
             }
@@ -396,7 +490,7 @@ def build_external(root, generated):
         return None
     items = [item for block in sources for item in block["items"]]
     return {
-        # Дата снимка полки — самая поздняя из источников: карточка не должна
+        # Дата снимка — самая поздняя из источников: карточка не должна
         # выдавать свежий Хабр за старую дату Авито.
         "generated": max(block["generated"] for block in sources),
         "source": ", ".join(dict.fromkeys(block["source"] for block in sources)),
@@ -563,27 +657,107 @@ def main():
     elif external_path.exists():
         external_path.unlink()
 
+    # Компактные точки других источников для карты: полный `external.json` с
+    # описаниями весит сотни килобайт, а карте нужны только координаты,
+    # подпись, ссылка, роль и источник. Карта складывает их с `vacancies.json`
+    # на клиенте, поэтому снимок hh остаётся нетронутым для остальных слоёв.
+    map_external = {
+        "generated": external["generated"] if external else payload["generated"],
+        "items": [
+            [
+                item["id"],
+                item["title"],
+                item.get("company") or "",
+                item.get("map_city") or UNKNOWN_MAP_CITY[0],
+                item.get("lat"),
+                item.get("lng"),
+                item.get("workplace") or "не указан",
+                item.get("url") or "",
+                item.get("published") or "",
+                item.get("role") or "другое",
+                item.get("source") or "",
+            ]
+            for item in (external["items"] if external else [])
+        ],
+    }
+    (ASSETS / "map-external.json").write_text(
+        json.dumps(map_external, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+
     salaries = [r["mid"] for r in rows if r["mid"] and r["currency"] == "RUR"]
+    ext_items = external["items"] if external else []
+    all_total = len(rows) + len(ext_items)
+
+    # Города: к городам снимка hh добавляются города источников (первый город
+    # строки). Медиана остаётся там, где её посчитал hh: вилка есть только у
+    # его строк, и ноль у источника — не «дёшево», а отсутствие данных.
+    merged_cities = {c[0]: [c[0], c[3], c[4], c[5]] for c in city_list}
+    for item in ext_items:
+        name = item.get("city_primary") or ""
+        if not name:
+            continue
+        entry = merged_cities.setdefault(name, [name, 0, None, 0])
+        entry[1] += 1
+    top_cities = sorted(merged_cities.values(), key=lambda c: (-c[1], c[0]))
+
+    all_roles = Counter(r["role"] for r in rows) + Counter(
+        item.get("role") or "другое" for item in ext_items
+    )
+    all_grades = Counter(r["grade"] for r in rows) + Counter(
+        item.get("grade") or "не указан" for item in ext_items
+    )
+    all_companies = Counter(r["company"] for r in rows if r["company"]) + Counter(
+        item.get("company") for item in ext_items if item.get("company")
+    )
+    by_source = {"hh.ru": len(rows)}
+    for block in (external or {}).get("sources", []):
+        by_source[block["source"]] = block["total"]
+
     stats = {
         "generated": payload["generated"],
-        "total": len(rows),
-        "cities": len(city_list),
+        # Общее число — все вакансии, которые знает сайт: снимок hh и другие
+        # источники. Вилки и медианы — только по строкам с вилкой (hh).
+        "total": all_total,
+        "hh_total": len(rows),
+        "external_total": len(ext_items),
+        "by_source": by_source,
+        "cities": len(merged_cities),
         "with_salary": len(salaries),
         "median_salary": median(salaries),
-        "remote_share": round(100 * sum(1 for r in rows if r["remote"]) / len(rows))
-        if rows
+        "salary_source": "hh.ru",
+        "remote_share": round(
+            100
+            * (
+                sum(1 for r in rows if r["remote"])
+                + sum(
+                    1
+                    for item in ext_items
+                    if "удалённо" in (item.get("workplace") or "").lower()
+                )
+            )
+            / all_total
+        )
+        if all_total
         else 0,
         "moscow_share": round(
-            100 * sum(1 for r in rows if r["city"] == "Москва") / len(rows)
+            100
+            * (
+                sum(1 for r in rows if r["city"] == "Москва")
+                + sum(
+                    1
+                    for item in ext_items
+                    if (item.get("city_primary") or "") == "Москва"
+                )
+            )
+            / all_total
         )
-        if rows
+        if all_total
         else 0,
-        "grades": Counter(r["grade"] for r in rows).most_common(),
-        "roles": Counter(r["role"] for r in rows).most_common(),
-        "top_companies": Counter(
-            r["company"] for r in rows if r["company"]
-        ).most_common(12),
-        "top_cities": [[c[0], c[3], c[4], c[5]] for c in city_list[:15]],
+        "grades": all_grades.most_common(),
+        "roles": all_roles.most_common(),
+        "top_companies": all_companies.most_common(12),
+        "top_cities": [c for c in top_cities[:15]],
     }
 
     # Второй срез: возраст открытых вакансий (из totals hh, без выборки страниц)

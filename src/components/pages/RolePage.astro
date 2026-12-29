@@ -15,7 +15,6 @@
  * посчитана. Маленькая выборка медианы не получает: `salaryStats` отдаёт
  * `null` при n < 3, и страница честно пишет «мало данных».
  */
-import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import {
@@ -23,8 +22,10 @@ import {
   groupBy,
   rubMids,
   salaryStats,
+  vacancyUrl,
   type Row,
 } from "../../lib/aggregates";
+import { allRows, type CatalogRow } from "../../lib/catalog";
 import { money, percent, snapshotDate, stats } from "../../lib/site";
 import { breadcrumbList, collectionPage } from "../../lib/schema";
 import { roleCrumbs } from "../../lib/crumbs";
@@ -68,8 +69,7 @@ const path = lang === "en" ? `/en/role/${slug}/` : `/role/${slug}/`;
 const snapshot = stats().generated;
 const snapshotLabel = snapshotDate(lang, snapshot);
 
-const entries = await getCollection("vacancies");
-const rows: Row[] = entries.map((entry) => entry.data);
+const rows: CatalogRow[] = await allRows();
 const roleRows = rows.filter((row) => row.role === role);
 
 const n = roleRows.length;
@@ -79,15 +79,16 @@ const quart = salaryStats(mids);
 const median = quart?.median ?? null;
 const sharePct = percent(withSalary, n);
 
-// «Свежее» — по дате публикации, как её отдал hh; id разводит один день.
-const fresh = entries
-  .filter((entry) => entry.data.role === role)
-  .sort((a, b) => b.data.published.localeCompare(a.data.published) || b.data.id - a.data.id)
+// «Свежее» — по дате публикации; строки без даты (Авито) в свежие не идут,
+// id разводит один день.
+const fresh = roleRows
+  .filter((row) => row.published)
+  .sort((a, b) => b.published.localeCompare(a.published) || b.id - a.id)
   .slice(0, 10);
 
 // `groupBy` сортирует по n: для городов и работодателей это верно, для опыта —
 // нет. Опыт — порядковая ось, поэтому возвращаем ему хронологию.
-const EXP_ORDER = ["без опыта", "1–3 года", "3–6 лет", "6+ лет"] as const;
+const EXP_ORDER = ["без опыта", "1–3 года", "3–6 лет", "6+ лет", "не указан"] as const;
 const expGroups = groupBy(roleRows, (row) => row.experience).sort(
   (a, b) =>
     EXP_ORDER.indexOf(a.key as (typeof EXP_ORDER)[number]) -
@@ -152,9 +153,9 @@ const jsonLd = [
     name: title,
     description,
     url: canonicalUrl(site, path),
-    items: fresh.map((entry) => ({
-      name: entry.data.title,
-      url: absolute(`/vacancy/${entry.data.id}/`),
+    items: fresh.map((row) => ({
+      name: row.title,
+      url: absolute(`/${vacancyUrl(row)}`),
     })),
   }),
   breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
@@ -367,27 +368,27 @@ const jsonLd = [
       {
         fresh.length ? (
           <ol class="role-vac">
-            {fresh.map((entry) => (
+            {fresh.map((row) => (
               <li>
-                <a href={href(lang, `vacancy/${entry.data.id}/`)}>{entry.data.title}</a>
+                <a href={href(lang, vacancyUrl(row))}>{row.title}</a>
                 <span class="role-vac-meta">
-                  <time datetime={entry.data.published}>
-                    {snapshotDate(lang, entry.data.published)}
+                  <time datetime={row.published}>
+                    {snapshotDate(lang, row.published)}
                   </time>
                   {' · '}
-                  {companyHref(entry.data.company) ? (
-                    <a href={companyHref(entry.data.company) as string}>
-                      {entry.data.company}
+                  {companyHref(row.company) ? (
+                    <a href={companyHref(row.company) as string}>
+                      {row.company}
                     </a>
                   ) : (
-                    entry.data.company || t("fresh.noCompany")
+                    row.company || t("fresh.noCompany")
                   )}
                   {' · '}
-                  {cityLabel(lang, entry.data.city)}
+                  {cityLabel(lang, row.city)}
                   {' · '}
-                  {experienceLabel(lang, entry.data.experience)}
+                  {experienceLabel(lang, row.experience)}
                   {' · '}
-                  {forkLabel(entry.data)}
+                  {forkLabel(row)}
                 </span>
               </li>
             ))}

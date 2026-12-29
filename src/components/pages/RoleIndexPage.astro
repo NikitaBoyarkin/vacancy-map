@@ -13,8 +13,8 @@
  * Заголовок роли («Продуктовые аналитики») — наш текст и лежит в словаре;
  * подпись значения в данных — `roleLabel()`.
  */
-import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
+import { allRows } from "../../lib/catalog";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import { ROLES, rubMids, salaryStats, uniqueSlugs } from "../../lib/aggregates";
 import { breadcrumbList, collectionPage } from "../../lib/schema";
@@ -34,8 +34,7 @@ interface Props {
 const { lang } = Astro.props;
 const t = binder(lang, roleDict);
 
-const entries = await getCollection("vacancies");
-const rows = entries.map((entry) => entry.data);
+const rows = await allRows();
 
 const slugs = uniqueSlugs([...ROLES]);
 

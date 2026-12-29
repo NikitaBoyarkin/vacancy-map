@@ -27,6 +27,7 @@ const EXPERIENCE_EN: Record<string, string> = {
   "1–3 года": "1–3 years",
   "3–6 лет": "3–6 years",
   "6+ лет": "6+ years",
+  "не указан": "Not specified",
 };
 
 /**

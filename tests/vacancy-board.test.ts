@@ -214,13 +214,13 @@ describe("поиск и подписи", () => {
   test("ключи из адреса проверяются, а не принимаются на веру", () => {
     expect(isVacancyGroup("role")).toBe(true);
     expect(isVacancyGroup("salary")).toBe(true);
-    // Компания есть и на основной доске, и у срезов; город и источник —
-    // валидные ключи доски, но основная доска их select не предлагает: движок
-    // валидирует адрес по option-ам конкретной доски, а не по общему списку.
+    // Компания, город и источник есть на общей доске: она собирает и снимок
+    // hh, и другие источники. У среза «Без вилки» денежной оси нет.
     expect(isVacancyGroup("city")).toBe(true);
     expect(isVacancyGroup("company")).toBe(true);
     expect(vacancyGroups("ru").some((option) => option.value === "company")).toBe(true);
-    expect(vacancyGroups("ru").some((option) => option.value === "city")).toBe(false);
+    expect(vacancyGroups("ru").some((option) => option.value === "city")).toBe(true);
+    expect(vacancyGroups("ru").some((option) => option.value === "source")).toBe(true);
     expect(
       sliceBoardTools("no-salary", "ru").groups.some((option) => option.value === "salary"),
     ).toBe(false);
@@ -297,6 +297,8 @@ describe("подписи на двух языках", () => {
       "По формату",
       "По вилке",
       "По свежести",
+      "По городу",
+      "По источнику",
     ]);
     expect(vacancyGroups("en").map((row) => row.label)).toEqual([
       "By role",
@@ -305,6 +307,8 @@ describe("подписи на двух языках", () => {
       "By format",
       "By salary",
       "By freshness",
+      "By city",
+      "By source",
     ]);
     expect(vacancyGroups("en").map((row) => row.value)).toEqual(
       vacancyGroups("ru").map((row) => row.value),

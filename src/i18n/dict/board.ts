@@ -15,26 +15,23 @@
  */
 
 const ru = {
-  "meta.title": "Вакансии — доска снимка hh.ru",
+  "meta.title": "Вакансии — hh.ru и карьерные сайты работодателей",
   "meta.description":
-    "{count} {unit} продуктовой и дата-аналитики России: доска по роли, опыту, формату, вилке и свежести, свежие выпуски и вакансии без вилки. Снимок {date}.",
+    "{count} {unit} продуктовой и дата-аналитики России с hh.ru и карьерных сайтов работодателей: доска по роли, компании, опыту, формату, вилке и свежести. Снимок {date}.",
   "meta.archive": " Архив — {count} {unit} прошлых снимков.",
 
   "link.toMap": "К карте",
 
   "page.heading": "Вакансии",
-  // Лид отвечает только на «что это за страница». Числа архива и второго
-  // источника стоят счётчиком на своих вкладках, а оговорки «это не рынок» —
-  // в лидах этих вкладок: в одном абзаце три счёта читатель не разводил, а
-  // два хвоста дословно повторяли то, что он увидит одним кликом.
+  // Числа архива стоят счётчиком на своей вкладке; оговорки «это не рынок»
+  // живут рядом с теми срезами, которые они касаются.
   "page.lead":
-    "Снимок hh.ru {date}: {count} {unit} продуктовой и дата-аналитики. Это те же объявления, что на карте и в аналитике, только разложенные по группам — роль, компания, опыт, формат, вилка и свежесть.",
+    "hh.ru и карьерные сайты работодателей, снимок {date}: {count} {unit} продуктовой и дата-аналитики. На карточке виден источник, а вилка и медианы считаются по тем объявлениям, где её указали (hh.ru) — у остальных источников вилка не публикуется.",
 
   "tabs.label": "Разделы вакансий",
   "tab.board": "Доска",
   "tab.fresh": "Свежие",
   "tab.noSalary": "Без вилки",
-  "tab.external": "Другие источники",
   "tab.closed": "Закрытые",
 
   "tools.group": "Группировка",
@@ -67,14 +64,11 @@ const ru = {
 
   "noSalary.heading": "Вакансии без вилки",
   "noSalary.lead":
-    "Вилку не назвали {count} из {total} объявлений. Это не ноль и не «дёшево»: работодатель не указал вилку, поэтому такие вакансии не попадают ни в одну рублёвую полосу доски и не участвуют в медианах — так же, как город, где вилку назвали меньше трёх раз, не получает медиану.",
+    "Вилку не назвали (или источник её не публикует) {count} из {total} объявлений. Это не ноль и не «дёшево»: работодатель не указал вилку, поэтому такие вакансии не попадают ни в одну рублёвую полосу доски и не участвуют в медианах — так же, как город, где вилку назвали меньше трёх раз, не получает медиану.",
   "noSalary.otherCurrency":
     "Ещё {count} {unit} с вилкой в другой валюте: она тоже не входит в медианы, и на доске такие карточки стоят в полосе «без рублёвой вилки».",
   "noSalary.empty": "в этом снимке вилку назвали все",
 
-  "external.heading": "Другие источники",
-  "external.lead":
-    "{count} {unit} с карьерных сайтов работодателей, снято {date}. Это не снимок hh и не рынок: у источников своя модель данных и своя вилка — или её нет, поэтому эти строки не входят ни в медианы, ни в денежные полосы доски. Каждая кнопка ведёт на свою страницу с фактами, текстом объявления и ссылкой на оригинал.",
   "external.noSalary": "вилка — у источника",
 
   "closed.heading": "Закрытые вакансии",
@@ -120,22 +114,21 @@ const ru = {
 } as const;
 
 const en: Record<keyof typeof ru, string> = {
-  "meta.title": "Jobs — the hh.ru snapshot board",
+  "meta.title": "Jobs — hh.ru and employers' careers sites",
   "meta.description":
-    "{count} {unit} from the Russian product and data analytics market: a board by role, experience, format, salary range and freshness, plus fresh postings and postings without a range. Snapshot {date}.",
+    "{count} {unit} from the Russian product and data analytics market across hh.ru and employers' careers sites: a board by role, company, experience, format, salary range and freshness. Snapshot {date}.",
   "meta.archive": " Archive — {count} {unit} from past snapshots.",
 
   "link.toMap": "To the map",
 
   "page.heading": "Jobs",
   "page.lead":
-    "hh.ru snapshot of {date}: {count} {unit} in the Russian product and data analytics market. These are the same postings as on the map and in the analysis, only laid out by group — role, company, experience, format, salary range and freshness.",
+    "hh.ru and employers' careers sites, snapshot of {date}: {count} {unit} in the Russian product and data analytics market. The source is shown on every card; salary ranges and medians cover postings that state a range (hh.ru) — other sources do not publish one.",
 
   "tabs.label": "Job sections",
   "tab.board": "Board",
   "tab.fresh": "Fresh",
   "tab.noSalary": "No salary range",
-  "tab.external": "Other sources",
   "tab.closed": "Closed",
 
   "tools.group": "Group by",
@@ -166,14 +159,11 @@ const en: Record<keyof typeof ru, string> = {
 
   "noSalary.heading": "Jobs without a salary range",
   "noSalary.lead":
-    "{count} of {total} postings name no range. That is not zero and not “cheap”: the employer left the range out, so these jobs enter no ruble band on the board and no median — just as a city with fewer than three ranges gets no median.",
+    "{count} of {total} postings name no range or come from a source that does not publish one. That is not zero and not “cheap”: the employer left the range out, so these jobs enter no ruble band on the board and no median — just as a city with fewer than three ranges gets no median.",
   "noSalary.otherCurrency":
     "Another {count} {unit} name a range in a different currency: that range enters no median either, and on the board these buttons sit in the “no ruble range” band.",
   "noSalary.empty": "every job in this snapshot names a range",
 
-  "external.heading": "Other sources",
-  "external.lead":
-    "{count} {unit} from employers' careers sites, collected {date}. This is neither an hh.ru snapshot nor the market: each source has its own data model and its own salary range (or none), so these rows enter neither medians nor the board's money bands. Every card leads to its own page with the facts, the original job text and a link to the source.",
   "external.noSalary": "salary on the source site",
 
   "closed.heading": "Closed jobs",

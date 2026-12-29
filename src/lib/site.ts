@@ -26,10 +26,15 @@ export type CityRow = [name: string, vacancies: number, median: number | null, w
 
 export interface Stats {
   generated: string;
+  /** Все вакансии сайта: снимок hh и другие источники. */
   total: number;
+  hh_total: number;
+  external_total: number;
+  by_source: Record<string, number>;
   cities: number;
   with_salary: number;
   median_salary: number;
+  salary_source: string;
   remote_share: number;
   moscow_share: number;
   grades: [string, number][];
@@ -180,13 +185,19 @@ export interface ExternalVacancy {
   title: string;
   company: string;
   city: string;
+  /** Первый город строки для счётчиков: источник умеет перечислять несколько. */
+  city_primary?: string;
   workplace: string;
-  location: string;
+  location?: string;
   url: string;
   source: string;
   /** Разделы объявления словами работодателя; пусто — источник их не отдал. */
   description?: SourceSection[];
   description_state?: "ok" | "unavailable";
+  published?: string | null;
+  collected?: string;
+  role?: string;
+  grade?: string;
 }
 
 export interface ExternalSource {
@@ -199,9 +210,10 @@ export interface ExternalSource {
 }
 
 /**
- * Другие источники — карьерные сайты работодателей (Авито, Хабр). Не рынок и не
- * медиана: у источников своя модель данных, часть вилку не публикует, поэтому
- * строки живут своей полкой и не входят в статистику hh.
+ * Другие источники — карьерные сайты работодателей и импорт из Z-core (Авито,
+ * Хабр, GeekJob, Telegram, Циан, Getmatch). Входят в общие счётчики сайта
+ * (`src/lib/catalog.ts`), но вилку не публикуют, поэтому медианы считаются
+ * только по строкам с вилкой — по снимку hh.
  */
 export function externalVacancies(): ExternalSource | null {
   const file = path.join(process.cwd(), "public/assets/external.json");

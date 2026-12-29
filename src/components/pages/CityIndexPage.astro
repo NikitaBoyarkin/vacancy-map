@@ -13,8 +13,8 @@
  * исключение — заглушка «Без города»: её ставит `cityIndex()`, когда поле
  * пустое, и она переводится как наша подпись.
  */
-import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
+import { allRows } from "../../lib/catalog";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import { cityIndex, type Row } from "../../lib/aggregates";
 import { collectionPage, breadcrumbList } from "../../lib/schema";
@@ -34,8 +34,7 @@ interface Props {
 const { lang } = Astro.props;
 const t = binder(lang, cityDict);
 
-const entries = await getCollection("vacancies");
-const rows: Row[] = entries.map((entry) => entry.data);
+const rows: Row[] = await allRows();
 const list = cityIndex(rows);
 
 const snapshot = stats();

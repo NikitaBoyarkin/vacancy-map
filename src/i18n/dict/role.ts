@@ -45,9 +45,9 @@ const ru = {
   // Страница роли.
   "page.title": "{role}: вилки, опыт и города",
   "page.description":
-    "{count} вакансий этой роли в снимке hh.ru от {date}: медиана вилки {median} по {withSalary} вакансиям, p25–p75 — {p25}–{p75}. Опыт, города и работодатели.",
+    "{count} вакансий этой роли на сайте, снимок {date}: медиана вилки {median} по {withSalary} вакансиям, p25–p75 — {p25}–{p75}. Опыт, города и работодатели.",
   "page.description.noMedian":
-    "{count} вакансий этой роли в снимке hh.ru от {date}: вилка в рублях указана у {withSalary}, медиана не считается — вилок меньше трёх. Опыт, города и работодатели.",
+    "{count} вакансий этой роли на сайте, снимок {date}: вилка в рублях указана у {withSalary}, медиана не считается — вилок меньше трёх. Опыт, города и работодатели.",
   "page.back": "К карте",
   "page.lead":
     "{count} {vacancies} этой роли в снимке от {date}. Вилку в рублях указывают {withSalary} из {count} ({share}%) — медианы и квантили считаются только по ним.",
@@ -118,7 +118,7 @@ const ru = {
 const en: Record<keyof typeof ru, string> = {
   "index.title": "Analyst roles — what each one pays",
   "index.description":
-    "The five roles of the analytics market: job counts, salary-range coverage, and each role's median next to the market median. hh.ru snapshot.",
+    "The five roles of the analytics market: job counts, salary-range coverage, and each role's median next to the market median.",
   "index.h1": "Roles",
   "index.back": "To the map",
   "index.lead":
@@ -142,9 +142,9 @@ const en: Record<keyof typeof ru, string> = {
 
   "page.title": "{role}: ranges, experience and cities",
   "page.description":
-    "{count} postings for this role in the hh.ru snapshot of {date}: median range {median} over {withSalary} postings, p25–p75 {p25}–{p75}. Experience, cities and employers.",
+    "{count} postings for this role on the site, snapshot of {date}: median range {median} over {withSalary} postings, p25–p75 {p25}–{p75}. Experience, cities and employers.",
   "page.description.noMedian":
-    "{count} postings for this role in the hh.ru snapshot of {date}: {withSalary} name a ruble range, so no median is published — fewer than three do. Experience, cities and employers.",
+    "{count} postings for this role on the site, snapshot of {date}: {withSalary} name a ruble range, so no median is published — fewer than three do. Experience, cities and employers.",
   "page.back": "To the map",
   "page.lead":
     "{count} {vacancies} for this role in the snapshot of {date}. {withSalary} of {count} ({share}%) name a ruble range — medians and quantiles are computed over those only.",

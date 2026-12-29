@@ -12,13 +12,23 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 
 
-@unittest.skipUnless((DOCS / "vacancy").exists(), "нет собранного docs/ — сначала bun run build")
+@unittest.skipUnless(
+    (DOCS / "vacancy").exists(), "нет собранного docs/ — сначала bun run build"
+)
 class SavedControlsTest(unittest.TestCase):
     def test_header_has_compare_link_on_every_page(self) -> None:
         pages = [
             (DOCS / "index.html", "/vacancy-map/?compare=1", "Сравнить отложенные"),
-            (DOCS / "vacancy" / "index.html", "/vacancy-map/?compare=1", "Сравнить отложенные"),
-            (DOCS / "en" / "index.html", "/vacancy-map/en/?compare=1", "Compare saved jobs"),
+            (
+                DOCS / "vacancy" / "index.html",
+                "/vacancy-map/?compare=1",
+                "Сравнить отложенные",
+            ),
+            (
+                DOCS / "en" / "index.html",
+                "/vacancy-map/en/?compare=1",
+                "Compare saved jobs",
+            ),
         ]
         for page, href, label in pages:
             with self.subTest(page=page.relative_to(DOCS).as_posix()):
@@ -29,7 +39,9 @@ class SavedControlsTest(unittest.TestCase):
                 self.assertIn("data-saved-count", raw)
 
     def test_vacancy_page_has_save_button(self) -> None:
-        pages = sorted((DOCS / "vacancy").glob("*/index.html"), key=lambda p: p.parent.name)
+        pages = sorted(
+            (DOCS / "vacancy").glob("*/index.html"), key=lambda p: p.parent.name
+        )
         pages = [p for p in pages if p.parent.name.isdigit()][:5]
         self.assertTrue(pages, "в docs/vacancy нет страниц вакансий")
         for page in pages:
@@ -45,7 +57,9 @@ class SavedControlsTest(unittest.TestCase):
                 self.assertIn('id="i-bookmark"', raw)
 
     def test_english_vacancy_page_has_save_button(self) -> None:
-        pages = sorted((DOCS / "en" / "vacancy").glob("*/index.html"), key=lambda p: p.parent.name)
+        pages = sorted(
+            (DOCS / "en" / "vacancy").glob("*/index.html"), key=lambda p: p.parent.name
+        )
         pages = [p for p in pages if p.parent.name.isdigit()][:3]
         for page in pages:
             with self.subTest(vacancy=page.parent.name):
@@ -64,11 +78,22 @@ class SavedControlsTest(unittest.TestCase):
         payload = json.loads(path.read_text(encoding="utf-8"))
         self.assertTrue(payload.get("ids"), "список id пуст")
         self.assertIn(128907733, payload["ids"])
-        vac = json.loads((DOCS / "assets" / "vacancies.json").read_text(encoding="utf-8"))
+        vac = json.loads(
+            (DOCS / "assets" / "vacancies.json").read_text(encoding="utf-8")
+        )
+        ext_path = DOCS / "assets" / "map-external.json"
+        ext = (
+            json.loads(ext_path.read_text(encoding="utf-8"))
+            if ext_path.exists()
+            else {"items": []}
+        )
+        expected = {row[0] for row in vac["vacancies"]} | {
+            row[0] for row in ext["items"]
+        }
         self.assertEqual(
-            len(set(row[0] for row in vac["vacancies"])),
+            len(expected),
             len(payload["ids"]),
-            "список id разошёлся с vacancies.json",
+            "список id разошёлся с vacancies.json и map-external.json",
         )
 
     def test_map_handles_compare_query(self) -> None:

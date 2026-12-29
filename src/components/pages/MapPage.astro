@@ -95,7 +95,7 @@ const linkReasons = LINK_REASONS.map((reason) => ({
 }));
 
 const chips = {
-  exp: ["без опыта", "1–3 года", "3–6 лет", "6+ лет"],
+  exp: ["без опыта", "1–3 года", "3–6 лет", "6+ лет", "не указан"],
   role: [...ROLES],
   // «разъездная» в данных не встречается ни разу — чип убран, чтобы не
   // обещать фильтр, который всегда даёт пустой результат.
@@ -126,6 +126,7 @@ const chips = {
         `bootstrap()` в `map.ts`. */}
     <script is:inline type="application/json" id="map-bootstrap" set:html={bootstrap}></script>
     <link rel="preload" as="fetch" href={dataUrl("vacancies.json")} crossorigin />
+    <link rel="preload" as="fetch" href={dataUrl("map-external.json")} crossorigin />
     {/* Гекс-сетка суши для 3D-глобуса объявлена заранее, но с низким
         приоритетом: браузер качает её параллельно, уступая полосу данным и
         скрипту; первые марки городов видны и до приезда берегов. Без этой

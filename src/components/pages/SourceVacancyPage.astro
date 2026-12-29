@@ -61,7 +61,6 @@ const description = t("source.meta.description", {
 const crumbs = [
   { name: nav("nav.map"), href: "/" },
   { name: nav("nav.vacancy"), href: "/vacancy/" },
-  { name: t("source.breadcrumb"), href: "/vacancy/#external" },
   { name: item.title },
 ];
 
@@ -102,7 +101,7 @@ const facts = [
   <main id="main" class="page source-vacancy">
     <Breadcrumbs items={crumbs} {lang} />
 
-    <a class="page-back" href={href(lang, "vacancy/#external")}>{t("source.back")}</a>
+    <a class="page-back" href={href(lang, "vacancy/")}>{t("source.back")}</a>
 
     <p class="source-company">{item.company}</p>
     <h1>{item.title}</h1>
@@ -134,7 +133,7 @@ const facts = [
       >
         {t("source.open", { source: item.source })}
       </a>
-      <a class="button" href={href(lang, "vacancy/#external")}>{t("source.all")}</a>
+      <a class="button" href={href(lang, "vacancy/")}>{t("source.all")}</a>
     </p>
 
     <section>

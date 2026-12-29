@@ -16,7 +16,6 @@
  * написал работодатель. Значения роли и опыта — подписи снимка, поэтому идут
  * через `roleLabel()` и `experienceLabel()`.
  */
-import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import {
@@ -24,10 +23,11 @@ import {
   companyIndex,
   rubMids,
   salaryStats,
+  vacancyUrl,
   type Experience,
   ROLES,
 } from "../../lib/aggregates";
-import type { VacancyRow } from "../../lib/vacancy-graph";
+import { allRows, type CatalogRow } from "../../lib/catalog";
 import { breadcrumbList, collectionPage } from "../../lib/schema";
 import { cityCrumbs } from "../../lib/crumbs";
 import { money, percent, snapshotDate, stats } from "../../lib/site";
@@ -48,9 +48,8 @@ const t = binder(lang, cityDict);
 
 const path = lang === "en" ? `/en/city/${slug}/` : `/city/${slug}/`;
 
-const entries = await getCollection("vacancies");
-const rows: VacancyRow[] = entries.map((entry) => entry.data);
-const cityRows = rows.filter((row: VacancyRow) => row.city === city);
+const rows = await allRows();
+const cityRows = rows.filter((row) => row.city === city);
 
 const snapshot = stats();
 const snapshotLabel = snapshotDate(lang, snapshot.generated);
@@ -64,7 +63,7 @@ const quart = salaryStats(mids);
 const withSalary = mids.length;
 const sharePct = percent(n, rows.length);
 
-const EXP_ORDER: Experience[] = ["без опыта", "1–3 года", "3–6 лет", "6+ лет"];
+const EXP_ORDER: Experience[] = ["без опыта", "1–3 года", "3–6 лет", "6+ лет", "не указан"];
 
 const roleRows = ROLES.map((role) => {
   const subset = cityRows.filter((row) => row.role === role);
@@ -86,7 +85,7 @@ const expRows = EXP_ORDER.map((experience) => {
 // Работодатели города: только те, у кого есть страница (n >= 3 по всему
 // снимку). Ссылка на несуществующую страницу хуже, чем её отсутствие.
 const companySlugs = new Map(companyIndex(rows, 60).map((item) => [item.company, item.slug]));
-const byCompany = new Map<string, VacancyRow[]>();
+const byCompany = new Map<string, CatalogRow[]>();
 for (const row of cityRows) {
   const name = row.company.trim() || "Без компании";
   const bucket = byCompany.get(name);
@@ -99,6 +98,7 @@ const employers = [...byCompany]
   .map(([name, list]) => ({ name, n: list.length, slug: companySlugs.get(name) ?? null }));
 
 const fresh = cityRows
+  .filter((row) => row.published)
   .slice()
   .sort((a, b) => b.published.localeCompare(a.published) || b.id - a.id)
   .slice(0, 10);
@@ -135,7 +135,7 @@ const jsonLd = [
     name: title,
     description,
     url: canonicalUrl(site, path),
-    items: fresh.map((row) => ({ name: row.title, url: absolute(`/vacancy/${row.id}/`) })),
+    items: fresh.map((row) => ({ name: row.title, url: absolute(`/${vacancyUrl(row)}`) })),
   }),
   breadcrumbList(crumbs.map((crumb) => ({ name: crumb.name, url: crumb.href && absolute(crumb.href) }))),
 ];
@@ -272,7 +272,7 @@ const jsonLd = [
         {
           fresh.map((row) => (
             <li>
-              <a href={href(lang, `vacancy/${row.id}/`)}>{row.title}</a>
+              <a href={href(lang, vacancyUrl(row))}>{row.title}</a>
               <span>
                 {row.company || t("fresh.noCompany")} · {roleLabel(lang, row.role)} ·{' '}
                 {experienceLabel(lang, row.experience)}

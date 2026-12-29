@@ -216,11 +216,17 @@ class BuiltCompanyGraph(unittest.TestCase):
             dots = self.DOT.findall(html)
             self.assertTrue(dots, f"{page}: в графе нет точек-вакансий")
             for href in dots:
-                match = re.search(r"/vacancy/(\d+)/?$", href)
+                source = re.search(r"/vacancy/source/(\d+)/?$", href)
+                market = re.search(r"/vacancy/(\d+)/?$", href)
                 self.assertIsNotNone(
-                    match, f"{page}: точка не похожа на вакансию ({href})"
+                    source or market, f"{page}: точка не похожа на вакансию ({href})"
                 )
-                target = DOCS / "vacancy" / match.group(1) / "index.html"
+                if source:
+                    target = (
+                        DOCS / "vacancy" / "source" / source.group(1) / "index.html"
+                    )
+                else:
+                    target = DOCS / "vacancy" / market.group(1) / "index.html"
                 self.assertTrue(
                     target.exists(), f"{page}: точка ведёт в никуда ({href})"
                 )
@@ -355,20 +361,23 @@ class BuiltCompanyIndustry(unittest.TestCase):
             )
 
     def test_every_card_carries_the_curated_industry(self) -> None:
+        """Карточка получает отрасль из карты, а неизвестная компании — `other`.
+
+        Набор компаний зависит от снимка и других источников, поэтому сверяется
+        не точный список имён, а правило: известное имя — из карты, остальное —
+        честное «Другое». Английская доска — те же карточки.
+        """
         curated = self.curated()
-        self.assertEqual(len(curated), 42, "кураторская карта разошлась с доской")
+        self.assertGreaterEqual(len(curated), 40, "кураторская карта усохла")
         for page, _ in self.pages():
             cards = self.cards(page)
-            self.assertEqual(len(cards), 42, f"{page}: на доске не 42 компании")
-            self.assertEqual(
-                set(cards),
-                set(curated),
-                f"{page}: компании доски не совпадают с картой",
+            self.assertGreater(
+                len(cards), 10, f"{page}: на доске слишком мало компаний"
             )
             for company, industry in cards.items():
                 self.assertEqual(
                     industry,
-                    curated[company],
+                    curated.get(company, "other"),
                     f"{page}: у «{company}» отрасль не из кураторской карты",
                 )
             self.assertIn("other", cards.values(), f"{page}: нет компании без отрасли")

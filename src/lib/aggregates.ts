@@ -21,7 +21,12 @@ export const ROLES = ["продуктовый", "данные", "BI и веб", 
 
 export type Role = (typeof ROLES)[number];
 
-export type Experience = "без опыта" | "1–3 года" | "3–6 лет" | "6+ лет";
+export type Experience =
+  | "без опыта"
+  | "1–3 года"
+  | "3–6 лет"
+  | "6+ лет"
+  | "не указан";
 
 /** ISO-4217: список открыт намеренно. Закрытый союз означал, что первая же
  *  вакансия в BYN или AMD роняет `astro sync` и вместе с ним всю сборку.
@@ -42,7 +47,16 @@ export interface Row {
   mid: number | null;
   currency: Currency | null;
   gross: boolean | null;
-  published: string; // YYYY-MM-DD
+  published: string; // YYYY-MM-DD; у источника без даты — пустая строка
+  /** Источник строки (`hh.ru` или домен карьерного сайта); у снимка hh не задан. */
+  source?: string;
+  /** Адрес страницы объявления у источника (для ссылки с карточки). */
+  url?: string;
+}
+
+/** Адрес страницы вакансии без префикса языка: у других источников — `/vacancy/source/<id>/`. */
+export function vacancyUrl(row: { id: number; source?: string | null }): string {
+  return row.source ? `vacancy/source/${row.id}/` : `vacancy/${row.id}/`;
 }
 
 export type SalaryStats = {

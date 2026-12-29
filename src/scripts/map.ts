@@ -532,28 +532,36 @@ async function boot() {
     // 1,4 КБ gz инлайна дешевле трёх запросов, каждый из которых стоит
     // 562 мс латентности на Fast 3G. `vacancies.json` (32 КБ) остаётся файлом.
     const inline = bootstrap();
-    const [meta, loaded, loadedStats, loadedDynamics] = await Promise.all([
+    const [meta, loaded, loadedStats, loadedDynamics, loadedExternal] = await Promise.all([
       inline?.meta ?? fetch(asset("map-meta.json")).then((r) => r.json()),
       fetch(asset("vacancies.json")).then((r) => r.json()),
       inline?.stats ?? fetch(asset("stats.json")).then((r) => r.json()),
       inline?.dynamics ?? fetch(asset("dynamics.json")).then((r) => r.json()),
+      fetch(asset("map-external.json"))
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
     ]);
     let data = loaded;
     let stats = loadedStats;
     let dynamics = loadedDynamics;
+    let external = loadedExternal;
     // Снимок мог прийти из кэша под уже новый бандл: JSON лежит без хеша в
     // имени, и 10-минутный `max-age` GitHub Pages переживает деплой. Один
     // повторный запрос мимо кэша отличает устаревшие числа от настоящего
     // расхождения в данных — иначе страница падала бы у тех, у кого ничего
     // не сломано. Перезапрашиваем весь бандл: свежие вакансии рядом со
     // старыми `stats` дали бы карту, которая спорит со своей же полосой KPI.
+    // Снимок hh сверяется сам по себе; затем к нему добавляются компактные
+    // точки других источников (`map-external.json`) — карта показывает все
+    // актуальные вакансии, а медианы и вилки остаются по строкам с вилкой.
     let problems = snapshotProblems(data.vacancies, data.cities);
     if (problems.length) {
       const bust = `?v=${Date.now()}`;
-      const [freshData, freshStats, freshDynamics] = await Promise.all([
+      const [freshData, freshStats, freshDynamics, freshExternal] = await Promise.all([
         fetch(`${asset("vacancies.json")}${bust}`, { cache: "no-store" }),
         fetch(`${asset("stats.json")}${bust}`, { cache: "no-store" }),
         fetch(`${asset("dynamics.json")}${bust}`, { cache: "no-store" }),
+        fetch(`${asset("map-external.json")}${bust}`, { cache: "no-store" }),
       ]);
       // Отказ сети — не расхождение данных, и говорить о нём надо другими
       // словами: иначе 404 у повторного запроса выглядел бы как «числа врут».
@@ -563,21 +571,32 @@ async function boot() {
       data = await freshData.json();
       stats = await freshStats.json();
       dynamics = await freshDynamics.json();
+      external = freshExternal.ok ? await freshExternal.json() : null;
       problems = snapshotProblems(data.vacancies, data.cities);
     }
     if (problems.length) {
       throw new Error(`сверка чисел: ${problems.slice(0, 3).join("; ")}`);
     }
+    const merged = mergeExternalSnapshot(data, external?.items ?? []);
+    problems = snapshotProblems(merged.vacancies, merged.cities);
+    if (problems.length) {
+      throw new Error(`сверка чисел: ${problems.slice(0, 3).join("; ")}`);
+    }
+    if (external?.items?.length && merged.vacancies.length !== stats.total) {
+      throw new Error(
+        `сверка чисел: точек ${merged.vacancies.length}, в счётчиках ${stats.total}`,
+      );
+    }
     state.meta = meta;
     state.stats = stats;
     state.dynamics = dynamics;
-    state.cities = data.cities;
+    state.cities = merged.cities;
     // `prepared` — поисковый индекс вакансии, собранный один раз: скоринг идёт
     // на каждый keystroke и не должен стеммить поля заново. Собирается лениво:
     // если поднялся wasm-движок, индекс ему не нужен и загрузка не тратит 60 мс.
     // Навыки из карточки приходят позже (`loadSkills`): их не видно ни в
     // списке, ни на карточке, но поиск по ним идёт («airflow», «dbt», «jira»).
-    state.points = data.vacancies.map((row) => ({
+    state.points = merged.vacancies.map((row) => ({
       id: row[0],
       name: row[1],
       city: row[2],
@@ -594,9 +613,10 @@ async function boot() {
       workplace: row[10],
       url: row[11],
       published: row[12],
+      source: row[16] ?? "",
       skills: [],
     }));
-    state.experienceMeta = data.experience;
+    state.experienceMeta = [...data.experience, "не указан"];
     state.roleNames = data.roles;
     state.grades = data.grades;
     restore();
@@ -800,6 +820,7 @@ function buildCitySelect() {
 
 function fillStats() {
   const s = state.stats;
+  // На карте — все актуальные вакансии сайта: снимок hh и другие источники.
   $("s-total").textContent = num(s.total);
   $("s-median").textContent = money(s.median_salary);
   $("s-remote").textContent = s.remote_share + "%";
@@ -1640,6 +1661,53 @@ function snapshotProblems(rows, cities) {
     }
   });
   return problems;
+}
+
+/**
+ * Другие источники → тот же компактный формат, что `vacancies.json`.
+ *
+ * Города источников добавляются к городам снимка (по имени), счётчик города
+ * растёт на их число; медиана не меняется — вилки у источников нет, и пустой
+ * `mid` в медиану не попадает. Опыт у источников — «не указан» (индекс после
+ * четырёх значений hh), грейд — -1, вилка — null.
+ */
+function mergeExternalSnapshot(data, items) {
+  const cities = data.cities.map((row) => row.slice());
+  const byName = new Map(cities.map((row, index) => [String(row[0]), index]));
+  const vacancies = data.vacancies.slice();
+  const expIndex = data.experience.length;
+  for (const raw of items) {
+    const [id, name, company, cityName, lat, lng, workplace, url, published, role, source] = raw;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    let city = byName.get(cityName);
+    if (city === undefined) {
+      city = cities.length;
+      cities.push([cityName, lat, lng, 0, null, 0]);
+      byName.set(cityName, city);
+    }
+    cities[city][3] += 1;
+    const roleIndex = data.roles.indexOf(role);
+    vacancies.push([
+      id,
+      name,
+      city,
+      lat,
+      lng,
+      company,
+      null,
+      null,
+      null,
+      -1,
+      workplace || "не указан",
+      url,
+      published || "",
+      roleIndex >= 0 ? roleIndex : data.roles.length - 1,
+      expIndex,
+      "",
+      source || "",
+    ]);
+  }
+  return { ...data, cities, vacancies };
 }
 
 function aggregateCities() {
@@ -2771,13 +2839,18 @@ function select(point, recenter) {
   $("d-salary").classList.toggle("is-muted", !hasSalary);
   const outbound = $("d-link");
   outbound.href = point.url || "#";
+  outbound.textContent = point.source
+    ? t("detail.openSource", { source: point.source })
+    : t("detail.open");
   // id уезжает в data-атрибут: делегированный обработчик в analytics.ts читает
   // его и привязывает клик к вакансии, ничего не зная о `state`.
   outbound.dataset.vacancyId = String(point.id);
   // Фильтры карты едут в ссылку: иначе возврат «К карте» открывал пустую карту
     // и человек терял срез, к которому шёл (role/city/exp/min/max/sort).
     const from = location.search ? `?from=${encodeURIComponent(location.search)}` : "";
-    $("d-note").href = `${base}vacancy/${point.id}/${from}`;
+    $("d-note").href = point.source
+      ? `${base}vacancy/source/${point.id}/${from}`
+      : `${base}vacancy/${point.id}/${from}`;
   // Плитка «медиана в городе»: null — это не ноль, а «вилку назвали меньше
   // трёх раз». Подпись говорит состоянием, число — числом.
   const cityRow = state.cities[point.city];

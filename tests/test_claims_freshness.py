@@ -60,12 +60,16 @@ class ClaimsFreshnessTest(unittest.TestCase):
             "history", []
         )
         past = cls.history[:-1]
+        dynamics = json.loads(DYNAMICS.read_text(encoding="utf-8"))
+        flow_base = dynamics.get("flowBase")
         # Счётчики hh — не размер снимка, и они случайно совпадают: 12-04 hh
         # отдал 718, а снимок 12-07 после смены запроса дал те же 718 вакансий
-        # на сайте. Число, равное текущему, устаревшим быть не может, иначе
-        # тест падает на верном README.
+        # на сайте. Число, равное текущему, устаревшим быть не может; текущий
+        # счётчик hh в «Возрасте объявлений» — не прошлый итог снимка.
         cls.stale_totals = tuple(
-            count for _, count in past if count != cls.stats["total"]
+            count
+            for _, count in past
+            if count != cls.stats["total"] and count != flow_base
         )
         cls.stale_iso = tuple(iso for iso, _ in past)
         cls.stale_dates = tuple(snapshot_date(iso) for iso in cls.stale_iso)

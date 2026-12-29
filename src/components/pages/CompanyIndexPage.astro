@@ -21,8 +21,8 @@
  * доски — это сорок два шага табуляции и стена кнопок на телефоне. Значение
  * опции — адрес страницы компании; скрипт ниже просто переходит по нему.
  */
-import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
+import { allRows } from "../../lib/catalog";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import { companyIndex } from "../../lib/aggregates";
 import {
@@ -49,8 +49,7 @@ interface Props {
 const { lang } = Astro.props;
 const t = binder(lang, companyDict);
 
-const entries = await getCollection("vacancies");
-const rows = entries.map((entry) => entry.data);
+const rows = await allRows();
 
 const list = companyIndex(rows, 60);
 const snapshotLabel = snapshotDate(lang);

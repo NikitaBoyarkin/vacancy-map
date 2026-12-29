@@ -41,7 +41,7 @@ const ru = {
 
   "sidebar.title": "Разделы",
   "sidebar.close": "Закрыть меню",
-  "sidebar.snapshot": "Снимок hh.ru, {date}",
+  "sidebar.snapshot": "hh.ru и другие источники, {date}",
   "sidebar.ago": "назад",
   "sidebar.today": "снят сегодня",
   "sidebar.stale": "снимок устарел: сборка не проходит",
@@ -63,7 +63,7 @@ const ru = {
 
   "skip.link": "К содержимому",
 
-  "footer.data": "Данные hh.ru, снимок {date}. Проект не аффилирован с hh.ru.",
+  "footer.data": "Данные hh.ru и карьерных сайтов, снимок {date}. Проект не аффилирован с hh.ru.",
   "footer.method": "Метод и ограничения",
 
   "og.alt": "NBxHammer — карта рынка труда аналитиков",
@@ -103,7 +103,7 @@ const en: Record<keyof typeof ru, string> = {
 
   "sidebar.title": "Sections",
   "sidebar.close": "Close menu",
-  "sidebar.snapshot": "hh.ru snapshot, {date}",
+  "sidebar.snapshot": "hh.ru and other sources, {date}",
   "sidebar.ago": "ago",
   "sidebar.today": "taken today",
   "sidebar.stale": "snapshot is stale: the build is not running",
@@ -125,7 +125,7 @@ const en: Record<keyof typeof ru, string> = {
 
   "skip.link": "Skip to content",
 
-  "footer.data": "Data from hh.ru, snapshot {date}. This project is not affiliated with hh.ru.",
+  "footer.data": "Data from hh.ru and careers sites, snapshot {date}. This project is not affiliated with hh.ru.",
   "footer.method": "Method and limitations",
 
   "og.alt": "NBxHammer — analyst job market map",

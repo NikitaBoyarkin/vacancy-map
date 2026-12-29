@@ -130,10 +130,10 @@ const ru = {
   "source.meta.description":
     "Вакансия «{title}», {company}, {city}: {workplace}. Источник {source}, снято {date}.",
   "source.salary.none": "не публикуется",
-  "source.back": "К другим источникам",
+  "source.back": "К вакансиям",
   "source.lead": "{city} · {workplace} · {source}",
   "source.open": "Открыть на {source}",
-  "source.all": "Все вакансии источника",
+  "source.all": "Все вакансии",
   "source.card.noSalary": "вилку не публикует",
 
   "source.salary.title": "Вилка не названа",
@@ -262,10 +262,10 @@ const en: Record<keyof typeof ru, string> = {
   "source.meta.description":
     "{title} at {company}, {city}: {workplace}. Source {source}, collected {date}.",
   "source.salary.none": "not published",
-  "source.back": "To other sources",
+  "source.back": "To jobs",
   "source.lead": "{city} · {workplace} · {source}",
   "source.open": "Open on {source}",
-  "source.all": "All jobs from this source",
+  "source.all": "All jobs",
   "source.card.noSalary": "does not publish a range",
 
   "source.salary.title": "No salary range",

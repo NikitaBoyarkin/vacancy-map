@@ -136,7 +136,8 @@ const ru = {
   "intro.summary": "Что это за карта",
   // Число приходит переменной `n` вместе с формой слова: «729 вакансий».
   // Так порядок слов остаётся своим в каждом языке, а не склеивается из кусков.
-  "intro.scope": "{n} продуктовой и дата-аналитики с hh.ru, снимок {date}.",
+  "intro.scope":
+    "{n} продуктовой и дата-аналитики России с hh.ru и карьерных сайтов работодателей, снимок {date}.",
   "intro.salary": "Вилку указывают {n} ({share}%) — медианы считаются только по ним.",
   "intro.method": "Метод и ограничения",
 
@@ -147,6 +148,7 @@ const ru = {
   "detail.salary": "Вилка",
   "detail.cityMedian": "Медиана в городе",
   "detail.open": "Открыть на hh",
+  "detail.openSource": "Открыть на {source}",
   "detail.page": "Страница вакансии",
   "detail.save": "Отложить",
   "detail.share": "Скопировать ссылку",
@@ -272,7 +274,9 @@ const en: Record<keyof typeof ru, string> = {
   "links.distance.km": " · {n} km",
 
   "intro.summary": "What this map is",
-  "intro.scope": "{n} in product and data analytics from hh.ru, snapshot of {date}.",
+  "intro.scope":
+    "{n} product and data analytics postings in Russia from hh.ru and employers' careers sites, snapshot of {date}.",
+
   "intro.salary": "A salary range is named by {n} ({share}%) — medians are computed over those only.",
   "intro.method": "Method and limitations",
 
@@ -282,6 +286,7 @@ const en: Record<keyof typeof ru, string> = {
   "detail.salary": "Salary range",
   "detail.cityMedian": "Median in the city",
   "detail.open": "Open on hh",
+  "detail.openSource": "Open on {source}",
   "detail.page": "Job page",
   "detail.save": "Save",
   "detail.share": "Copy link",

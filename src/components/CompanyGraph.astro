@@ -20,6 +20,7 @@ import {
   type CompanyGraph,
   type CompanyGraphNode,
 } from "../lib/company-graph";
+import { vacancyUrl } from "../lib/aggregates";
 import { href, type Lang } from "../i18n/lang";
 
 interface Props {
@@ -137,7 +138,7 @@ const leafLabel = (node: (typeof vacancies)[number]) =>
       vacancies.map((node) => (
         <a
           class="cg-node cg-node--vacancy"
-          href={href(lang, `vacancy/${node.vacancy.id}/`)}
+          href={href(lang, vacancyUrl({ id: Number(node.vacancy.id), source: node.vacancy.source }))}
           aria-label={leafLabel(node)}
         >
           <title>{leafLabel(node)}</title>

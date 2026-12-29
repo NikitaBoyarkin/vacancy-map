@@ -71,12 +71,15 @@ const jsonLd = [
         <Fragment>
           <h1>Method and limitations</h1>
           <p class="page-lead">
-            The map shows the product and data analytics market in Russia from an hh.ru snapshot.
-            Below — how the data is collected, what counts as a median, and where the map lies.
+            The site collects product and data analytics vacancies from an hh.ru snapshot and
+            employers' careers sites (Avito, Habr Career, GeekJob, Telegram, Cian, Getmatch). The map
+            shows every current posting; medians and salary slices are the hh.ru layer: only hh
+            publishes salary ranges. Below — how the data is collected, what counts as a median, and
+            where the map lies.
           </p>
 
           <div class="card-grid">
-            <div class="card-cell"><b>{snapshot.total}</b><span>jobs in the snapshot of {snapshotLabel}</span></div>
+            <div class="card-cell"><b>{snapshot.total}</b><span>jobs on the site, {snapshotLabel}</span></div>
             <div class="card-cell"><b>{snapshot.cities}</b><span>{plural(lang, snapshot.cities, units, "unit.cities")}</span></div>
             <div class="card-cell"><b>{coverage.share}%</b><span>name a salary range</span></div>
             <div class="card-cell"><b>{money(lang, snapshot.median_salary)}</b><span>median range, gross</span></div>
@@ -227,23 +230,31 @@ const jsonLd = [
               chart refer to {flowBase()} open postings, not to the {snapshot.total} points.
             </li>
             <li>
-              <strong>Closed jobs and the second source are not the market.</strong> The “Closed” tab
-              shows postings from past snapshots that are no longer current: a collected corpus, not a
-              job offer. The “Other sources” tab collects employers' careers sites (Avito, Habr Career):
-              each has its own data model and its own range or none, so their rows enter neither medians
-              nor money bands.
+              <strong>Other sources are part of the site, not of the medians.</strong> Employers'
+              careers sites (Avito, Habr Career, GeekJob, Telegram, Cian, Getmatch) enter the shared jobs
+              board, the city, company and role counters and the map points. Role and grade are inferred
+              from the title with the same classifier as hh; experience is not stated; the date is present
+              only when the source gives it; there is no salary range, so medians and money bands cover
+              hh.ru only. A source point sits at the city centre (the source gives no building address);
+              postings without a city are grouped under “City not stated”.
+            </li>
+            <li>
+              <strong>Closed jobs are not the market.</strong> The “Closed” tab shows postings from past
+              snapshots that are no longer current: a collected corpus, not a job offer.
             </li>
           </ul>
 
           <h2>Provenance</h2>
           <ul>
             <li>
-              Vacancies: <a href="https://hh.ru" rel="noopener">hh.ru</a>, search pages, snapshot of
-              {snapshotLabel}. Every vacancy link leads to hh.
+              hh.ru vacancies: <a href="https://hh.ru" rel="noopener">hh.ru</a>, search pages, snapshot of
+              {snapshotLabel}. An hh vacancy link leads to hh.
             </li>
             <li>
-              Second source: <a href="https://career.avito.com" rel="noopener nofollow">career.avito.com</a>,
-              “Data analytics” track; the collection date is on the tab.
+              Other sources: <a href="https://career.avito.com" rel="noopener nofollow">career.avito.com</a>,
+              <a href="https://career.habr.com" rel="noopener nofollow">career.habr.com</a>, geekjob.ru,
+              t.me, cian.huntflow.io, getmatch.ru. Each has its own collection date; the link leads to
+              the vacancy page on the source site.
             </li>
             <li>
               Archive: snapshots from previous dates of the same collection; the date on a card is the
@@ -266,12 +277,14 @@ const jsonLd = [
         <Fragment>
           <h1>Метод и ограничения</h1>
           <p class="page-lead">
-            Карта показывает рынок продуктовой и дата-аналитики России по снимку hh.ru. Ниже — как
-            собраны данные, что считается медианой и где карта врёт.
+            Сайт собирает вакансии продуктовой и дата-аналитики из снимка hh.ru и с карьерных сайтов
+            работодателей (Авито, Хабр Карьера, GeekJob, Telegram, Циан, Getmatch). На карте — все
+            актуальные вакансии; медианы и зарплатные срезы — слой hh.ru: вилку публикуют только там.
+            Ниже — как собраны данные, что считается медианой и где карта врёт.
           </p>
 
           <div class="card-grid">
-            <div class="card-cell"><b>{snapshot.total}</b><span>вакансий в снимке {snapshotLabel}</span></div>
+            <div class="card-cell"><b>{snapshot.total}</b><span>вакансий на сайте, {snapshotLabel}</span></div>
             <div class="card-cell"><b>{snapshot.cities}</b><span>{plural(lang, snapshot.cities, units, "unit.cities")}</span></div>
             <div class="card-cell"><b>{coverage.share}%</b><span>указывают вилку</span></div>
             <div class="card-cell"><b>{money(lang, snapshot.median_salary)}</b><span>медианная вилка, до НДФЛ</span></div>
@@ -414,23 +427,31 @@ const jsonLd = [
               графе возраста относятся к {flowBase()} открытым вакансиям, а не к {snapshot.total} точкам.
             </li>
             <li>
-              <strong>Закрытые и второй источник — не рынок.</strong> Вкладка «Закрытые» показывает
-              вакансии прошлых снимков, которых больше нет в текущем: это собранный корпус, а не
-              предложение работы. Вкладка «Другие источники» собирает карьерные сайты работодателей
-              (Авито, Хабр Карьера): у каждого своя модель данных и своя вилка — или её нет, — поэтому
-              их строки не входят ни в медианы, ни в денежные полосы.
+              <strong>Другие источники — часть сайта, но не медиан.</strong> Карьерные сайты
+              работодателей (Авито, Хабр Карьера, GeekJob, Telegram, Циан, Getmatch) входят в общую
+              доску вакансий, счётчики городов, компаний и ролей и в точки на карте. Роль и грейд у них
+              выведены из заголовка тем же классификатором, что у hh; опыт не указан; дата — только если
+              её отдал источник; вилки нет, поэтому медианы и денежные полосы считаются по hh.ru.
+              Точка источника стоит в центре города (адреса здания источник не отдаёт); вакансии без
+              города собраны в точке «Город не указан».
+            </li>
+            <li>
+              <strong>Закрытые — не рынок.</strong> Вкладка «Закрытые» показывает вакансии прошлых
+              снимков, которых больше нет в текущем: это собранный корпус, а не предложение работы.
             </li>
           </ul>
 
           <h2>Провенанс</h2>
           <ul>
             <li>
-              Вакансии: <a href="https://hh.ru" rel="noopener">hh.ru</a>, страницы поиска, снимок {snapshotLabel}.
-              Ссылка на каждую вакансию ведёт на hh.
+              Вакансии hh.ru: <a href="https://hh.ru" rel="noopener">hh.ru</a>, страницы поиска, снимок {snapshotLabel}.
+              Ссылка на вакансию hh ведёт на hh.
             </li>
             <li>
-              Второй источник: <a href="https://career.avito.com" rel="noopener nofollow">career.avito.com</a>,
-              направление «Аналитика данных», дата съёмки указана на вкладке.
+              Другие источники: <a href="https://career.avito.com" rel="noopener nofollow">career.avito.com</a>,
+              <a href="https://career.habr.com" rel="noopener nofollow">career.habr.com</a>, geekjob.ru,
+              t.me, cian.huntflow.io, getmatch.ru. У каждого своя дата съёмки; ссылка ведёт на
+              страницу вакансии на сайте источника.
             </li>
             <li>
               Архив: снимки прошлых дат из того же сбора; дата в карточке — последний снимок, где

@@ -57,19 +57,6 @@ describe("sliceBoardTools", () => {
     expect(tools.defaultGroup).toBe("role");
   });
 
-  test("«Другие источники» группируются по источнику, компании, городу и формату", () => {
-    const tools = sliceBoardTools("external", "ru");
-    expect(tools.groups.map((option) => option.value)).toEqual([
-      "company",
-      "city",
-      "workplace",
-      "source",
-    ]);
-    expect(tools.sorts.map((option) => option.value)).toEqual(["title", "company"]);
-    expect(tools.defaultGroup).toBe("source");
-    expect(tools.defaultSort).toBe("title");
-  });
-
   test("у архива нет оси свежести, у свежих есть все", () => {
     expect(sliceBoardTools("closed", "ru").groups.map((o) => o.value)).toEqual([
       "role",
@@ -83,19 +70,21 @@ describe("sliceBoardTools", () => {
   });
 
   test("подписи осей на двух языках, дефолты одни", () => {
-    const ru = sliceBoardTools("external", "ru");
-    const en = sliceBoardTools("external", "en");
+    const ru = sliceBoardTools("no-salary", "ru");
+    const en = sliceBoardTools("no-salary", "en");
     expect(ru.groups.map((o) => o.label)).toEqual([
+      "По роли",
       "По компании",
-      "По городу",
+      "По опыту",
       "По формату",
-      "По источнику",
+      "По свежести",
     ]);
     expect(en.groups.map((o) => o.label)).toEqual([
+      "By role",
       "By company",
-      "By city",
+      "By experience",
       "By format",
-      "By source",
+      "By freshness",
     ]);
     expect(en.defaultGroup).toBe(ru.defaultGroup);
     expect(en.defaultSort).toBe(ru.defaultSort);

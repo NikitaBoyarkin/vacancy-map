@@ -12,7 +12,6 @@
  * заглушка «Без компании» из `companyIndex()`: пустое поле подписывается нашим
  * текстом, поэтому у неё есть пара в словаре.
  */
-import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import CompanyGraph from "../../components/CompanyGraph.astro";
@@ -27,9 +26,11 @@ import {
   rubMids,
   salaryStats,
   uniqueSlugs,
+  vacancyUrl,
   type Row,
   ROLES,
 } from "../../lib/aggregates";
+import { allRows, type CatalogRow } from "../../lib/catalog";
 import { money, snapshotDate, stats } from "../../lib/site";
 import { breadcrumbList, organization } from "../../lib/schema";
 import { companyCrumbs } from "../../lib/crumbs";
@@ -62,8 +63,7 @@ const t = binder(lang, companyDict);
 
 const path = lang === "en" ? `/en/company/${slug}/` : `/company/${slug}/`;
 
-const entries = await getCollection("vacancies");
-const all: Row[] = entries.map((entry) => entry.data);
+const all: CatalogRow[] = await allRows();
 
 /** То же правило группировки, что в `companyIndex`: пустое имя — «Без компании». */
 const nameOf = (raw: string) => raw.trim() || "Без компании";
@@ -81,9 +81,9 @@ const inCompany = (row: { id: number; company: string }) =>
 const graphSource = fromNeo4j ? `Neo4j ${mini!.server} · :AT_COMPANY` : undefined;
 
 const companyRows = all.filter(inCompany);
-const companyEntries = entries
-  .filter((entry) => inCompany(entry.data))
-  .sort((a, b) => b.data.published.localeCompare(a.data.published) || b.data.id - a.data.id);
+const companyEntries = companyRows
+  .slice()
+  .sort((a, b) => b.published.localeCompare(a.published) || b.id - a.id);
 
 const n = companyRows.length;
 const mids = rubMids(companyRows);
@@ -114,6 +114,9 @@ const whenBuckets = [
   { label: "page.graph.when.older" as const, count: 0, hit: (d: number) => d >= 30 },
 ];
 for (const row of companyRows) {
+  // Строки без даты публикации (Авито) не попадают ни в одно окно: дата
+  // съёмки — не дата публикации.
+  if (!row.published) continue;
   const days = daysSince(row.published);
   const bucket = whenBuckets.find((item) => item.hit(days)) ?? whenBuckets[whenBuckets.length - 1];
   bucket.count += 1;
@@ -258,11 +261,12 @@ const roleHref = (role: string) => {
  */
 const graph = buildCompanyGraph({
   company: companyName,
-  vacancies: companyEntries.map((entry) => ({
-    id: entry.data.id,
-    title: entry.data.title,
-    role: entry.data.role,
-    pay: forkLabel(entry.data),
+  vacancies: companyEntries.map((row) => ({
+    id: row.id,
+    title: row.title,
+    role: row.role,
+    pay: forkLabel(row),
+    source: row.source ?? null,
   })),
   roleName: (role) => roleLabel(lang, role),
 });
@@ -428,21 +432,25 @@ const TABS = [
               <p class="company-bento-label">{t("page.graph.list")}</p>
               <ol class="company-vac">
                 {
-                  companyEntries.map((entry) => (
+                  companyEntries.map((row) => (
                     <li>
-                      <a href={href(lang, `vacancy/${entry.data.id}/`)}>{entry.data.title}</a>
+                      <a href={href(lang, vacancyUrl(row))}>{row.title}</a>
                       <span class="company-vac-meta">
-                        <time datetime={entry.data.published}>{snapshotDate(lang, entry.data.published)}</time>
-                        {' · '}
-                        {cityLabel(lang, entry.data.city)}
-                        {' · '}
-                        {roleHref(entry.data.role) ? (
-                          <a href={roleHref(entry.data.role) as string}>{roleLabel(lang, entry.data.role)}</a>
+                        {row.published ? (
+                          <time datetime={row.published}>{snapshotDate(lang, row.published)}</time>
                         ) : (
-                          roleLabel(lang, entry.data.role)
+                          <span>{row.source}</span>
                         )}
                         {' · '}
-                        {forkLabel(entry.data)}
+                        {cityLabel(lang, row.city)}
+                        {' · '}
+                        {roleHref(row.role) ? (
+                          <a href={roleHref(row.role) as string}>{roleLabel(lang, row.role)}</a>
+                        ) : (
+                          roleLabel(lang, row.role)
+                        )}
+                        {' · '}
+                        {forkLabel(row)}
                       </span>
                     </li>
                   ))

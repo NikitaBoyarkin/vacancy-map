@@ -33,17 +33,20 @@ def table(headers, rows):
 
 def render(stats, dynamics):
     total, with_salary = stats["total"], stats["with_salary"]
+    hh = stats.get("hh_total", total)
+    external = stats.get("external_total", 0)
     share = round(100 * with_salary / total) if total else 0
     days = dynamics.get("flow") or []
+    sources = f" ({hh} hh.ru + {external} с других источников)" if external else ""
     parts = [
-        f"Снимок **{stats['generated']}**: {total} вакансий в {stats['cities']} городах, "
-        f"вилка указана у {with_salary} ({share}%), медиана — {money(stats['median_salary'])}. "
-        f"Удалёнка — {stats['remote_share']}%, доля Москвы — {stats['moscow_share']}%.",
+        f"Снимок **{stats['generated']}**: {total} вакансий{sources} в {stats['cities']} городах, "
+        f"вилка указана у {with_salary} ({share}%), медиана — {money(stats['median_salary'])} "
+        f"(по hh.ru). Удалёнка — {stats['remote_share']}%, доля Москвы — {stats['moscow_share']}%.",
         "",
         table(
             ["Метрика", "Значение"],
             [
-                ["Вакансий", total],
+                ["Вакансий", f"{total}{sources}"],
                 ["Городов", stats["cities"]],
                 ["С вилкой", f"{with_salary} ({share}%)"],
                 ["Медианная вилка", money(stats["median_salary"])],
@@ -71,12 +74,18 @@ def render(stats, dynamics):
         "",
         table(
             ["Роль", "Вакансий", "Медиана"],
-            [[label, count, money(median)] for label, count, median in dynamics["roleMedians"]],
+            [
+                [label, count, money(median)]
+                for label, count, median in dynamics["roleMedians"]
+            ],
         ),
         "",
         table(
             ["Опыт", "Вакансий", "Медиана"],
-            [[label, count, money(median)] for label, count, median in dynamics["expMedians"]],
+            [
+                [label, count, money(median)]
+                for label, count, median in dynamics["expMedians"]
+            ],
         ),
     ]
     if days:

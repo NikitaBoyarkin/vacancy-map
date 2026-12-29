@@ -26,20 +26,14 @@
  * Данные объявления остаются как есть на обоих языках: заголовок и название
  * компании — текст работодателя, город — экзоним из `vocabulary.ts`.
  */
-import { getCollection } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import SectionTabs from "../../components/SectionTabs.astro";
 import VacancyCard from "../../components/VacancyCard.astro";
 import VacancySliceBoard from "../../components/VacancySliceBoard.astro";
-import { companyIndex } from "../../lib/aggregates";
+import { companyIndex, vacancyUrl } from "../../lib/aggregates";
+import { allRows } from "../../lib/catalog";
 import { collectionPage } from "../../lib/schema";
-import {
-  closedVacancies,
-  externalVacancies,
-  money,
-  snapshotDate,
-  stats,
-} from "../../lib/site";
+import { closedVacancies, money, snapshotDate, stats } from "../../lib/site";
 import {
   DEFAULT_VACANCY_VIEW,
   FRESH_DAYS,
@@ -52,7 +46,6 @@ import {
   vacancySorts,
   vacancyViews,
   type ClosedSliceItem,
-  type ExternalSliceItem,
   type VacancyGroupKey,
   type VacancyItem,
   type VacancySortKey,
@@ -73,23 +66,31 @@ const t = binder(lang, board);
 const snapshot = stats().generated;
 const snapshotLabel = snapshotDate(lang, snapshot);
 
-const entries = await getCollection("vacancies");
-const items: VacancyItem[] = entries.map(({ data }) => ({
-  id: data.id,
-  title: data.title,
-  company: data.company,
-  city: data.city,
-  role: data.role,
-  experience: data.experience,
-  workplace: data.workplace,
+/**
+ * Доска — все вакансии сайта: снимок hh и другие источники. Строки
+ * источников приходят из `allRows()` уже одной формой со снимком; разница
+ * видна на карточке (тег источника, «вилка — у источника») и в ссылке на
+ * страницу `/vacancy/source/<id>/`.
+ */
+const rows = await allRows();
+const items: VacancyItem[] = rows.map((row) => ({
+  id: row.id,
+  title: row.title,
+  company: row.company,
+  city: row.city,
+  role: row.role,
+  experience: row.experience,
+  workplace: row.workplace,
   // Грейд не показан в карточке, но ищется как подпись: на карте он в том же
   // наборе полей, и «senior» на доске обязан означать то же, что на карте.
-  grade: data.grade,
-  published: data.published,
-  salaryFrom: data.salaryFrom,
-  salaryTo: data.salaryTo,
-  mid: data.mid,
-  currency: data.currency,
+  grade: row.grade,
+  published: row.published,
+  salaryFrom: row.salaryFrom,
+  salaryTo: row.salaryTo,
+  mid: row.mid,
+  currency: row.currency,
+  source: row.source ?? "hh.ru",
+  url: href(lang, vacancyUrl(row)),
 }));
 
 /** Дефолт доски: группа, которая отвечает на вопрос «кто это», и новые первыми. */
@@ -110,7 +111,6 @@ const nonRub = items.filter((item) => item.currency && item.currency !== "RUR").
 
 const total = items.length;
 const archive = closedVacancies();
-const external = externalVacancies();
 
 /**
  * «Закрытые»: те же данные снимков, но не текущий рынок — с датами съёмки.
@@ -148,33 +148,6 @@ const closedGroups = closedItems.length
   ? vacancyBoard(closedItems, closedTools.defaultGroup, closedTools.defaultSort, snapshot, lang)
   : [];
 
-/**
- * «Другие источники»: у источника нет роли, опыта и даты — доска не должна
- * находить того, чего нет, поэтому оси «Других источников» свои
- * (компания, город, формат, источник) и в карточке пустые `data-*`.
- */
-const externalItems: ExternalSliceItem[] = (external?.items ?? []).map((item) => ({
-  id: item.id,
-  title: item.title,
-  company: item.company,
-  city: item.city,
-  role: "" as unknown as VacancyItem["role"],
-  experience: "" as unknown as VacancyItem["experience"],
-  workplace: item.workplace,
-  published: "",
-  salaryFrom: null,
-  salaryTo: null,
-  mid: null,
-  currency: null,
-  source: item.source,
-  url: href(lang, `vacancy/source/${item.id}/`),
-}));
-const externalTools = sliceBoardTools("external", lang);
-const externalGroups =
-  external && external.items.length
-    ? vacancyBoard(externalItems, externalTools.defaultGroup, externalTools.defaultSort, snapshot, lang)
-    : [];
-
 /** Разрезы «Свежие» и «Без вилки»: тот же состав полей, тот же модуль доски. */
 const freshTools = sliceBoardTools("fresh", lang);
 const freshGroups = fresh.length
@@ -193,9 +166,6 @@ const TABS = [
   { id: "board", label: t("tab.board") },
   { id: "fresh", label: t("tab.fresh"), count: fresh.length },
   { id: "no-salary", label: t("tab.noSalary"), count: noSalary.length },
-  ...(external
-    ? [{ id: "external", label: t("tab.external"), count: external.items.length }]
-    : []),
   ...(closedItems.length > 0
     ? [{ id: "closed", label: t("tab.closed"), count: closedItems.length }]
     : []),
@@ -246,9 +216,9 @@ const jsonLd = collectionPage({
   name: title,
   description,
   url: absolute("/vacancy/"),
-  items: items.map((item) => ({
-    name: `${item.title} — ${item.company || t("card.noCompany")}`,
-    url: absolute(`/vacancy/${item.id}/`),
+  items: rows.map((row) => ({
+    name: `${row.title} — ${row.company || t("card.noCompany")}`,
+    url: absolute(`/${vacancyUrl(row)}`),
   })),
 });
 
@@ -258,10 +228,7 @@ const jsonLd = collectionPage({
  *  переключателем группы. У остальных компаний (меньше трёх вакансий) страницы
  *  нет — их вкладка остаётся кнопкой. */
 const companyLinks = Object.fromEntries(
-  companyIndex(
-    entries.map((entry) => entry.data),
-    60,
-  )
+  companyIndex(rows, 60)
     .filter((entry) => entry.company !== "Без компании")
     .map((entry) => [entry.company, href(lang, `company/${entry.slug}/`)]),
 );
@@ -421,30 +388,6 @@ const companyLinks = Object.fromEntries(
           }
         </section>
       </div>
-      {
-        external && external.items.length > 0 && (
-          <div class="section-panel" id="external" data-tab-panel="external">
-            <section>
-              <h2>{t("external.heading")}</h2>
-              <p>
-                {t("external.lead", {
-                  count: external.items.length,
-                  unit: plural(lang, external.items.length, units, "unit.vacancies"),
-                  date: snapshotDate(lang, external.generated),
-                })}
-              </p>
-              <VacancySliceBoard
-                {lang}
-                slice="external"
-                {snapshot}
-                groups={externalGroups}
-                variant="external"
-              />
-            </section>
-          </div>
-        )
-      }
-
       {
         closedItems.length > 0 && (
           <div class="section-panel" id="closed" data-tab-panel="closed">

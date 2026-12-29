@@ -31,6 +31,8 @@ export interface CompanyGraphVacancy {
   readonly role: string;
   /** Вилка словами на языке страницы: «от 120 000 ₽» / «вилка не указана». */
   readonly pay: string;
+  /** Источник строки: у других источников ведёт на `/vacancy/source/<id>/`. */
+  readonly source?: string | null;
 }
 
 export interface CompanyGraphNode {

@@ -19,7 +19,7 @@ const ru = {
   // Список городов.
   "index.title": "Города — где ищут аналитиков",
   "index.description":
-    "Города рынка аналитиков: число вакансий, покрытие вилками и медиана по каждому. Города с тремя и более вакансиями снимка hh.ru.",
+    "Города рынка аналитиков: число вакансий, покрытие вилками и медиана по каждому. Города с тремя и более вакансиями на сайте.",
   "index.h1": "Города",
   "index.back": "К карте",
   "index.lead":
@@ -37,9 +37,9 @@ const ru = {
   // Страница города.
   "page.title": "Вакансии аналитиков: {city} — медиана вилки и роли",
   "page.description":
-    "{city}: {count} {vacancies} в снимке hh.ru от {date}: медиана вилки {median}, вилок {withSalary}. Роли, опыт и работодатели.",
+    "{city}: {count} {vacancies} на сайте, снимок {date}: медиана вилки {median}, вилок {withSalary}. Роли, опыт и работодатели.",
   "page.description.noMedian":
-    "{city}: {count} {vacancies} в снимке hh.ru от {date}: рублёвых вилок {withSalary}, медиана не считается. Роли, опыт и работодатели.",
+    "{city}: {count} {vacancies} на сайте, снимок {date}: рублёвых вилок {withSalary}, медиана не считается. Роли, опыт и работодатели.",
   "page.back": "Все города",
   "page.lead":
     "{count} {vacancies} снимка от {date} — это {share}% рынка. Рублёвую вилку указывают {withSalary} из {count}; медиана и квантили считаются только по ним.",
@@ -80,7 +80,7 @@ const ru = {
 const en: Record<keyof typeof ru, string> = {
   "index.title": "Cities — where analysts are hired",
   "index.description":
-    "The analytics market by city: job counts, salary-range coverage and a median for each. Cities with three or more postings in the hh.ru snapshot.",
+    "The analytics market by city: job counts, salary-range coverage and a median for each. Cities with three or more postings on the site.",
   "index.h1": "Cities",
   "index.back": "To the map",
   "index.lead":
@@ -97,9 +97,9 @@ const en: Record<keyof typeof ru, string> = {
 
   "page.title": "Analytics jobs: {city} — median range and roles",
   "page.description":
-    "{city}: {count} {vacancies} in the hh.ru snapshot of {date}, median range {median} over {withSalary} ranges. Roles, experience and employers.",
+    "{city}: {count} {vacancies} on the site, snapshot of {date}, median range {median} over {withSalary} ranges. Roles, experience and employers.",
   "page.description.noMedian":
-    "{city}: {count} {vacancies} in the hh.ru snapshot of {date}: {withSalary} ruble ranges, so no median is published. Roles, experience and employers.",
+    "{city}: {count} {vacancies} on the site, snapshot of {date}: {withSalary} ruble ranges, so no median is published. Roles, experience and employers.",
   "page.back": "All cities",
   "page.lead":
     "{count} {vacancies} in the snapshot of {date} — {share}% of the market. {withSalary} of {count} name a ruble range; medians and quantiles are computed over those only.",
